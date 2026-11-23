@@ -25,12 +25,13 @@ function log(kind: string, text: string): void {
 // A bot colour also moves nclite's grounds to its own palette; here the grounds stay warm, which is close enough to
 // judge the paper by.
 type Pair = [light: string, dark: string];
-const ACCENTS: Record<string, { accent: Pair; strong: Pair }> = {
-	orange: { accent: ['#e86a38', '#ff8a4f'], strong: ['#c4501f', '#d2602f'] },
-	cyan: { accent: ['#0d6b9e', '#5ec7f5'], strong: ['#0a5379', '#315e80'] },
-	green: { accent: ['#12804a', '#3fd488'], strong: ['#0f6b3c', '#1d7a4b'] },
-	violet: { accent: ['#7048e8', '#a78bfa'], strong: ['#5b34c7', '#6d4fd1'] },
-	pink: { accent: ['#d81b60', '#ff6b9e'], strong: ['#a8184f', '#b03066'] },
+// `second` and `secondFill`: each bot colour's second colour (`docs/handover/second-colour.md` § The values).
+const ACCENTS: Record<string, { accent: Pair; strong: Pair; second: Pair; secondFill: Pair }> = {
+	orange: { accent: ['#e86a38', '#ff8a4f'], strong: ['#c4501f', '#d2602f'], second: ['#047d7e', '#10dfe1'], secondFill: ['#047d7e', '#07999b'] },
+	cyan: { accent: ['#0d6b9e', '#5ec7f5'], strong: ['#0a5379', '#315e80'], second: ['#027650', '#60d4a1'], secondFill: ['#027650', '#007d55'] },
+	green: { accent: ['#12804a', '#3fd488'], strong: ['#0f6b3c', '#1d7a4b'], second: ['#ba9800', '#fdd000'], secondFill: ['#b29200', '#b19100'] },
+	violet: { accent: ['#7048e8', '#a78bfa'], strong: ['#5b34c7', '#6d4fd1'], second: ['#6d9800', '#b7fc00'], secondFill: ['#6d9800', '#74a200'] },
+	pink: { accent: ['#d81b60', '#ff6b9e'], strong: ['#a8184f', '#b03066'], second: ['#058379', '#0ed1c1'], secondFill: ['#058379', '#068c81'] },
 };
 const GROUNDS: Record<string, Pair> = {
 	'--host-canvas': ['#faf6ef', '#13100f'],
@@ -42,7 +43,7 @@ const GROUNDS: Record<string, Pair> = {
 	'--host-line-strong': ['#d8c8b0', '#463f3a'],
 	'--host-on-accent': ['#fff', '#fff'],
 };
-const COLOUR_PROPS = [...Object.keys(GROUNDS), '--host-accent', '--host-accent-strong', '--host-accent-fill', '--host-accent-fill-hover'];
+const COLOUR_PROPS = [...Object.keys(GROUNDS), '--host-accent', '--host-accent-strong', '--host-accent-fill', '--host-accent-fill-hover', '--host-secondary', '--host-secondary-fill'];
 
 function dress(): void {
 	const look = $<HTMLInputElement>('input[name=look]:checked').value;
@@ -70,6 +71,8 @@ function dress(): void {
 	pane.style.setProperty('--host-accent-strong', both([`color-mix(in srgb, ${a.accent[0]} 65%, ${GROUNDS['--host-ink']![0]})`, a.accent[1]]));
 	pane.style.setProperty('--host-accent-fill', both(a.strong));
 	pane.style.setProperty('--host-accent-fill-hover', both([`color-mix(in srgb, ${a.strong[0]} 88%, black)`, `color-mix(in srgb, ${a.strong[1]} 88%, black)`]));
+	pane.style.setProperty('--host-secondary', both(a.second));
+	pane.style.setProperty('--host-secondary-fill', both(a.secondFill));
 }
 
 // Remembered on this page only, so a reload keeps what was being looked at.

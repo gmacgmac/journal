@@ -81,6 +81,13 @@
 	--journal-fill-hover: var(--host-accent-fill-hover, var(--host-accent-strong, light-dark(#ac461b, #b95429)));
 	--journal-on-fill: var(--host-on-accent, #fff);
 	--journal-focus: var(--host-focus, var(--host-accent, light-dark(#c4501f, #ff8a4f)));
+	/* THE SECOND COLOUR (GM, 2026-11-23, `docs/handover/second-colour.md`): the host's second hue beside the accent, on the
+	   writing's small marks (times, Today, bullets, quote bars, a ticked box), so the page is not one colour. Each falls
+	   back to what it wore before, so a host without it sees no change. Not lifted with white as the inks are: on light
+	   paper a step lighter falls under Lc 45. */
+	--journal-second: var(--host-secondary, var(--journal-date-ink));
+	--journal-quote: var(--host-secondary, var(--journal-field-line));
+	--journal-tick: var(--host-secondary-fill, var(--journal-fill));
 	/* The date-pick package's tokens (src/ui/date-pick/README.md), from the Journal's own: its panel is the toolbar's. */
 	--dp-surface: var(--journal-app-field);
 	--dp-ink: var(--journal-app-ink);

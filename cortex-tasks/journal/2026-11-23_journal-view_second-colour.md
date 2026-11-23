@@ -1,8 +1,8 @@
 ---
 task_name: Second Colour
 created: 2026-11-23
-completed:
-status: in-progress
+completed: 2026-11-23
+status: completed
 categories: [journal-view, journal-dev]
 type: implementation
 model: strong
@@ -78,11 +78,11 @@ colours when the host gives none.
 
 ## Success Criteria
 
-- [ ] Without the two properties, every token resolves to today's colour (colours test, no-host case).
-- [ ] With them, `--journal-second` meets Lc 45 on page and desk, a tick meets Lc 60 on its fill, light and dark.
-- [ ] `npm test`, `npm run check` and the build pass.
-- [ ] The handover gives nclite the contract lines, the values, the pane mapping and the tests to extend.
-- [ ] Task file updated with completion notes.
+- [x] Without the two properties, every token resolves to today's colour (colours test, no-host case).
+- [x] With them, `--journal-second` meets Lc 45 on page and desk, a tick meets Lc 60 on its fill, light and dark.
+- [x] `npm test`, `npm run check` and the build pass.
+- [x] The handover gives nclite the contract lines, the values, the pane mapping and the tests to extend.
+- [x] Task file updated with completion notes.
 
 ## References
 
@@ -92,4 +92,30 @@ colours when the host gives none.
 
 ## Implementation Notes
 
-_To be completed by agent after task execution._
+**Completed**: 2026-11-23 12:58
+
+### Changes Made
+- Contract: `src/vendor/plugin-host/plugin-host.ts` `HOST_PROPERTIES` gains `--host-secondary` and
+  `--host-secondary-fill` (the handover's lines exactly); `SHA256.json` updated to match.
+- `src/view/css/root.css`: `--journal-second`, `--journal-quote`, `--journal-tick`, each falling back to the token it
+  replaces. `sheet.css`: `.time` (weight 500), `.today-mark`, `.block li::marker` in `--journal-second`; the quote bar in
+  `--journal-quote`. `print.css`: the theme looks follow. `phone.css`: comment only (the time keeps its 600 there).
+- `src/view/css/writing.css` `input.todo`: drawn; checked is `--journal-tick` with a tick in `--journal-on-fill`; a
+  disabled box (a page with problems, `days.ts`) fades to 0.6, as the native one greyed.
+- `tests/view/colours.test.ts`: host values for the two properties; pairs for the second colour and the tick; new test
+  "a host without the second colour sees the marks it saw before: date ink, field line, accent fill".
+- `dev/host.ts`: each bot colour gives its pair. Spec § The look and the handover updated.
+- `npm test` 299 pass; `npm run check` and `npm run build:plugin` clean. Seen on the dev page (orange, light and dark):
+  teal times and bullets, a white tick on the teal fill.
+
+### Issues & Resolutions
+- Forest's light yellow `#bd9b00` measured Lc 44 for the green bot colour on Slate's light `--bg`; one shade deeper,
+  `#ba9800`, passes everywhere (Lc 46 at worst). The mock-up and its copy carry it.
+- The empty box's edge is the soft ink 55% over the page (as on the mock-up), not `--journal-field-line`, which is too
+  faint on dark paper.
+
+### Caught Beyond the Brief
+- Saved PDFs pick the new properties up unasked: `pdf.ts` copies every property in `HOST_PROPERTIES`.
+
+### Deviations from Plan
+- The box edge (above).

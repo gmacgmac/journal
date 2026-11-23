@@ -27,6 +27,10 @@ const HOST: Host = {
 	'--host-ink-muted': { light: '#6b6b74', dark: '#b8b8c0' },
 	'--host-line': { light: '#e1e1e5', dark: '#2a2a2e' },
 	'--host-line-strong': { light: '#cbcbd1', dark: '#3a3a40' },
+	// The second colour: not in the board spec's table, so nclite's Warm pair (`docs/handover/second-colour.md` § The values),
+	// its dark fill light enough to carry this table's dark on-accent.
+	'--host-secondary': { light: '#047d7e', dark: '#10dfe1' },
+	'--host-secondary-fill': { light: '#047d7e', dark: '#10dfe1' },
 };
 
 /** Each pair the page draws, text on ground, and the tier it keeps: the spec's, and the bar's, toast's and range bar's. */
@@ -37,6 +41,9 @@ const PAIRS: [text: string, grounds: string[], lc: number][] = [
 	['--journal-date-ink', ['--journal-page'], 45],
 	['--journal-link', ['--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 45],
 	['--journal-on-fill', ['--journal-fill', '--journal-fill-hover'], 60],
+	// The second colour: times, Today and bullets on the page and the desk; a ticked box's tick on its fill.
+	['--journal-second', ['--journal-page', '--journal-desk'], 45],
+	['--journal-on-fill', ['--journal-tick'], 60],
 	// The controls on the paper, in the host's own inks (Add an entry, Add a page, Earlier pages, the bar), and the toast.
 	...['--journal-chrome-ink', '--journal-chrome-soft'].map((ink): [string, string[], number] =>
 		[ink, ['--journal-page', '--journal-field', '--journal-hover'], 60]),
@@ -62,6 +69,20 @@ describe('the Journal’s colours (worked out from the stylesheet source, as a b
 		for (const [token, value] of own) {
 			for (const mode of ['light', 'dark'] as Mode[]) {
 				assert.deepEqual(evaluate(`var(${token})`, TOKENS, {}, mode), evaluate(value, TOKENS, {}, mode), `${token} ${mode}`);
+			}
+		}
+	});
+
+	it('a host without the second colour sees the marks it saw before: date ink, field line, accent fill', () => {
+		const before = Object.fromEntries(Object.entries(HOST).filter(([p]) => !p.startsWith('--host-secondary'))) as Host;
+		const was: [string, string][] = [['--journal-second', '--journal-date-ink'], ['--journal-quote', '--journal-field-line'], ['--journal-tick', '--journal-fill']];
+		for (const host of [before, {}]) {
+			for (const mode of ['light', 'dark'] as Mode[]) {
+				for (const [token, old] of was) {
+					const got = evaluate(`var(${token})`, TOKENS, host, mode);
+					assert.ok(got !== null, `${token} works out, ${mode}`);
+					assert.deepEqual(got, evaluate(`var(${old})`, TOKENS, host, mode), `${token} ${mode}`);
+				}
 			}
 		}
 	});

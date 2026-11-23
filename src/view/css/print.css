@@ -38,9 +38,10 @@
 		   foot (`savePdf`, `PdfAsk.look`), page 1 included, and reads that ground from this background. */
 		padding: 0 16mm;
 		.print-day:not(:last-child) { border-bottom-color: var(--journal-rule); }
-		.print-date, .print-time, .print-block li::marker { color: var(--journal-date-ink); }
+		.print-date { color: var(--journal-date-ink); }
+		.print-time, .print-block li::marker { color: var(--journal-second); }
 		.print-entry { color: var(--journal-ink); }
-		.print-block blockquote { border-left-color: var(--journal-field-line); }
+		.print-block blockquote { border-left-color: var(--journal-quote); }
 		.print-block :is(th, td) { border-color: var(--journal-rule); }
 	}
 	@media print {

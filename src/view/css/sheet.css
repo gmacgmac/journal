@@ -40,7 +40,7 @@
 		.day-remove span { display: none; }
 	}
 	/* Today: named above its date. */
-	.today-mark { display: block; margin-bottom: 4px; font: 600 calc(0.72 * var(--journal-rem))/1.2 var(--journal-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--journal-date-ink); }
+	.today-mark { display: block; margin-bottom: 4px; font: 600 calc(0.72 * var(--journal-rem))/1.2 var(--journal-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--journal-second); }
 	/* A day with no page is one line: the date, quiet, and the way to start it at the end of the line. */
 	.day.gap { margin-bottom: 12px; }
 	.day.gap header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
@@ -119,7 +119,8 @@
 	/* The rhythm: more room between entries than inside one, and a title close over its writing. */
 	.entry-head:not(:first-child), .entry-head:not(.has-title):not(:first-child) + .block { margin-top: 1.45em; }
 	/* A time is a note in the margin: the interface's face, small and quiet, on its entry's first line. */
-	.time { display: block; color: var(--journal-date-ink); font: calc(0.82 * var(--journal-rem))/var(--journal-line) var(--journal-font); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+	/* Weight 500 (GM, 2026-11-23): small coloured figures at 400 read thin on light paper. */
+	.time { display: block; color: var(--journal-second); font: 500 calc(0.82 * var(--journal-rem))/var(--journal-line) var(--journal-font); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 	.has-title .time { justify-self: start; text-align: left; line-height: calc(1.1 * var(--journal-line)); }
 	/* An entry with no time: the margin stays empty, and its title sits where every title sits. */
 	.time[hidden] { display: none; }
@@ -128,12 +129,12 @@
 	.title { font-size: 1.1em; font-weight: 600; letter-spacing: 0.003em; color: var(--journal-ink); }
 	.block > :is(p, ul, ol, blockquote, pre, table) { margin: 0; }
 	.block ul, .block ol { padding-left: 1.3em; }
-	/* A list belongs to the page: its bullets small, in the date's colour. */
-	.block li::marker { color: var(--journal-date-ink); font-size: 0.8em; }
+	/* A list belongs to the page: its bullets small, in the second colour. */
+	.block li::marker { color: var(--journal-second); font-size: 0.8em; }
 	.block li + li { margin-top: 0.15em; }
 	/* A quote is marked by its bar, and set upright: italics on the page are only the writer's own emphasis, so the bar's
 	   Italic does what it shows: a quote the page set italic could not be made upright (GM, 2026-11-19). */
-	.block blockquote { margin: 0; padding-left: 14px; border-left: 2px solid var(--journal-field-line); }
+	.block blockquote { margin: 0; padding-left: 14px; border-left: 2px solid var(--journal-quote); }
 	.block a { color: var(--journal-link); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 	.block code, .block pre { font: 0.88em/1.5 var(--journal-mono); }
 	.block.fresh { animation: journal-fresh 2.4s ease-out; }

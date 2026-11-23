@@ -486,6 +486,8 @@ export const HOST_PROPERTIES = [
 	'--host-accent-fill', // a primary button's fill; carries on-accent at Lc 60
 	'--host-accent-fill-hover', // that fill under the pointer; carries on-accent at Lc 60
 	'--host-on-accent', // text and icons on the fill and its hover; Lc 60 on each
+	'--host-secondary', // a second hue beside the accent, for small marks and short text (times, ticks, bullets, quote bars); Lc 45 as text on surface and canvas
+	'--host-secondary-fill', // a fill in the second hue, under a mark drawn in on-accent (a ticked box); carries on-accent at Lc 60
 	'--host-canvas', // the ground behind containers; carries ink and ink-muted at Lc 60
 	'--host-surface', // containers, cards, menus; carries ink and ink-muted at Lc 60
 	'--host-surface-sunken', // wells and fields; carries ink and ink-muted at Lc 60

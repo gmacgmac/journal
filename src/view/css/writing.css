@@ -32,7 +32,16 @@
 
 	/* To-dos: the box hangs where a bullet would; a done item goes quiet. */
 	.block li.task { list-style: none; }
-	input.todo { width: 1em; height: 1em; margin: 0 0.45em 0 -1.35em; vertical-align: -0.12em; accent-color: var(--journal-focus); cursor: pointer; }
+	/* Drawn, not native (GM, 2026-11-23): a native box picks its own tick colour, dark on a light fill; drawn, the tick is
+	   always the on-fill ink on the second colour's fill. Its edge is the soft ink over the page, so an empty box is seen. */
+	input.todo {
+		appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; width: 1em; height: 1em;
+		margin: 0 0.45em 0 -1.35em; vertical-align: -0.12em; border: 1.5px solid color-mix(in oklab, var(--journal-ink-soft) 55%, var(--journal-page));
+		border-radius: 3px; background: var(--journal-page); cursor: pointer;
+	}
+	input.todo:checked { border-color: var(--journal-tick); background: var(--journal-tick); }
+	input.todo:checked::before { content: ''; width: 0.5em; height: 0.26em; border: solid var(--journal-on-fill); border-width: 0 0 2px 2px; transform: translateY(-0.06em) rotate(-45deg); }
+	input.todo:disabled { cursor: default; opacity: 0.6; }
 	input.todo:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 2px; }
 	li.task:has(> input.todo:checked) { color: var(--journal-ink-soft); }
 

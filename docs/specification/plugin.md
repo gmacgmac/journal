@@ -724,9 +724,9 @@ paper as its own look when the host sets none.
 - **Mode**: `.journal { color-scheme: var(--host-color-scheme, light dark) }`. Every colour of the Journal's own is a
   `light-dark()` pair, kept native in the built stylesheet, so it follows the bot's light or dark live.
 - **Hierarchy** (GM, 2026-11-09): the date in the date ink, at `--journal-date-size` (1.6em), clearly over a title; an entry's title upright, semibold, 1.1em, in the ink; its
-  writing in `--journal-body`; a time small, in the date ink and the interface's face (`--journal-font`), centred on its entry's first
+  writing in `--journal-body`; a time small, in the second colour (`--journal-second`), at weight 500 and in the interface's face (`--journal-font`), centred on its entry's first
   line (rows start together, and a time's line is as tall as that first line, `--journal-line`, a title's 1.1 times it); more room between entries (1.45em) than inside one; a list's bullets
-  small, in the date ink. Italics are for quotes and emphasis only.
+  small, in the second colour; a quote's bar in `--journal-quote`; a ticked box drawn, its tick in `--journal-on-fill` on `--journal-tick`. Italics are for quotes and emphasis only.
 - **Type**: `--journal-font: var(--host-font, system-ui, sans-serif)`, `--journal-mono: var(--host-font-mono, ui-monospace, monospace)`;
   the page's writing and dates are in the paper's serif, `--journal-serif`, whose first face is the Journal's own:
   **Literata** (OFL, a book serif made for long reading; roman and italic, weight axis 200 to 900, Latin only), shipped in
@@ -755,14 +755,16 @@ paper as its own look when the host sets none.
 | `--journal-date-ink`, `--journal-link` | `var(--host-accent-strong)` mixed with 12% white, as the inks are | `light-dark(#8a4320, #f2a77c)`, `light-dark(#9b4519, #ff9a66)` |
 | `--journal-fill`, `--journal-fill-hover`, `--journal-on-fill` | `var(--host-accent-fill, var(--host-accent))`, `var(--host-accent-fill-hover, var(--host-accent-strong))`, `var(--host-on-accent)`: Done and the view shown | nclite's own warm rust, `light-dark(#c4501f, #d2602f)` and its hover `light-dark(#ac461b, #b95429)`, white on them |
 | `--journal-focus` | `var(--host-focus, var(--host-accent))` | `light-dark(#c4501f, #ff8a4f)` |
+| `--journal-second`, `--journal-quote`, `--journal-tick` | The second colour (GM, 2026-11-23; `docs/handover/second-colour.md`): `var(--host-secondary)`, `var(--host-secondary)`, `var(--host-secondary-fill)`, not lifted with white as the inks are (on light paper a step lighter falls under Lc 45) | what they wore before: `--journal-date-ink`, `--journal-field-line`, `--journal-fill` |
 | `--journal-warn`, `--journal-shadow` | The Journal's own, whatever the host sets | the proof's |
 
 Each token is declared on `.journal` with its host form, whose `var()` falls back to the right-hand column. **Contrast**: ink
-and soft ink on desk, page, field, hover and fresh meet APCA Lc 60, and date ink and links Lc 45, for the host values of
+and soft ink on desk, page, field, hover and fresh meet APCA Lc 60, date ink and links Lc 45, the second colour Lc 45 on page
+and desk, and a tick Lc 60 on its fill, for the host values of
 nclite's table (the board spec's § Theme and host styling) in light and dark, and for the Journal's own: the mixes stay small
 enough that the host's own pairs carry over, and the controls' inks (`--journal-chrome-ink`, `--journal-chrome-soft`) meet Lc 60 on page,
 field and hover. Proven by JR_04 `tests/view/colours.test.ts` (its own APCA-W3 0.0.98G-4g, a test
-helper): "every pair meets its tier with the host's values and without them, light and dark", "the stylesheet reads only host
+helper): "a host without the second colour sees the marks it saw before: date ink, field line, accent fill", "every pair meets its tier with the host's values and without them, light and dark", "the stylesheet reads only host
 properties of the contract's list", "every rule is under .journal".
 
 - **The sheet**: one sheet of paper on the desk, at most `--journal-sheet-w` wide, its inset `--journal-sheet-pad`, and at

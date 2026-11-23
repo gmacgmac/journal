@@ -10,7 +10,7 @@
 		   one column, so nothing lays out beside a time. */
 		.entries, .block.entry-head.has-title, .entry-draft { display: block; }
 		/* Every entry opens with a divider in the space between entries: a short line in the accent either side of its
-		   time, bold and centred, nearer its own title than the entry above; an entry with no time shows the line alone,
+		   time (the time itself in the second colour), bold and centred, nearer its own title than the entry above; an entry with no time shows the line alone,
 		   with as much room under them as over, so every entry is set apart the same. */
 		.time, .has-title .time, .time[hidden] {
 			display: flex; align-items: center; justify-content: center; gap: 10px; justify-self: stretch;
