@@ -1,4 +1,7 @@
 /**
+ * long-file: the contract is one import-free file that every plugin copies whole and compiles against; split, its parts
+ * would import each other and every plugin's copy and build would change (ADR-0389).
+ *
  * THE PLUGIN CONTRACT, AS NCLITE HOLDS IT (DESIGN_01, R1; `docs/plugins.md` § The contract). What a host gives a plugin's view
  * and engine, what they give back, and every shape that crosses a process or is stored. nclite is the source.
  *
