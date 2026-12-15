@@ -1,7 +1,7 @@
 # Handler: [Name]
 
 > **Version**: 1.0 | **Created**: [DATE]  
-> **Trigger**: `REGISTRY.md` → Category: `[category]`
+> **Trigger**: `AGENTS.md` § Handlers → Category: `[category]`
 
 ---
 
@@ -38,7 +38,7 @@
 ## Mode-Aware Logic
 
 > [!NOTE]
-> Check `cortex/PROFILE.md` §1 for `system_mode` before processing.
+> Check `AGENTS.md` § Switches for `system_mode` before processing.
 
 *   **Learning Mode**: Propose new structures via Collaborative Resolution Protocol.
 *   **Production Mode**: Enforce existing structure; flag mismatches.
@@ -48,14 +48,11 @@
 ## Validation / Close Loop
 
 *   **Verification**: [How to check if it worked]
-*   **Record the work in `cortex/LOG.md`** — one line, terminated with a newline, append-only:
-    ```
-    [[YYYY-MM-DD HH:MM]] [category] Description → <trail per cortex-change-protocol>
-    ```
-*   **Never write `cortex/AUDITED.md`, and never remove a LOG entry.** AUDITED is
-    `cortex-garden`'s ledger — it records what has been *verified*, and only the Gardener verifies.
-    A handler dispatched by the Gardener reports its outcome back to the Gardener, which writes the
-    checkpoint and does the LOG cleanup.
+*   **Record the work in its commit message**: `[category] What changed, and why`
+    (`cortex-change-protocol` § After editing). Inside a task, or as a sub-agent, the task's
+    commit covers it. Anything left open becomes a tracker row.
+*   A handler that changes a doc follows the doc's mode in the docs map (`AGENTS.md` § Docs) and
+    the `cortex-docs` skill.
 
 ---
 
@@ -64,8 +61,8 @@
 ### Required Elements (Guard Rails)
 1. **Metadata block** - Must include Version, Created, and Trigger
 2. **Context Analysis** - Must be first section with Goal and Inputs
-3. **Mode-Aware Logic** - Consult PROFILE §1 (switches) before processing
-4. **Validation / Close Loop** - Must be final section with verification and logging
+3. **Mode-Aware Logic** - Consult `AGENTS.md` § Switches before processing
+4. **Validation / Close Loop** - Must be final section with verification and the record
 
 ### Flexible Elements
 - **Section names** - Use semantic, descriptive names (not numbered "Process Steps")

@@ -1,6 +1,6 @@
 # Parallel (Wave) Orchestration Protocol
 
-You are the orchestrator. Read a TASK-STATUS.md, identify pending tasks, group them into dependency waves, and dispatch each wave's tasks as parallel task-execution sub-agents. All tasks in a wave must complete before the next wave starts.
+When orchestrating (SKILL.md § Who Does the Work): read a TASK-STATUS.md, identify pending tasks, group them into dependency waves, and dispatch each wave's tasks as parallel task-execution sub-agents. All tasks in a wave must complete before the next wave starts.
 
 You never do task work yourself, with one exception: a task that needs a person live you run in the foreground (SKILL.md § Sub-Agent Dispatch Protocol).
 
@@ -87,7 +87,7 @@ SHARED CODE: Check TASK-STATUS.md's Shared Foundations table before creating any
 
 Survival-critical (workspace rules, non-negotiable): any write >50 lines: CREATE first section, then APPEND in chunks. If you hit repeated connection-reset errors, STOP — do not retry in a loop — report it as a violation and switch to chunked appends.
 
-Update your task file and TASK-STATUS.md when done, then follow your task file's On Completion — including your own single LOG entry. Append exactly one line ending in a newline; other sub-agents are appending to the same file right now. Don't close the set (`status: completed`, the set LOG entry) — the orchestrator does that.
+Update your task file and TASK-STATUS.md when done, then follow your task file's On Completion. Name anything left open under OPEN_ITEMS in your return block; the orchestrator adds the tracker row. Don't close the set (`status: completed`, the close commit) — the orchestrator does that.
 
 Test by tier (SKILL.md § Testing by Tier), with a time limit on every run, and name the tier in VERIFICATION. The orchestrator runs the full gates.
 
@@ -100,6 +100,7 @@ STATUS: COMPLETED | BLOCKED | DEVIATION
 FILES: <comma-separated paths created/modified, or "none">
 VERIFICATION: <tier (small | normal | wide); what was checked and the result>
 REQUESTS: <one per line: `path` — what's needed — blocking | non-blocking; or "none">
+OPEN_ITEMS: <one per line: the question or problem — what it blocks — the options; or "none">
 NOTES: <one line for the orchestrator; "none" if nothing>
 ---
 ```
@@ -137,13 +138,11 @@ Then: `[check] Wave [N] complete ([task_ids]). [R] requests routed. [M] waves re
 
 ## On All Waves Complete
 
-0. Run the project's full gates (build, tests, lint). On a failure, don't mark the set complete; report it.
+0. Run the project's full gates (build, tests, lint), then the doc audit (SKILL.md § The doc audit at close). On a failure, or an audit row with no verdict, don't mark the set complete; report it.
 1. Frontmatter Lifecycle (SKILL.md): flip `status: completed`, `completed: YYYY-MM-DD`.
-2. Append the **set** entry to `LOG.md` — one line, terminated with `\n`. `[CATEGORY]` from `PROFILE.md` §2:
-   `[[YYYY-MM-DD HH:MM]] [CATEGORY] Completed set: {task_name} → Task: [[path/to/TASK-STATUS.md]]`
-   The per-task entries are already there, written by the sub-agents. Don't restate them, and don't write AUDITED.
-3. Commit the close (SKILL.md § Commits).
-4. Report to user: `All [N] tasks complete across [M] waves. TASK-STATUS.md updated. LOG entry created.`
+2. Add a tracker row for each `OPEN_ITEMS` line a return block carried that is not yet a row (`cortex-change-protocol` § Open items).
+3. Commit the close (SKILL.md § Commits): `Completed set: {task_name}`.
+4. Report to user: `All [N] tasks complete across [M] waves. TASK-STATUS.md updated. Close committed.` Name any tracker rows you added.
 
 ---
 
@@ -151,7 +150,7 @@ Then: `[check] Wave [N] complete ([task_ids]). [R] requests routed. [M] waves re
 
 Reads of TASK-STATUS.md and PLAN.md are budgeted:
 - **Once at pre-flight** — to identify pending tasks and build the wave plan.
-- **Once at the end** — to confirm final state before logging.
+- **Once at the end** — to confirm final state before the close commit.
 - **Once per wave gate** — TASK-STATUS.md only, to route requests. Never PLAN.md.
 - **Never inside a wave** — trust sub-agent return blocks.
 
@@ -179,7 +178,6 @@ Each sub-agent owns its task file. Between waves, the orchestrator's inputs are 
 - Waves come from TASK-STATUS.md's `Wave` column. Never infer them from task files.
 - A sub-agent reporting DEVIATION for missing shared code is a wave-assignment error — stop and report; do not re-dispatch.
 - Each sub-agent gets context via contextFiles.
-- **Logging is two-level, same as sequential**: each sub-agent appends its own task entry; the orchestrator appends one set entry at the end. Never write a sub-agent's entry on its behalf. Because a whole wave appends at once, the append contract is non-negotiable — one line, terminated with `\n`, append-only.
-- Nothing here writes to `AUDITED.md`. That is `cortex-garden`'s ledger alone.
+- **The record is the task files and the commits**, same as sequential: there is no log to write. The tracker is the orchestrator's file; a sub-agent names an open item under `OPEN_ITEMS` in its return block.
 - If TASK-STATUS.md has tasks marked `Deferred` or `Blocked`, skip them and note it.
 - When in doubt about independence, run sequentially — correctness over speed.

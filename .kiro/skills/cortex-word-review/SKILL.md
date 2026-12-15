@@ -1,6 +1,6 @@
 ---
 name: cortex-word-review
-description: "A local review page where the user approves many sentences or decisions at once: accept each proposal, write their own, or ask a question, row by row. Use when the user must approve several pieces of wording or several decisions, says \"put it on the review page\", \"add a round\", \"read my answers\" or \"check the review\", or when a task needs word-for-word sign-off before text is implemented. Rounds are JSON files in cortex-tasks/word-review/; a small zero-dependency Node server shows them."
+description: "DEPRECATED: use cortex-chat-board instead (it migrates these rounds). A local review page where the user approves many sentences or decisions at once: accept each proposal, write their own, or ask a question, row by row. Use when the user must approve several pieces of wording or several decisions, says \"put it on the review page\", \"add a round\", \"read my answers\" or \"check the review\", or when a task needs word-for-word sign-off before text is implemented. Rounds are JSON files in cortex-tasks/word-review/; a small zero-dependency Node server shows them."
 ---
 
 # Word review
@@ -9,8 +9,8 @@ The user accepts, rewrites or questions each proposed sentence on a page served 
 No account, no outside service. The agent writes the rounds and reads the answers straight from
 JSON files.
 
-This is how wording in words files gets approved as a set (`cortex-architecture` →
-`references/words.md` § Changing words). One or two sentences? Ask in chat instead.
+This is how wording in words files gets approved as a set (`../cortex-architecture/references/words.md`
+§ Changing words). One or two sentences? Ask in chat instead.
 
 ## Start it
 

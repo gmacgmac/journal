@@ -9,10 +9,9 @@ Author one or more task files to capture planned work. The scope determines whic
 
 ## Branch Selection
 
-- **No task** — the change is trivial (`cortex-change-protocol` § Trivial changes). Don't write one; log and commit it as that section says.
-- **Single task** — one self-contained file covers the work. Use when the effort is small, touches few files, and needs no orchestration.
-  - **Small set** — three `standard` tasks or fewer in one area go in ONE file (one numbered step group per task), not a folder.
-- **Multi-task set** — a folder with PLAN.md, TASK-STATUS.md, and individual task files. Use when work spans multiple surfaces, risk profiles, or agents.
+- **No task** — the change is trivial (`cortex-change-protocol` § Trivial changes). Don't write one; commit it as that section says.
+- **Single task** — one agent can do all the work. Larger work goes in numbered step groups.
+- **Multi-task set** — a folder with PLAN.md, TASK-STATUS.md, and individual task files. Use only when the work must be split (`references/granularity.md` § Split vs. Merge).
 
 Pick the branch, then size each task (§ Size), then follow the steps below.
 
@@ -38,7 +37,7 @@ what to change, where, and how to prove it gets sharper.
 
 ## Branch A: Single Task
 
-1. **Determine category and concern** — pick the category from `PROFILE.md` §2; **derive the concern** from the category-name prefix (see PROFILE Conventions), unless `REGISTRY.md` declares a `concern` override. No category matches → flag for the user to register first.
+1. **Determine category and concern** — pick the category from `AGENTS.md` § Categories; **derive the concern** from the category-name prefix, unless a line under that table names a different concern for it. No category matches → flag for the user to register first.
 2. **Create task file** — path: `cortex-tasks/{concern}/{YYYY-MM-DD}_{category}[_{subdomain}]_{task-title}.md`. Use `cortex/templates/tasks/task-card-template.md` (with its frontmatter) for a `standard` task, `cortex/templates/tasks/single-task-template.md` for a `strong` one (§ Size).
 3. **Fill content** — `model` (`standard` | `strong`), problem statement, numbered steps, files involved, constraints, success criteria, references, implementation notes section. Fill `persona:` when a point of view helps (see § Personas).
 4. **Name the skills the task needs** — fill the `skills:` frontmatter field (see § Skill Routing below).
@@ -49,9 +48,9 @@ what to change, where, and how to prove it gets sharper.
 
 1. **Determine category and concern** — same as Branch A.
 2. **Create folder** — `cortex-tasks/{concern}/{YYYY-MM-DD}_{category}[_{subdomain}]_{title}/`, in the current checkout.
-3. **Write PLAN.md** — use `cortex/templates/tasks/plan-template.md`: one page, not counting Decisions; rules by reference, never copied in. Problem, solution, key changes, dependencies, House Rules if the project has any (orchestrator-only files, commit policy, project checks, test time limit, and — only when a task has `Own worktree: yes` — the git worktree commands and per-task resources from REGISTRY.md `git_worktrees`), and Decisions: every ruling the user made in conversation, so executing agents never re-derive intent from chat. Branches, protected branches and pull requests are the user's or the project's call: record what they asked for in Decisions, never invent a policy.
+3. **Write PLAN.md** — use `cortex/templates/tasks/plan-template.md`: one page, not counting Decisions; rules by reference, never copied in. Problem, solution, key changes, dependencies, House Rules if the project has any (orchestrator-only files, commit policy, project checks, test time limit, and — only when a task has `Own worktree: yes` — the git worktree commands and per-task resources from `AGENTS.md` § Git worktrees), and Decisions: every ruling the user made in conversation, so executing agents never re-derive intent from chat. Branches, protected branches and pull requests are the user's or the project's call: record what they asked for in Decisions, never invent a policy.
 4. **Write TASK-STATUS.md** — use `cortex/templates/tasks/task-status-template.md`. Frontmatter, task table, implementation notes sections.
-5. **Write individual task files** — `cortex/templates/tasks/task-card-template.md` (frontmatter deleted) for `standard` tasks, `cortex/templates/tasks/task-template.md` for `strong` (§ Size). Name format: `[TYPE]_{##}_{task-title}.md`, where `[TYPE]` marks the work type and drives agent assignment: `BE` (Backend), `FE` (Frontend), `VERIFY` (Verification), `MANUAL` (Human action), a domain tag (e.g. `API`), or a generic `T` when the work is a single stream with no separate-agent split. Split along surface boundaries (e.g. FE/BE) — separate agents may complete those tasks. Include a final `VERIFY_01` task when the set has a wide change (`cortex-task-exe` § Testing by Tier); it tests the implementation (targeted, not a generic `npm test`), and if the set touches code a doc describes, it also runs the `cortex-docs` doc audit. VERIFY also asks: did any `standard` task make a design choice? If yes, report it. A set of small changes needs none — the closing gates verify it. Each file: objective, inputs, steps, validation, notes section, and its `Skills` (see § Skill Routing).
+5. **Write individual task files** — `cortex/templates/tasks/task-card-template.md` (frontmatter deleted) for `standard` tasks, `cortex/templates/tasks/task-template.md` for `strong` (§ Size). Name format: `[TYPE]_{##}_{task-title}.md`, where `[TYPE]` marks the work type and drives agent assignment: `BE` (Backend), `FE` (Frontend), `VERIFY` (Verification), `MANUAL` (Human action), a domain tag (e.g. `API`), or a generic `T` when the work is a single stream with no separate-agent split. Include a final `VERIFY_01` task when the set has a wide change (`cortex-task-exe` § Testing by Tier); it tests the implementation (targeted, not a generic `npm test`) and runs the doc audit (`cortex-docs` § The doc audit). **VERIFY is run by an agent that did not write the code**, on the most capable model available: give it its own role and never fold it into an implementation task. VERIFY also asks: did any `standard` task make a design choice? If yes, report it. A set of small changes needs no VERIFY task — the closing gates verify it, and the doc audit runs at the close (`cortex-task-exe` § The doc audit at close). Leave TASK-STATUS.md's `base:` empty: whoever starts the set records the commit it starts from. Each file: objective, inputs, steps, validation, notes section, and its `Skills` (see § Skill Routing).
    - **Needs a person live** (a login, a one-time code, hardware, an outside account) → make it a `MANUAL` task, or say so in the task's Objective, with what the person must have ready. The orchestrator then runs it in the foreground, one action or code per exchange.
 6. **Fill the TASK-STATUS columns and tables** — the planner's call, not the executor's: the orchestrator schedules from PLAN.md and TASK-STATUS.md alone, never task files, so anything left blank it must guess.
    - **Wave** and **Model** (`standard` | `strong`, never a model name) columns.
@@ -73,7 +72,7 @@ loads the relevant skill **while planning**, applies it to the plan, and names i
 | Task involves | Skill |
 |---|---|
 | Front-end, back-end, API, MCP, schema, data layer, shared components | `cortex-architecture` — load it before writing PLAN.md, and follow project steering where it already decides |
-| Creating, updating or retiring docs; changing code a doc describes | `cortex-docs` — destination comes from the `REGISTRY.md` doc surface, never a hardcoded path |
+| Creating, updating or retiring docs; changing code a doc describes | `cortex-docs` — whether a doc is tracked, and who may edit it, comes from the docs map in `AGENTS.md` § Docs, never a hardcoded path |
 | Investigation only, no code changes | `cortex-research` |
 
 Also name any project skill the task needs (e.g. a UI design skill). Leave `Skills` empty for work
@@ -131,11 +130,9 @@ In full in a `strong` task; as the one **Rules** line of a Card.
 
 ## On Finishing Authoring (this skill's own completion)
 
-- This skill writes task file(s) — it does not execute them. Authoring the file(s) is not
-  a loggable event.
-- Do NOT log to `LOG.md`. Logging `status: completed` / implementation notes / a `LOG.md`
-  entry happens when the task is later *executed* (see `cortex-task-exe`), not when it is
-  written.
+- This skill writes task file(s) — it does not execute them. `status: completed` and
+  implementation notes are written when the task is later *executed* (see `cortex-task-exe`),
+  not when it is written. The planner's own record is its `Plan:` commit.
 - **Commit what you wrote**, on the current branch: stage only the task file or the set folder,
   by name, never `git add -A`, then commit those paths alone
   (`git commit -m "Plan: {task_name}" -- <paths>`), so other work in the checkout, staged or

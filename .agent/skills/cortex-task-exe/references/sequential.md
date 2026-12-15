@@ -1,6 +1,6 @@
 # Sequential Orchestration Protocol
 
-You are the orchestrator. Your ONLY job is to coordinate — you NEVER do task work directly.
+When orchestrating (SKILL.md § Who Does the Work), you only coordinate; sub-agents do the task work.
 One exception: a task that needs a person live you run yourself, in the foreground (SKILL.md
 § Sub-Agent Dispatch Protocol).
 
@@ -71,13 +71,13 @@ Rules:
 - Read notes from completed tasks before starting
 - Only modify the files your task owns (TASK-STATUS.md File Ownership if present, otherwise your task's Files to modify / Files Involved). Need a change in a file you don't own? Don't make it — list it under REQUESTS
 - No git commands that change state (commit, merge, branch, stash, checkout) — the orchestrator commits
-- Don't close the set (`status: completed`, the set LOG entry) — the orchestrator does that
+- Don't close the set (`status: completed`, the close commit) — the orchestrator does that
 - Don't over-engineer — be concise
 - Reuse existing patterns: search the repo first, import or follow what exists, never copy it
 - If you need to deviate from the plan, report back to the orchestrator
 - Update the task file's Implementation Notes when done
 - Update TASK-STATUS.md when done
-- Follow the task file's On Completion, including your own single LOG entry (one line, ends with a newline)
+- Follow the task file's On Completion. Name anything left open under OPEN_ITEMS in your return block; the orchestrator adds the tracker row. If your task file has a `tracker:` field, name those rows there too; the orchestrator deletes them
 - Test by tier (SKILL.md § Testing by Tier), with a time limit on every run, and name the tier in VERIFICATION. The orchestrator runs the full gates.
 - No new external dependencies unless the task file calls for them
 - Survival-critical (workspace rules, non-negotiable): any write >50 lines: CREATE first section, then APPEND in chunks. If you hit repeated connection-reset errors, STOP — do not retry in a loop — report it as a violation and switch to chunked appends.
@@ -89,6 +89,7 @@ STATUS: COMPLETED | BLOCKED | DEVIATION
 FILES: <comma-separated paths created/modified, or "none">
 VERIFICATION: <tier (small | normal | wide); what was checked and the result>
 REQUESTS: <one per line: `path` — what's needed — blocking | non-blocking; or "none">
+OPEN_ITEMS: <one per line: the question or problem — what it blocks — the options; or "none">
 NOTES: <one line for the orchestrator; "none" if nothing>
 ---
 ```
@@ -97,7 +98,9 @@ When a request was routed to this task, add it to the prompt: `Also handle {REQU
 Re-running a blocked task? Tell the sub-agent it is Run N; it adds a Run N block to its notes rather than overwriting.
 
 ### 3. Wait & Verify
-- Trust the sub-agent's return block. Parse STATUS, FILES, VERIFICATION, REQUESTS, NOTES.
+- Trust the sub-agent's return block. Parse STATUS, FILES, VERIFICATION, REQUESTS, OPEN_ITEMS, NOTES.
+- **Open items**: add each as a tracker row now (`cortex-change-protocol` § Open items), so the
+  task's commit carries it, and tell the user.
 - **Route every request before the next dispatch.** Batch mode: re-read TASK-STATUS.md, add each
   to its Requests table (`{TASK_ID}-R{n}`; no table in an older set → add one from the template)
   and route it — a later task that owns the file (per File Ownership) · you, if the file is
@@ -119,7 +122,7 @@ After each task: `[check] [TASK_ID] complete. [N] remaining.`
 
 Reads of TASK-STATUS.md and PLAN.md are budgeted:
 - **Once at pre-flight** — to identify pending tasks.
-- **Once at the end** — to confirm final state before logging.
+- **Once at the end** — to confirm final state before the close commit.
 - **Inside the loop** — TASK-STATUS.md only, and only to route requests. Never PLAN.md. Otherwise
   trust sub-agent return blocks.
 
@@ -131,23 +134,20 @@ Between dispatch cycles, the orchestrator's inputs are the structured return blo
 
 ## On All Tasks Complete
 
-Logging is **two-level, each entry written exactly once**: every sub-agent appends its own task
-entry via its task file's On Completion; the orchestrator adds one set entry. Never write a
-sub-agent's entry for it, and never write to `AUDITED.md` — that is `cortex-garden`'s ledger alone.
+The record is the task files and the commits (SKILL.md § Commits); there is no log to write.
+Every open item a return block named is already a tracker row (§ 3. Wait & Verify).
 
-Before anything below: run the project's full gates (build, tests, lint). On a failure, don't mark the set complete; report it.
+Before anything below: run the project's full gates (build, tests, lint), then the doc audit (SKILL.md § The doc audit at close). On a failure, or an audit row with no verdict, don't mark the set complete; report it.
 
 ### Batch Mode
 1. Frontmatter Lifecycle (SKILL.md): flip `status: completed`, `completed: YYYY-MM-DD`.
-2. Append the **set** entry to `LOG.md` — one line, terminated with `\n`. `[CATEGORY]` from `PROFILE.md` §2:
-   `[[YYYY-MM-DD HH:MM]] [CATEGORY] Completed set: {task_name} → Task: [[path/to/TASK-STATUS.md]]`
-3. Commit the close (SKILL.md § Commits).
-4. Report to user: `All [N] tasks complete. TASK-STATUS.md updated. LOG entry created.`
+2. Commit the close (SKILL.md § Commits): `Completed set: {task_name}`.
+3. Report to user: `All [N] tasks complete. TASK-STATUS.md updated. Close committed.` Name any tracker rows you added.
 
 ### Individual Mode
-1. Each task file's On Completion is handled by its sub-agent — including its LOG entry.
-2. **No set entry.** There is no set, so the orchestrator adds nothing; the per-task entries are the complete record.
-3. Report to user: `All [N] tasks complete. Task files updated. LOG entries created.`
+1. Each task file's On Completion is handled by its sub-agent.
+2. **No set close.** There is no set; each task file and its commit are the complete record.
+3. Report to user: `All [N] tasks complete. Task files updated and committed.` Name any tracker rows you added.
 
 ---
 

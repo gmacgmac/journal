@@ -12,7 +12,7 @@ create, merge and remove every task worktree. Sub-agents never run git commands 
 
 | Term | Meaning |
 |---|---|
-| **Main checkout** | The folder the set runs in, on whatever branch it is on. The set's records (PLAN.md, TASK-STATUS.md, task files) and `cortex/LOG.md` are edited here only. |
+| **Main checkout** | The folder the set runs in, on whatever branch it is on. The set's records (PLAN.md, TASK-STATUS.md, task files) are edited here only. |
 | **Task worktree** | A git worktree for one task, branched from the main checkout's current commit and merged back after its wave. It holds code changes only. |
 
 ## Rules for you, the orchestrator
@@ -21,8 +21,8 @@ create, merge and remove every task worktree. Sub-agents never run git commands 
   session inside a folder you later delete.
 - **No bare `git stash`.** One stash is shared by every worktree. Set work aside with a commit on
   its branch instead.
-- **Commands come from PLAN.md House Rules** (the planner copies them from REGISTRY.md
-  `git_worktrees`). None given → the defaults below.
+- **Commands come from PLAN.md House Rules** (the planner copies them from `AGENTS.md`
+  § Git worktrees). None given → the defaults below.
 
 | What | Default |
 |---|---|
@@ -77,7 +77,7 @@ WHERE YOU WORK
 Your checkout: {absolute task worktree path} (git worktree, branch {branch})
 - Your shell starts in a different folder, and a `cd` doesn't carry over between commands. Run every shell command in {absolute task worktree path}: set your shell tool's working-directory option to it if it has one, otherwise begin the command with `cd {absolute task worktree path} &&`.
 - Read and edit code by absolute path under {absolute task worktree path}.
-- Your task file, your TASK-STATUS.md row and cortex/LOG.md live in the main checkout. Edit them only under {absolute main checkout path}, never the copies in your checkout.
+- Your task file and your TASK-STATUS.md row live in the main checkout. Edit them only under {absolute main checkout path}, never the copies in your checkout.
 - Never touch any other checkout.
 - No git commands that change state (commit, merge, branch, stash, checkout). The orchestrator handles git.
 - Resources: {per-task resources, e.g. test port 3100}
@@ -93,7 +93,7 @@ Leave every worktree as it is and report the paths. The next run's Pre-flight pi
 All COMPLETED → for each task worktree, in TASK-STATUS.md order:
 
 1. **Check**: `git -C <task worktree> status --short` lists only the return block's `FILES`.
-   Anything else → stop and ask. A change to the set folder or `cortex/LOG.md` → the task edited
+   Anything else → stop and ask. A change to the set folder → the task edited
    records in the wrong checkout; stop and report.
 2. **Commit** in the task worktree (SKILL.md § Commits), message `{TASK_ID}: {task title}`.
 3. **Merge** into the main checkout: `git -C <main checkout> merge --no-ff --no-edit <task branch>`. A

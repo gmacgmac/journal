@@ -75,5 +75,5 @@ separate change. Add each part to the test's scan once it is clean.
 ## Changing words
 
 New wording is drafted and approved as a set, then copied into the words files exactly as
-approved. `cortex-word-review` is a local page for that approval, row by row. How the project writes (style guide, length limits, who reviews) lives in project docs,
+approved. `cortex-chat-board` is a local page for that approval, card by card. How the project writes (style guide, length limits, who reviews) lives in project docs,
 not here.

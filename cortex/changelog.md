@@ -2,17 +2,238 @@
 
 > Version history for the Cortex system.
 >
-> **How upgrades work**: `copier update` overwrites all managed (lowercase) files automatically,
-> including `cortex/templates/seed/{PROFILE,REGISTRY}.md` — Managed reference copies of the
-> kernel's current schema. The `/cortex-setup` upgrade path diffs a consumer's live, seed-once
-> `PROFILE.md`/`REGISTRY.md` against those directly, so schema changes (a renamed/added field)
-> apply regardless of which version the consumer is coming from — no changelog replay needed.
-> The **Migrations** section below is now scoped to what that diff can't express: renaming,
-> moving, or deleting a **data** file/folder. The upgrade path reads Migrations sections between
-> the consumer's old and new version and executes only those.
+> **How upgrades work**: `copier update` overwrites every managed file (`cortex/manifest.txt`
+> lists them), including `cortex/templates/seed/AGENTS.md` — the Managed reference copy of the
+> project file's current shape. The `/cortex-setup` upgrade path diffs a project's own
+> `AGENTS.md` against it, so a new section or key applies regardless of which version the
+> project is coming from — no changelog replay needed. The **Migrations** section below is
+> scoped to what that diff can't express: renaming, moving, or deleting a **data** or
+> **seed-once** file, or repointing the project's own files. The upgrade path reads Migrations sections between the project's old and
+> new version and executes only those.
 >
 > - **Synced** = managed-file changes, one line each. Informational; already applied by copier. Brevity is deliberate — the files themselves are the reference.
-> - **Migrations** = agent-executable steps for **data** files/folders only. Written in full: nothing else will apply them.
+> - **Migrations** = agent-executable steps for **data**, **seed-once** and the project's own files, never managed ones. Written in full, or pointing at the reference that holds them: nothing else will apply them.
+
+---
+
+## v5.3.0 — 2026-12-14
+
+**Images and files on the chat board, from the user and the agent. Nothing the user pastes leaves the machine until they press Send.**
+
+### Synced
+
+- **The user adds images**: paste a screenshot or a copied image file into a reply box, drop one on it, or press the image button (`page.html` `addImages`). The page shrinks each first (`optimise`): at most 2560 px on its longest side, saved as WebP and as PNG with only the smaller kept, which also drops what a photo carries besides its pixels. A GIF is kept as it is. A message may be a picture alone. Pictures show as thumbnails that open full size; other files as links.
+- **The agent attaches files**: `reply <ref> "<text>" --attach f.png` (repeatable; the words may be blank), `update <ref> --attach f.pdf`, and `"files": [paths]` on a card in `cards.json`. `show` and `inbox` print each file's name, size and path. Taken from the agent: PNG, JPEG, GIF, WebP, PDF, UTF-8 `.txt`, `.md`, `.csv`.
+- **Storage** (`server.mjs` `storeFile`, `publish`): `files/<hash>.<ext>` in the board, shared and synced. The user's unsent images wait in `.local/files/`, which never syncs, and move to `files/` only on Send. A picture removed before Send, or never added, never reaches git or another machine (`sync.check.mjs` checks the remote's whole history).
+- **Guardrails**: 5 MB a file. The kind comes from the file's first bytes, never its name (`sniff`); no SVG or HTML. Files are served with `nosniff` and a sandboxing CSP. `board.mjs` `upload` takes only files inside the project or this checkout, never a dotfile or anything in a dot-folder. `SKILL.md` § Images and files: a screenshot can show personal data or a secret, and every file stays in the board's history.
+- **Sync** (`sync.mjs` `takeIn`, `server.mjs` `takeFile`): files travel as bytes, checked against their hash.
+- `core.mjs`: `files` is an agent field the user reads. `avOf` leaves it out of the fingerprint when a card has none, so existing cards keep theirs and no accepted card turns "changed".
+- New checks in `server.check.mjs`, `board.check.mjs` and `sync.check.mjs`. `references/sync.md`: `files/` and `.local/files/`.
+
+### Migrations
+
+1. **Nothing to run for the board.** Existing rounds and cards are unchanged.
+2. **If the board syncs between machines**, update Cortex on every machine. A page from before 5.3 shows a message that is only a picture as an empty bubble, and no files.
+
+---
+
+## v5.2.1 — 2026-12-14
+
+**The chat board's counts are the filter, and every card says when it was added.**
+
+### Synced
+
+- **Page: each count in the top bar is a filter button**: All, To do, Replies, Due, Agent, Later, Done, Unsent. To do, Agent, Later and Done split the round between them; a card with unsent work counts as Unsent until it is sent; Replies and Due pick out To do cards. To do is the default, All for an archived round. A card that matched stays until the filter changes. Pressing the filter you are on shows everything. This replaces the To do | All switch. Below 820 px each filter is its icon and number.
+- **Every card says when it was added** (`server.mjs` `addedOf`): its creation stamp, else the event that posted it, else the round's date. Given with every card a reader gets, never stored. The page shows it in each card's head; `board.mjs show` prints it.
+- `server.check.mjs`: `added` on reads and on write responses.
+
+### Migrations
+
+- None.
+
+---
+
+## v5.2.0 — 2026-12-11
+
+**The chat board's `accepted` never hands over a proposal the user did not approve. Keep as it is, card names with links, a compact top bar, Send all, and two fixes from two Macs sharing one board.**
+
+### Synced
+
+- **`accepted` reports the user's answer** (`core.mjs` `answerOf`, `server.mjs` `acceptedList`). Each done card carries `answer`: `accepted`, `yours`, `kept`, `picked` (an option chosen, never accepted) or `none`. A card the agent closed without the user's yes has `answer: "none"` and `text: null`; before, it came back as the proposal (words) or the recommended option (decisions). Approved text comes from the snapshot taken at the yes, so an edit after it no longer changes what is reported. **Anything that reads `accepted --json` must handle `text: null`.** In text mode such a card reads `NOT APPROVED`, and a kept one `kept: <text>`.
+- **Keep as it is** on words cards that show today's wording: a new user field, `keep`. It is one answer with Accept and the user's own wording (setting one clears the others), merges with them as one part, and reports as `kept` with `current`'s text. On the page it is a toggle beside Accept.
+- **Every command names a card `Round title › Card title` with its link**: `inbox`, `show`, `new`, `add`, `reply`, `update`, `close`, `reopen`, `find`, and `accepted --json`. New command `link <ref>` prints it on one line for chat. **Text output gains a line per card**: anything that parses it must allow for that. `SKILL.md`: `update --json-fields` takes `options`.
+- **Sync: an unsent answer that a later one, sent from another machine, overtook is dropped** (`server.mjs` `mergeRound`). Seen on two Macs: answers ticked on one and never sent, then the same cards answered, sent and archived on the other. The first Mac kept the old answers, brought the archived round back for them and counted those cards as not done. An answer ticked after the other one arrived stays; an unsent message is never dropped. The page says how many were dropped (`sync.mjs` status `replaced`). `references/sync.md` follows.
+- **Page: the top bar fits one row.** The counts are one-word chips (To do, Replies, Agent, Later, Due, Unsent) with 0s left out, and below 720 px only icon and number. The filter reads **To do | All**. Sync is a cloud icon by the name, with a badge for changes only on this machine. Accept all and Send show their count as a badge. A long round title shrinks instead of pushing the buttons off screen.
+- **Page: the round menu** colours each count by progress (grey, blue, green) with a thin bar, and marks a round where the agent answered the user with a purple dot and "N replies from the agent" (`core.mjs` `isReplied`, `summarise.replied`).
+- **Page: Send has a menu with Send all rounds.** Unsent messages show Edit as a pencil beside "Not sent" and Remove as a bin at the far edge.
+- **Page: the archive list is read only where it is shown** (`GET /api/archive?count=1`). Every change re-read every archived round to show one number: 26 ms and 38 KB per change on a board with 111 archived rounds, now 0.6 ms.
+- New and changed checks in `server.check.mjs`, `board.check.mjs` and `sync.check.mjs`.
+
+### Migrations
+
+1. **Nothing to run for the board.** Existing rounds stay valid: `keep` and `replied` are new and optional.
+2. **If the board syncs between machines**, update Cortex on every machine. A machine still on 5.1 keeps a kept card's answer when it syncs, but its page shows that card as unanswered.
+3. **If the project reads `accepted --json` or the CLI's text output in its own scripts**, tell the user: `text` can now be `null` (never approved), and text output has a `Round › Card` line per card.
+
+---
+
+## v5.1.0 — 2026-12-09
+
+**The chat board syncs between machines by itself. Give its folder a git remote: no taking turns, no commands, nothing to reconcile.**
+
+### Synced
+
+- **Chat board: built-in sync** (new `sync.mjs`, `merge.mjs`). When the board's own git repository has a remote named `origin`, the server pushes each change a few seconds after it is made, fetches every 20 s and when the page opens, and merges card by card: each part of a card goes to the machine that wrote it last, a thread keeps every message, and an accept holds only for the words that were on the page. A card answered on two machines keeps the later answer and quotes the earlier one in its thread, and the card comes back to the user. Without a remote none of it runs. Set-up, the merge rules and the states: new `references/sync.md`.
+- **Sync state is shown**: a label in the page's top bar (`In sync`, `Syncing`, `Offline · N changes only on this machine`, `Sync needs you`), a new `board.mjs sync` command, and the same line at the end of `status` and, when something is wrong, of `inbox` and `wait`. `inbox` prints a `note ·` line for each part a sync had to settle.
+- **Round files hold only what every machine agrees on** (`server.mjs`, `core.mjs`, schema 3). A card's lock number and the user's unsent answers move to `.local/` in the board's folder, which its git ignores. Events are logged per machine in `log/<machine>.jsonl` and numbered on each machine in the order it learned of them. Cards gain `made`, `stamps`, `acceptedSeen`, `closedSeen`, `agentSeen`; `av` is a fingerprint of what the user reads, not a counter.
+- **`core.mjs` `state`**: a card needs the agent while the user has a message that no agent reply had in front of it (was: while the user spoke last), and a closed card also goes back to the agent for an answer the closer had not seen. On one machine both read as before.
+- **The server no longer stops keeping history when another git process holds the board's repository for a moment** (`gitFailed`).
+- **An agent waits one way** (`board.mjs` `wait`, `SKILL.md` § The loop). `wait` now ends only with something for that agent in hand, a card or a note: a move that asks nothing of it (a card parked, an answer another session of the same name already read) no longer ends it with an empty inbox. The skill's step 3 says exactly what to do: keep one `wait` running, start it again each time it ends, and never write a polling loop, read the board's files or run git in its folder.
+- New checks `merge.check.mjs` and `sync.check.mjs`. `server.check.mjs` and `board.check.mjs` follow the new file shape; what they prove is unchanged. `cortex/readme.md` (4.2): the skills table.
+
+### Migrations
+
+1. **Nothing to run for the board itself.** The first start of the new server moves a 5.0 board over: `events.jsonl` becomes `log/legacy.jsonl`, `.local/` appears and is added to the board's own `.gitignore`, and each round file takes the new shape the first time it changes. Every card keeps its state and every agent's inbox keeps its place.
+2. **If `cortex-tasks/chat-board/sync/` exists** (the hand-made sync scripts some boards were given before 5.1): in `cortex-tasks/chat-board/`, run `rm -f .git/hooks/post-commit` and `rm -rf sync`, and tell the user to stop any `sync/pull --watch` they left running. Do this on every machine. The remote and its `board` branch stay as they are: the built-in sync uses them.
+3. **If the board is already on more than one machine**: tell the user to press Send on any unsent answers before updating, and to update Cortex on every machine before working on any of them. A 5.0 server must not write to a board a 5.1 server syncs.
+4. **Turning sync on is the user's choice**, and optional: `git remote add origin <the project's git address>` in `cortex-tasks/chat-board/`, on each machine (`references/sync.md` § Set-up). Do not add a remote without their yes.
+
+---
+
+## v5.0.2 — 2026-12-08
+
+**A second Accept on the chat board counts. Install and update steps use full git addresses.**
+
+### Synced
+
+- **Chat board: accepting a card again after the agent asks you is kept.** `server.mjs` `USER_VIEW` now includes the card's state, so a yes that moves a card from "changed" to "accepted" is a draft and reaches the agent on Send. Before, it showed "Saved" and was dropped. New check in `server.check.mjs`.
+- **`cortex-setup` (3.2): the upgrade preflight checks the remote the project installed from.** `references/upgrade.md` step 0a reads `_src_path`, rather than always asking GitHub, and expands Copier's `gh:`/`gl:` short forms, which git does not understand.
+
+### Migrations
+
+- None.
+
+---
+
+## v5.0.1 — 2026-12-08
+
+**The tracker is just a list. The `[needs-human-input]` tag, the "Needs the owner" bucket and the `cortex-infra` category are gone; the change protocol is shorter.**
+
+### Synced
+
+- **A tracker row is a note, not an instruction.** `cortex-rules` rule 6 (3.5) now reads: a question or a tracker row does not require an action. What is worked, and when, is the owner's call.
+- **Removed: the `[needs-human-input]` tag and the tracker's "Needs the owner" bucket.** Every rule and skill that used the tag now says "a tracker row". The tracker template drops the bucket and says its shape is the project's to change; every row keeps an ID, and the commit that closes a row names it.
+- **Removed: the `cortex-infra` category.** A commit made outside a task is tagged when its files match a category; a commit that touches only `AGENTS.md` or the tracker carries no tag. The shipped § Categories table holds only the project's own rows.
+- **`cortex-change-protocol` (2.1) is about a quarter shorter.** The tracker and decisions sections each keep when to write, how (copy the shape of the row or line already there), what the switch does when it is `off` or nobody can be asked, and what a sub-agent does. Row shape and decision fields are stated once, in their templates.
+- `cortex-routing` (4.1), `router.md` (6.1), `cortex-route` (2.1), `cortex-task-audit` (2.1: re-checks every tracker row against the tree; its commit is `Task audit: X tasks, Y gaps`), `cortex-docs` (3.1), `cortex-setup` references and `cortex/readme.md` (4.1) follow.
+
+### Migrations
+
+Both are optional, and both need the owner's yes.
+
+1. **`AGENTS.md` § Categories**: if the table has the rows `cortex-infra` and `needs-human-input`, remove them. In § Switches, the sentence "nobody to ask → a `[needs-human-input]` tracker row" becomes "nobody to ask → a tracker row".
+2. **A tracker with a "Needs the owner" section**: move each row to the bucket that fits and delete the section, or keep it. The tracker's shape is the project's.
+
+---
+
+## v5.0.0 — 2026-12-08
+
+**One project file, no log file. `AGENTS.md` replaces PROFILE and REGISTRY; the Gardener, LOG, AUDITED and the archive retire; a tracker and a decisions log switch on at first use; docs are held to the code when a change lands.**
+
+Breaking: commit your work, run `copier update`, then run `/cortex-setup` **before committing the update**. The update removes `cortex/PROFILE.md`, `cortex/REGISTRY.md`, `cortex/LOG.md` and `cortex/AUDITED.md` from the work tree; `/cortex-setup` reads PROFILE and REGISTRY back from git, moves every value into `AGENTS.md` and shows where each one went. Git keeps all four files.
+
+### Synced
+
+- **`AGENTS.md` is the one project file** (seed-once): the project's rules, switches, categories, handlers, git worktree settings and the docs map. Every tool loads it: Claude Code through `CLAUDE.md` (now one line, `@AGENTS.md`), Kilo through `kilo.json`, Kiro and Codex by themselves. A project that already has an `AGENTS.md` keeps it.
+- **Removed**: `cortex/PROFILE.md`, `cortex/REGISTRY.md` and their seed copies; `cortex/LOG.md` and `cortex/AUDITED.md`; `cortex/.archive/`; the `cortex-profile` rule; the `cortex-garden` and `cortex-archive` skills; the `deep_ripple_scan` switch.
+- **The docs map** (`AGENTS.md` § Docs) replaces `docs.include` / `flag` / `exclude` / `hint`: `files` lists what is tracked; a rule gives any other doc a `kind` (`current`, `status`, `generated`, `history`, `not-docs`) and an `edit` mode (`free`, `append-only`, `protected`, `upstream`). A markdown file in neither is unmapped and must be tracked or excluded.
+- **New `cortex/manifest.txt`**: every file copier manages. A kernel file is one this lists, never one with a `cortex-` name, so a project's own `cortex-…` skill is no longer mistaken for the kernel's.
+- **`cortex-docs` rewritten** (3.0): the map, how a doc cites code (path and symbol, never a line number), the doc audit, and a brief for building a doc check in the project's own language and test suite (`references/doc-check.md`). Cortex ships the method, not the code.
+- **The doc audit ends every task set** (`cortex-write-task`, `cortex-task-exe`, task templates): run by an agent that did not write the code, from the set's `base:` commit, recorded in `doc-audit.md`. Every false claim ends fixed or owed.
+- **Git is the log.** There is no log file. A change's record is its commit message (`[category] What changed, and why`); a task's record is its task file and its commit. Every "append a LOG entry" step is gone from the skills and task templates.
+- **Open items live in a tracker.** `[needs-human-input]` now means a row in the tracker's "Needs the owner" bucket. The first open item creates `cortex-tasks/TRACKER.md` from `cortex/templates/tracker-template.md`.
+- **New: a decisions log.** The owner's decisions are one JSON line each in `cortex-tasks/DECISIONS.jsonl`, append-only, cited by id. New `cortex/templates/decisions-template.md` gives the format; `cortex-change-protocol` § Decisions gives the rule.
+- **New switches `tracker` and `decisions`** (`ask`, `on`, `off`) in `AGENTS.md` § Switches. On `ask`, the first open item or decision asks the owner once and writes the answer into the switch. `off` means the project keeps none.
+- **`.archive/` and the `cortex-archive` skill are removed.** Retiring a file means deleting it; the commit says why and git keeps it. Files already under `cortex/.archive/` are left alone.
+- `cortex-change-protocol` (2.0), `cortex-routing` (4.0), `cortex-rules` (3.4), `router.md` (6.0), `cortex-route`, `cortex-search`, `cortex-task-audit` (reads task files, git history and the tracker; checks `AGENTS.md` against the project), `cortex-setup` (3.0), `cortex/readme.md` (4.0), `handler.md` and the task templates: all read `AGENTS.md`.
+- `cortex-word-review`: its link to the words reference now resolves from the skill's own folder.
+- `cortex-chat-board` page: unsent work is one line in the footer beside Accept, with Send now; Discard is removed.
+
+### Migrations
+
+**If the `cortex-setup` skill was loaded before this update, it is the old version.** Read `.kiro/skills/cortex-setup/references/upgrade.md` again now and continue at its step 2. Do not restore PROFILE or REGISTRY to make an old step work.
+
+Run by `/cortex-setup` (upgrade path, step 4). The full procedure, with the table of where each value goes, is `cortex-setup` `references/migrate-v5.md`. In short:
+
+1. Read `cortex/PROFILE.md` and `cortex/REGISTRY.md` from git (`git show HEAD:cortex/PROFILE.md`): the update removed them from the work tree.
+2. Move every value into `AGENTS.md`: switches, categories with their paths, handlers, worktree settings; `docs.include` → the map's `files`, `docs.flag` → `edit: protected` rules, the project's own `docs.exclude` entries → rules (`not-docs`, `history` or `generated`).
+3. Map every markdown file git tracks: tracked, or excluded by a rule.
+4. Repoint the project's own files that still name PROFILE, REGISTRY or the Gardener.
+5. Show the owner the proposed `AGENTS.md` and where each value went; on their yes, write it.
+6. Read the old log once (`git show HEAD:cortex/LOG.md`): each `[needs-human-input]` line that still stands becomes a "Needs the owner" row in the tracker. Nothing else carries over.
+
+After it: the project has no doc check until one is built (`cortex-docs` § The doc check). The doc audit works from the first task set.
+
+---
+
+## v4.8.0 — 2026-12-07
+
+**Chat board: everything the user does is a draft until Send.**
+
+### Synced
+
+- `cortex-chat-board`: comments, Accept, choices, Later and You do it are saved as drafts on the server and reach the agent only on **Send** (the whole round, one wake) or **Send now** (one card). The composer button is **Add**; unsent messages can be edited or removed; a card's draft can be discarded. Every agent command sees only what was sent. An Accept counts against the words the user saw, even if the agent changes them before Send. A round with unsent drafts can't be archived, not even with `--force`.
+
+### Migrations
+
+- None. Restart a running board server after updating so it runs the new code.
+
+---
+
+## v4.7.1 — 2026-12-07
+
+**Chat board: short headings, reasoning in "Why".**
+
+### Synced
+
+- `cortex-chat-board`: every new card needs a short `title`; `where` stays under 120 characters (`<source id> · <short label>`); reasoning goes in `context`, now shown on word cards under "Why". `lint` and the server refuse a card that breaks this and say where the text belongs. Updates to older cards check only the fields they set. Older cards without a title show a clipped heading and the rest of `where` in grey.
+
+### Migrations
+
+- None. Existing rounds keep working; tidy them with `board update <ref> --title … --where … --context …`.
+
+---
+
+## v4.7.0 — 2026-12-07
+
+**New skill: chat board. Cards the user answers in any order, with a thread on each.**
+
+### Synced
+
+- New `cortex-chat-board`: words, decision, action and note cards; a thread per card; one Accept that reopens the card when its words change; Later and You do it; archive. The agent works through a `board` CLI (`inbox`, `wait`, `reply`, `accepted`, …), never the files. Only the server writes, with a version per card and the page and agent each limited to their own fields. The board is its own git repo, shared by every worktree.
+- `cortex-word-review`: deprecated. `cortex-chat-board/migrate-from-word-review.mjs` moves its rounds.
+- `cortex-architecture/references/words.md`, `cortex/readme.md`: point to the chat board.
+
+### Migrations
+
+- Add `cortex-tasks/chat-board/` to the project's `.gitignore` (the skill and the server say so).
+- Using word review: `node .kiro/skills/cortex-chat-board/migrate-from-word-review.mjs --dry-run`, then without `--dry-run`. The old folder is left as it was.
+
+---
+
+## v4.6.0 — 2026-11-27
+
+**A task is one agent's work; the agent's role decides who runs it.**
+
+### Synced
+
+- `cortex-write-task`: a single task is work one agent can do all of, in step groups if large; a set only when the work must be split. Small-set cap and surface-split rule removed.
+- `granularity.md`: Split vs. Merge rewritten. Split only for parallel work, a user review point, independent verification, or work too big for one context.
+- `cortex-task-exe`: modes describe order only. New § Who Does the Work: a sub-agent does its task; otherwise orchestrate in the background by default, work directly when the job is small, the session is for it alone, or the user says so; unsure → ask once.
+
+### Migrations
+
+- None.
 
 ---
 

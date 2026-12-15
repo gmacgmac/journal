@@ -3,6 +3,6 @@
   "skills": { "paths": ["./.kiro/skills"] },
   "instructions": [
     ".kiro/steering/*.md",
-    "cortex/PROFILE.md"
+    "AGENTS.md"
   ]
 }

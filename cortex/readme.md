@@ -1,37 +1,45 @@
 # Cortex System
 
-> **Version**: 3.4 | **Updated**: 2026-11-03
+> **Version**: 4.2 | **Updated**: 2026-12-09
 
-A structured kernel for AI-augmented development and project management. Designed for Kiro agents operating autonomously across any project.
+A structured kernel for AI-augmented development and project management. Designed for agents
+working on their own across any project, in any agent tool.
 
-Cortex provides routing, logging, task management, and documentation workflows — all namespaced with a `cortex-` prefix so system files never collide with your project files.
+Cortex provides routing, task management, change records and documentation workflows. Its own files
+are listed in `cortex/manifest.txt`: that list, not a file's name, says what is the kernel's and
+what is yours.
 
 This file is the authoritative system reference.
 
 ---
 
-## Architecture: reflexes resident, references on-demand
+## Architecture: one project file, a universal kernel
 
-Cortex keeps the **always-in-context** layer to the minimum that must fire on a turn where no
-skill is active — the *reflexes* — and loads everything else *on demand*.
+Two parts, and nothing else:
 
-- **Resident (every turn):** behavioural rules, taxonomy principles, the change-lifecycle reflex
-  (pre-edit gates + the logging format, which needs the category names), and the switches. Small
-  and stable.
-- **On-demand (loaded when a skill or reflex needs it):** `REGISTRY.md` (per-category paths,
-  doc surface, handlers), `router.md` (resolution mechanics), and skill bodies.
+1. **The kernel** — universal, identical in every project: the rules, the router, the skills and
+   the templates. It adapts by *reading* the project file, never by being configured with
+   project specifics. Copier owns it; `cortex/manifest.txt` lists every file in it.
+2. **The project file** — `AGENTS.md` at the repo root. The project's rules, switches,
+   categories, handlers and the docs map. Filled at install (`/cortex-setup`), owned by the
+   human from then on. Copier never overwrites it.
 
-**The principle: Declare the fence. Discover the flock.** The fence is the vocabulary +
-switches (resident) plus the paths/docs (in REGISTRY); the flock is the files inside it,
-discovered at runtime.
+**Always in context:** `AGENTS.md` and the kernel rules. Small and stable.
+**On demand:** `router.md` and every skill body, loaded when a skill or reflex needs them.
 
-### Kernel vs config
+**The principle: declare the fence, discover the flock.** `AGENTS.md` declares the vocabulary
+and the paths; the files inside them are discovered at runtime.
 
-1. **The kernel** — universal, identical in every project (rules, router, the Gardener, skills).
-   It adapts by *reading* the config, never by being configured with project specifics.
-2. **The config** — two seed-once files: `PROFILE.md` (resident: switches + category vocabulary
-   + conventions) and `REGISTRY.md` (on-demand: per-category records, doc surface, handlers).
-   Both are populated at install (`/cortex-setup`) and owned by the human thereafter.
+### How each tool reaches `AGENTS.md`
+
+| Tool | Reaches it through |
+|---|---|
+| Claude Code | `CLAUDE.md`, one line: `@AGENTS.md` |
+| Kiro | By itself, alongside `.kiro/steering/` |
+| Codex | By itself. The file's first paragraph sends it on to the Cortex rules |
+| Kilo | `kilo.json` `instructions` |
+
+Any tool that loads only the rules is sent to `AGENTS.md` by `cortex-rules` (rule 12).
 
 ---
 
@@ -39,65 +47,80 @@ discovered at runtime.
 
 | Type | Location | Behaviour |
 |------|----------|-----------|
-| **Rules** (always-on) | `.kiro/steering/` (rule + principles content inline; `cortex-profile` links `PROFILE.md`) | Loaded every turn. Small, stable. |
+| **Project file** | `AGENTS.md` | Loaded every turn. The project's own. |
+| **Rules** (always-on) | `.kiro/steering/cortex-*.md` | Loaded every turn. Small, stable, self-contained. |
 | **Skills** (on-demand) | `.kiro/skills/cortex-*/` | Name + description always available; body loads on activation. |
 
 ---
 
 ## Rules (always-in-context)
 
-Five steering files in `.kiro/steering/` are always loaded:
+The steering files in `.kiro/steering/`, mirrored to `.agent/rules/` and `.claude/rules/`:
 
-| Steering file | Content | Role |
-|------------------|--------|------|
-| `cortex-rules.md` | self-contained | Core directives, confirmation protocol, supply-chain security |
-| `cortex-change-protocol.md` | self-contained | The change lifecycle: pre-edit gates (versioning, naming, placement) + LOG/AUDITED format and triggers |
-| `cortex-routing.md` | self-contained | Keyword triggers + pointer to `router.md § Resolution` |
-| `cortex-profile.md` | links `PROFILE.md` | Switches + category vocabulary + conventions |
-| `cortex-principles.md` | self-contained | Taxonomy/naming tenets |
+| Steering file | Role |
+|------------------|------|
+| `cortex-rules.md` | Core directives, confirmation protocol, supply-chain security |
+| `cortex-change-protocol.md` | The change lifecycle: what to check before an edit, the record after it (a commit; a tracker row for an open item), what verifies a change |
+| `cortex-routing.md` | Keyword triggers + pointer to `router.md § Resolution` |
+| `cortex-principles.md` | Taxonomy/naming tenets |
 
-The rule and principles files live **directly** in `.kiro/steering/` (there is no separate
-`cortex/rules/`). Only `cortex-profile` links out via `#[[file:cortex/PROFILE.md]]` — because
-`PROFILE.md` is seed-once (user-owned) and must stay UPPERCASE in `cortex/`. `PRINCIPLES` is
-kernel content, never user-edited, so it is inlined like the rules rather than linked.
-`router.md` and `REGISTRY.md` are **not** resident — they load on demand.
+Each is self-contained. None links out to another file.
 
 ---
 
 ## Skills (on-demand)
 
-Twelve skills under `.kiro/skills/`, each a self-contained folder with a `SKILL.md`. Only the
-`name` + `description` are always available; the body loads when the skill activates.
+Under `.kiro/skills/`, each a self-contained folder with a `SKILL.md`. Only the `name` +
+`description` are always available; the body loads when the skill activates.
 
 | Skill | Role |
 |-------|------|
 | `cortex-route` | Explicit routing: classify an item, resolve the handler per `router.md § Resolution` |
-| `cortex-garden` | The Gardener: coalesce LOG entries into threads, verify changes, fix doc-drift inside the tracked surface, report it in flagged files (read-only outside both) |
-| `cortex-docs` | Write and file docs in the doc surface, and keep them true: every claim about code held by a symbol and a named test |
+| `cortex-docs` | Place a doc and add it to the docs map; hold every claim about code to a path and a symbol; run the doc audit that ends a task set; run or build the project's doc check |
 | `cortex-architecture` | How code is organized: reuse, one job per file, one source per contract (schema → code → OpenAPI → MCP), one interface per concern, registries for dependencies, conditions and jobs, one home per sentence (words files) |
-| `cortex-archive` | Retire or supersede content into `.archive/` |
-| `cortex-search` | Layered search across the doc surface and project |
+| `cortex-search` | Layered search across the tracked docs and the project |
 | `cortex-write-task` | Create task files (single or multi-file) from templates |
-| `cortex-task-exe` | Execute tasks: single, sequential, or parallel modes; commits checked work; runs git worktrees when the plan asks |
+| `cortex-task-exe` | Execute tasks: single, sequential, or parallel modes; commits checked work; runs git worktrees when the plan asks; ends each set with the doc audit |
 | `cortex-research` | Deep research with methodology and source tracking |
-| `cortex-task-audit` | Audit task files for completeness, staleness, and status accuracy |
-| `cortex-word-review` | A local review page where the user approves many sentences or decisions at once (accept, write their own, or ask), before text is implemented |
-| `cortex-setup` | Install or upgrade Cortex: detects fresh-vs-existing, then bootstraps (PROFILE + REGISTRY) or runs the kernel upgrade + migrations |
+| `cortex-task-audit` | Audit completed tasks against the task files, git history and the tracker; list tracker rows that look settled; check `AGENTS.md` still matches the project |
+| `cortex-chat-board` | A local board where the user answers cards (wording, decisions, things to do, notes) in any order, with a thread on each, while the agent keeps working. With a git remote on its folder, the same board on every machine, synced by itself |
+| `cortex-word-review` | Deprecated: use `cortex-chat-board`, which migrates its rounds. Removed in a later release |
+| `cortex-setup` | Install or upgrade Cortex: detects fresh-vs-existing, then fills `AGENTS.md` or runs the kernel upgrade + migrations |
 
 ---
 
-## Always-in-context budget
+## The project file: `AGENTS.md`
 
-| Component | Count | Size (bytes) | ~Tokens |
-|-----------|-------|-------------|---------|
-| Steering (5 files inline: rules, change-protocol, routing, profile, principles) | 5 files | ~14,381 | ~3,595 |
-| `PROFILE.md` (resolved by the `cortex-profile` link) | 1 | ~3,097 | ~774 |
-| Skill descriptions (name + description × 12) | 12 | ~4,220 | ~1,055 |
-| **Total always-in-context** | **18** | **~21,698** | **~5,425** |
+| Section | Holds |
+|---|---|
+| Where you are, Hard rules, Read first, Start/check/test, Words, Records | The project's own instructions |
+| Switches | `system_mode`, the `auto_create_*` switches, and `tracker` / `decisions` (`ask`, `on` or `off`) |
+| Categories | The tagging vocabulary for tasks, docs and commits: name, scope, paths |
+| Handlers | Category or intent → handler, only where the default is overridden |
+| Git worktrees | How task sets make and remove worktrees |
+| Docs | The docs map: which docs are tracked, what each is, who may edit it |
 
-**On-demand (NOT resident):** `router.md`, `REGISTRY.md`, and every skill *body* — loaded only
-when a skill or reflex needs them. Token estimate uses ~4 chars/token. A project's resident cost
-grows only with its §2 category list, not with its paths/docs (those live in REGISTRY).
+**Conventions** derive the rest: concern = the category name's prefix; subdomain = the folder a
+file sits in; a file's category = the longest path match in § Categories.
+
+---
+
+## How docs are kept true
+
+Docs are held to the code at the moment of change. Nothing sweeps them afterwards.
+
+1. **The docs map** in `AGENTS.md` § Docs says which docs are tracked (`files`), what each other
+   doc is (`kind`), and who may edit it (`edit`). A markdown file in neither is unmapped, and
+   must be tracked or excluded. Kernel files are never tracked.
+2. **The doc check**: a program in the project's own test suite that fails when a tracked doc
+   names a path, symbol or heading that no longer exists. Cortex ships the brief for building it
+   (`cortex-docs` `references/doc-check.md`), not the code, so each project builds it in its own
+   language. A project without one still has step 3.
+3. **The doc audit**: at the end of every task set, an agent that did not write the code reads
+   every claim the change may have made false, and each false one ends fixed or owed. Its record
+   is `doc-audit.md` in the task set's folder.
+
+The check keeps references true. Only the audit keeps meaning true.
 
 ---
 
@@ -105,22 +128,10 @@ grows only with its §2 category list, not with its paths/docs (those live in RE
 
 | Path | Purpose | Class |
 |------|---------|-------|
-| `LOG.md` | Append-only work log. | Data |
-| `AUDITED.md` | Processing checkpoints (the Gardener writes here). | Data |
+| `../cortex-tasks/` | Plans and task files. | Data |
+| `../cortex-tasks/TRACKER.md` | The project's open items. Made from the tracker template when the first item is. | Data |
+| `../cortex-tasks/DECISIONS.jsonl` | The owner's decisions, one JSON line each, append-only. Made from the decisions template when the first one is recorded. | Data |
 | `INBOX/` | Drop zone for inbound material. | Data |
-| `.archive/` | Retired and superseded content. Not pre-edit snapshots — git covers those. | Data |
-
----
-
-## Config (seed-once)
-
-| Path | Purpose | Loaded |
-|------|---------|--------|
-| `PROFILE.md` | Switches (§1) + category vocabulary (§2, name + terse scope) + conventions. | Resident |
-| `REGISTRY.md` | Per-category records (paths, concern overrides), the doc surface, handlers, git worktree settings for task sets. Renames the old `ROUTES.md`. | On-demand |
-
-The **conventions** (in PROFILE) derive the rest: concern = the category name's prefix;
-subdomain = the folder a file sits in; a file's category = the longest path match in REGISTRY.
 
 ---
 
@@ -129,50 +140,53 @@ subdomain = the folder a file sits in; a file's category = the longest path matc
 `router.md` (managed) is loaded when something must be routed. It owns:
 1. **`§ Resolution`** — the single canonical classify → override → default → fallback algorithm.
    Every consumer points here; none restate it.
-2. **Safety routes** — deterministic (e.g. retiring content → archive first).
+2. **Safety routes** — deterministic (e.g. a change to `AGENTS.md` needs the owner's yes).
 3. **Collaborative Resolution Protocol** — the unknown-item fallback.
 
-Per-category data + handler links live in `REGISTRY.md`. User-facing intents are matched by
-skill descriptions, not enumerated in the router.
+Categories and handler links live in `AGENTS.md`. User-facing intents are matched by skill
+descriptions, not enumerated in the router.
 
 ---
 
 ## Copier Distribution Model
 
-Every file inside `cortex/` belongs to one class, signalled by filename case:
+| Class | Which files | Copier behaviour |
+|-------|------|-----------------|
+| **Managed** (kernel) | Every path in `cortex/manifest.txt` | Overwritten on every `copier update`. Read-only to consumers. |
+| **Seed-once** (the project file) | `AGENTS.md` | Rendered once via `_skip_if_exists`. Never touched again. A project that already has one keeps it. |
+| **Data** (runtime state) | `cortex/INBOX/`, `cortex-tasks/` (task files, the tracker, the decisions log) | Never touched. |
 
-| Case | Class | Copier behaviour |
-|------|-------|-----------------|
-| `lowercase` | **Managed** (kernel) | Overwritten on every `copier update`. Read-only to consumers. |
-| `UPPERCASE` | **Seed-once** (config) | Rendered once via `_skip_if_exists`. Never touched again. |
-| `UPPERCASE` / dot-folders | **Data** (runtime state) | Never touched. |
-
-**The rule: lowercase = the system's (overwritten); UPPERCASE = yours (never overwritten).**
+**The rule: if the manifest lists it, it is the system's (overwritten); otherwise it is yours.**
+A file is never a kernel file because of its name: a project's own `cortex-…` skill is the
+project's.
 
 ### macOS case-collision rule
 Inside `cortex/`, no two files may share a stem differing only by case. macOS's
 case-insensitive filesystem would silently collide them.
 
-### The `.agent/` mirror
-`.kiro/` (Kiro's adaptation layer) can be mirrored to `.agent/` for other tools. That mirror is
-maintained **locally** (e.g. a git pre-commit hook in this template repo) and is **not** shipped
-by copier — a consumer that wants it sets up its own mirror. `.kiro`/`.agent` are generated:
-changes are logged `[cortex-infra]` but not archived (git is their history).
+### The mirrors
+`.kiro/` is the source. `.agent/` and `.claude/` are generated copies for tools that read those
+folders, shipped by copier alongside it. Never edit a mirror.
 
 ---
 
 ## How It Works
 
-1. Work happens → the agent logs it to `LOG.md` (triggers in `.kiro/steering/cortex-change-protocol.md`; category from PROFILE §2, resident).
-2. The Gardener (`cortex-garden`) reads `LOG.md`, coalesces entries into threads, checks switches (PROFILE §1), and checks doc-drift against three lists in `REGISTRY.md` `docs`: `include` (tracked — fixed in place), `flag` (protected — drift reported as `[needs-human-input]`, never edited), and `exclude` (never checked). Outside those, `deep_ripple_scan` reads only and proposes.
-3. Each ripple is resolved per `router.md § Resolution` to its handler (a skill, or a handler linked in `REGISTRY.md`).
-4. Processed items are checkpointed in `AUDITED.md`.
+1. Before a change, the agent reads what `AGENTS.md` names for it: the rules, and the docs map's
+   `read-first` rows for the files it will touch.
+2. Work happens, code and docs in the same change. The project's doc check, if it has one, runs
+   with the tests.
+3. The work is committed. The commit message is the record (`.kiro/steering/cortex-change-protocol.md`;
+   category from `AGENTS.md` § Categories). There is no log file: git is the log.
+4. A task set ends with the doc audit. Anything unresolved becomes a row in the tracker. The first
+   open item creates the tracker. A row is a note, not an instruction.
+5. Anything to route is resolved per `router.md § Resolution` to a skill or a linked handler.
 
 ---
 
 ## Cortex Modes
 
-Configured via `system_mode` in PROFILE §1:
+Configured via `system_mode` in `AGENTS.md` § Switches:
 - **Learning Mode** — new projects. Proposes structure via collaborative resolution, waits for approval.
 - **Production Mode** — strict enforcement. Rejects content that doesn't fit ("Structural Mismatch").
 
@@ -180,35 +194,39 @@ Configured via `system_mode` in PROFILE §1:
 
 ## Key Concepts
 
-- **Reflexes resident, references on-demand** — only what must fire skill-less stays in context.
-- **Kernel vs config** — universal engine vs seed-once PROFILE + REGISTRY.
+- **One project file** — `AGENTS.md`: every tool loads it, the human owns it.
+- **Kernel vs project** — a universal engine and one file of project specifics.
 - **Declare the fence, discover the flock** — declare vocabulary/paths; discover contents at runtime.
 - **One resolution algorithm** — `router.md § Resolution`; consumers hold pointers, not copies.
 - **Conventions derive structure** — concern = name prefix; subdomain = folder; category = longest path match.
-- **Principles govern the taxonomy** — see `PRINCIPLES.md`; the model proposes, the human ratifies.
-- **Collaborative Resolution** — `[needs-human-input]` is a recorded outcome, not a wall.
+- **Principles govern the taxonomy** — see `cortex-principles`; the model proposes, the human ratifies.
+- **Git is the log** — a change's record is its commit message; there is no log file to keep.
+- **First use creates it** — the tracker and the decisions log are switches (`ask`, `on`, `off`).
+  The first open item or decision asks the owner once; a template gives the file its shape.
+- **Verified where it is made** — a change is checked and audited when it lands, not swept later.
+- **Method over code** — the doc check is a brief each project builds from, so it never goes stale.
+- **Collaborative Resolution** — a tracker row is a recorded outcome, not a wall.
 
 ---
 
 ## File Layout
 
 ```
+AGENTS.md                  # SEED-ONCE — the project file: rules, switches, categories, docs map
+CLAUDE.md                  # managed — one line: @AGENTS.md
 cortex/
 ├── readme.md              # managed — this file
 ├── changelog.md           # managed — version history, Synced/Migrations format
+├── manifest.txt           # managed — every file copier manages
 ├── router.md              # managed — ON-DEMAND — dispatch mechanics + § Resolution
-├── templates/             # managed — doc/handler/tracker/task templates
-├── PROFILE.md             # SEED-ONCE — RESIDENT — switches + vocabulary + conventions
-├── REGISTRY.md            # SEED-ONCE — ON-DEMAND — paths, doc surface, handlers
-├── LOG.md                 # DATA — append-only work log
-├── AUDITED.md             # DATA — processing checkpoints
-├── INBOX/                 # DATA — drop zone
-└── .archive/              # DATA — retired / superseded content
+├── templates/             # managed — doc/handler/tracker/task templates, and the seed AGENTS.md
+└── INBOX/                 # DATA — drop zone
+cortex-tasks/              # DATA — plans and task files; TRACKER.md and DECISIONS.jsonl once switched on
 ```
 
 ---
 
 ## Bootstrap
 
-The kernel is non-functional until `PROFILE.md` + `REGISTRY.md` are populated. Run
-`/cortex-setup` to scan the project and generate them (it detects a fresh install automatically).
+The kernel is non-functional until `AGENTS.md` is filled. Run `/cortex-setup` to scan the
+project and fill it (it detects a fresh install automatically).

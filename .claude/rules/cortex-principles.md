@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-> **Version**: 1.0 | **Updated**: 2026-07-17
+> **Version**: 1.1 | **Updated**: 2026-12-08
 
 ## Principles
 
@@ -13,7 +13,7 @@ this system reasons about structure the same way.
    use describing the work aloud (`channels`, `security`). Paths only *detect* a category;
    they are not what it *is*.
 
-2. **A name is a permanent index key.** It tags logs, tasks, and docs forever. Name for the
+2. **A name is a permanent index key.** It tags commits, tasks, and docs forever. Name for the
    durable domain, not today's implementation (`{project}-channels`, never `{project}-telegram`).
    Kebab-case, `{concern}-{domain}`.
 
@@ -23,14 +23,14 @@ this system reasons about structure the same way.
 4. **The name encodes the hierarchy.** concern = the name's prefix; subdomain = the file's
    folder. Self-describing names mean less to look up.
 
-5. **Right-size granularity.** Enough categories to make drift checks precise, few enough to
+5. **Right-size granularity.** Enough categories to make the history and the doc audit precise, few enough to
    hold in your head (~10–20). A category nothing ever tags is noise; one that catches
    everything is too coarse.
 
 6. **The model proposes; the human ratifies.** Learning mode is the curation loop. The human
    owns the vocabulary; the AI extends it only with approval.
 
-7. **Curate or it decays.** A stale fence gives false confidence. When a new domain of work
+7. **Curate or it decays.** A stale `AGENTS.md` gives false confidence. When a new domain of work
    appears, add the category *then* — not later.
 
 8. **Structure serves retrieval.** The point is that future-you — and future, better models —

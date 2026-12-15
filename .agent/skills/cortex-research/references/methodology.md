@@ -44,7 +44,7 @@ Determining what documentation needs updating after a change or proactively.
 
 **Directives:**
 - Diff current docs against actual code/config behaviour.
-- Check `REGISTRY.md` `docs` for authoritative doc mappings.
+- Check the docs map in `AGENTS.md` § Docs for which docs are tracked (authoritative).
 - For each stale doc: cite the specific line(s) that diverge and what the correct state is.
 - Flag docs that reference removed/renamed files, deprecated config fields, or dead links.
 - Output must include: stale-docs table (doc path, what's wrong, evidence), priority ranking.
@@ -88,7 +88,7 @@ Comparative testing of multiple approaches against acceptance criteria.
 - Test candidates in isolation — don't let findings from one contaminate another.
 - Explicitly declare what's "proven in test" vs "assumed to work in production".
 - Architecture recommendation comes after ALL spikes close, not during.
-- Dropped/failed candidates are preserved (archive, don't delete) with reasons.
+- Dropped/failed candidates are kept in the findings, with the reason each was dropped.
 - Output must include: spike summary table, architecture recommendation with decision record, superseded candidates list.
 
 ### `security`

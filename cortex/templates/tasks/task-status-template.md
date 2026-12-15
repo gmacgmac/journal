@@ -3,8 +3,9 @@ task_name: [Task Name - Title Case]
 created: YYYY-MM-DD
 completed:           # Set when ALL tasks reach Completed
 status: planned      # planned | in-progress | completed | deferred
-categories: []       # From cortex/PROFILE.md §2 (Categories)
+categories: []       # From AGENTS.md § Categories
 tracker:             # optional: path#ID[,ID]
+base:                # the commit the set starts from; set by whoever starts it (git rev-parse HEAD)
 ---
 
 # [Task Name] - Task Status
@@ -32,8 +33,8 @@ tracker:             # optional: path#ID[,ID]
    line here and a `### Run N` block in your task file; never overwrite an earlier run
 10. **No git commands that change state** (commit, merge, branch, stash, checkout) — the
     orchestrator commits each checked task or wave (`cortex-task-exe` § Commits)
-11. **Working in a git worktree?** Follow the Where You Work block in your prompt. Edit this file,
-    your task file and `cortex/LOG.md` only in the main checkout it names
+11. **Working in a git worktree?** Follow the Where You Work block in your prompt. Edit this file
+    and your task file only in the main checkout it names
 
 ---
 
@@ -44,7 +45,7 @@ tracker:             # optional: path#ID[,ID]
 | 1 | PREP_01 | 1 | strong | no | [Job title] — [what this role won't compromise on]. | [Preparation](./PREP_01_task-name.md) | Pending | |
 | 2 | IMPL_01 | 2 | standard | no | — | [Implementation](./IMPL_01_task-name.md) | Pending | |
 | 3 | IMPL_02 | 2 | standard | no | — | [Implementation](./IMPL_02_task-name.md) | Pending | |
-| 4 | VERIFY_01 | 3 | standard | no | [User role] — [what they expect to just work, seen with no builder context]. | [Final verification](./VERIFY_01_testing.md) | Pending | |
+| 4 | VERIFY_01 | 3 | strong | no | [User role] — [what they expect to just work, seen with no builder context]. | [Final verification](./VERIFY_01_testing.md) | Pending | |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
 
@@ -80,8 +81,9 @@ the task that creates it. Omit the section if there are none._
 _Written by the planner. Required when two or more tasks share a wave, or when some files are
 orchestrator-only (any mode); omit otherwise. A file has one owner per wave. The `orchestrator`
 row holds files no sub-agent may touch — e.g. lockfiles, generated code, version files. Shared by
-design, not owned: TASK-STATUS.md (each task edits its own row and notes) and `cortex/LOG.md`
-(append-only), both edited in the main checkout only, never in a task's own worktree._
+design, not owned: TASK-STATUS.md (each task edits its own row and notes), edited in the main
+checkout only, never in a task's own worktree. The tracker is the orchestrator's: a sub-agent
+names an open item in its return block._
 
 | Wave | Owner | Files |
 |------|-------|-------|
@@ -136,8 +138,9 @@ _Notes:_
 
 - [ ] All implementation tasks complete
 - [ ] Verification task complete (if the set has one)
+- [ ] Doc audit complete: `doc-audit.md` in this folder, every row with a verdict (`cortex-docs`)
 - [ ] Every request `Done` or `Closed`
-- [ ] LOG entry created (see below)
+- [ ] Close committed (see below)
 
 ---
 
@@ -145,16 +148,11 @@ _Notes:_
 
 When ALL tasks are done and the project's full gates pass. Done once, by whoever closes the set —
 the orchestrator, or with no orchestrator the agent that finishes the last row (`cortex-task-exe`
-§ Task-Set Frontmatter Lifecycle). Each task already logged itself on completion; do not restate
-those.
+§ Task-Set Frontmatter Lifecycle). Each task's own file and commit are its record; do not restate
+them.
 
 1. Update frontmatter: `status: completed` and `completed: YYYY-MM-DD`
-2. Append the set LOG entry — one line, terminated with a newline, append-only:
-   ```
-   [[YYYY-MM-DD HH:MM]] [CATEGORY] Completed set: [task_name] → Task: [[Link to this folder/TASK-STATUS.md]]
-   ```
-   `[CATEGORY]` from `PROFILE.md` §2.
-3. If `tracker` is set, delete those rows and rewrite Status. Whoever closes the set, after the full set.
-4. Commit the close (`cortex-task-exe` § Commits).
-5. `cortex-garden` picks the entries up from `LOG.md` later and coalesces them into one thread.
-   Nothing here writes to `AUDITED.md`.
+2. If `tracker` is set, delete those rows and rewrite Status. Whoever closes the set, after the full set.
+3. Add a tracker row for anything the set left open (`cortex-change-protocol` § Open items).
+4. Commit the close (`cortex-task-exe` § Commits): `Completed set: [task_name]`. That commit and
+   this folder are the record; there is no log to write.

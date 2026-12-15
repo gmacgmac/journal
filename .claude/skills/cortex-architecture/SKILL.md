@@ -98,4 +98,6 @@ When this skill shapes a plan, PLAN.md / task files record:
 - when a UI task needs a new icon, the icon set as a file it may change;
 - shared artifacts in TASK-STATUS.md Shared Foundations.
 
-Docs that describe this code are held true by `cortex-docs`.
+Docs that describe this code are held to it by `cortex-docs`: a doc cites the code by path and
+symbol, never a line number; a number in a doc comes from a named test or result; and the doc
+audit that ends each task set reads what the change may have made false.

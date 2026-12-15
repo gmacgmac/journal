@@ -1,5 +1,5 @@
 ---
-category: [from PROFILE §2]
+category: [from AGENTS.md § Categories]
 last_updated: YYYY-MM-DD
 status: draft
 scope: [One-line description of what this document covers]

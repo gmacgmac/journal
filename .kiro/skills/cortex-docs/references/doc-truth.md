@@ -1,7 +1,29 @@
-# Keeping Docs True With Tests
+# Writing Docs That Can Be Held To The Code
 
-The goal: a change that makes a doc claim false fails a test, not a reader. Drift is caught at
-write time, by the suite, so nothing has to re-read docs afterwards.
+The goal: a change that makes a doc reference false fails a test, and a change that makes a
+sentence false is caught by the audit that ends the task set. Both depend on how the doc is
+written, which is what this file covers.
+
+## How a doc cites code
+
+These forms are fixed: an agent can read them, and a doc check can resolve them.
+
+| To cite | Write | Example |
+|---|---|---|
+| A symbol | the name, then its file | `` `loadConfig` (`src/config.py`) `` |
+| Several in one file | names, then the file | `` (`load`, `save`, `src/store.py`) `` |
+| A file or folder | its path, in backticks | `` `src/config.py` `` |
+| A heading | the doc, `§`, the heading written whole | `` `docs/setup.md` § Running locally `` |
+| A test | its file, `·`, its title in italics | `` `tests/test_config.py` · *loads defaults* `` |
+| A value | the constant, then the value | `` `MAX_RETRIES` (5) `` |
+| A tracker row or decision | its id, in the project's own form | `tracker <id>`, `ADR-xxxx` |
+
+- **Never a line number.** It moves on the next edit. Cite the symbol at that line.
+- **A value never stands alone.** Write it beside its constant, in the code's own unit.
+- **A bare file name means a file of this repo.** A file elsewhere is written with where it
+  lives: `~/…`, `$HOME/…`, a web address.
+- **An example is a placeholder** (`<file>`, `ADR-xxxx`), a fenced block, or a double-backtick
+  span. Anything else is read as a real reference and must resolve.
 
 ## The mechanism shape
 
@@ -89,21 +111,28 @@ the doc's line change in the same commit.
 - **Line numbers.** Cite `path` + `symbol`.
 - **Current state** — counts, pass totals, progress, what has landed. It moves daily and a stale
   copy gets believed. Point to where it is derived (the tracker, the test output).
-- **Quoted decisions or tracker rows.** Cite the id (`D-012`, tracker `N33`). Decisions live in
-  an append-only register: one entry each, superseded by a new entry, never edited.
+- **A number with no source.** A number in a doc comes from a named test or result, or sits
+  beside its constant. Otherwise leave it out.
+- **Quoted decisions or tracker rows.** Cite the id (`ADR-xxxx`, `tracker <id>`); the id form is
+  the project's own. Decisions live in an append-only register: one entry each, superseded by a
+  new entry, never edited.
 
 ## The VERIFY task's doc audit
 
-Every task set that changes code a doc describes ends with these checks in its VERIFY task:
+Every task set ends with the doc audit: `doc-audit.md`. Three things there that are easy to skip:
 
-1. **Claim audit** — list each doc claim the change touched; each now has a symbol and a passing
-   test, a new test, or was deleted.
-2. **Unindexed check** — did the change add a mechanism, convention, number or component that no
-   index lists? If yes, add the row (and its heading and test) now.
-3. **Run the suite** — the tripwires are part of it.
+1. **A gate on the known-problems list**: compared with the set's base, it shows only removed
+   lines, or added lines that each name an open item.
+2. **A sample read**: two sections the change did not point at, read in full.
+3. **The verifier did not write the code.**
 
-## When there is no test suite
+For a doc with an index (above), the audit also asks the **unindexed** question: did the change
+add a mechanism, convention, number or component that no index lists? If yes, add the row, its
+heading and its test now.
 
-The method needs one. Without it: keep doc claims minimal, mark each mechanism
-`Not covered: no test suite`, and log one `[needs-human-input]` recommending a suite. Do not
+## When there is no test suite, or no doc check
+
+The doc audit still runs in full: it needs a reader, not a suite. What is missing is the
+automatic layer, so keep doc claims minimal, mark each mechanism `Not covered: no test suite`,
+and add one tracker row recommending a suite and a doc check (`doc-check.md`). Do not
 present an untested claim as verified.

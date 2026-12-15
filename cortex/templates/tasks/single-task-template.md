@@ -3,7 +3,7 @@ task_name: [Task Name - Title Case]
 created: YYYY-MM-DD
 completed:           # Set when done
 status: pending      # pending | in-progress | completed | deferred
-categories: []       # From cortex/PROFILE.md §2 (Categories)
+categories: []       # From AGENTS.md § Categories
 type: implementation # implementation | research | analysis | migration | review
 model: standard      # standard | strong — mapped to a model by project steering
 persona:             # optional: <real job title> — <1–2 sentences: what they won't compromise on>; required for review and strong tasks
@@ -93,15 +93,15 @@ _Re-run? Add a `### Run N` block below the last one; never overwrite an earlier 
 
 ## On Completion
 
-1. Update frontmatter: `status: completed` and `completed: YYYY-MM-DD`
-2. Append your LOG entry — one line, terminated with a newline, append-only (never `str_replace`):
-   ```
-   [[YYYY-MM-DD HH:MM]] [CATEGORY] Completed: [task_name] → Task: [[Link to this file]]
-   ```
-   `[CATEGORY]` from `PROFILE.md` §2. Cite files by path + symbol, never by line number.
-3. If `tracker` is set, delete those rows and rewrite Status.
+1. Settle the docs: run the project's doc check if `AGENTS.md` § Docs names one, then read the
+   tracked docs that cite what you changed and fix what is no longer true (`cortex-docs`
+   § Small work). Say what you read under Implementation Notes.
+2. Update frontmatter: `status: completed` and `completed: YYYY-MM-DD`
+3. If `tracker` is set: not a sub-agent → delete those rows and rewrite the tracker's Status.
+   A sub-agent → name the rows in your return block; the orchestrator deletes them.
 4. Not a sub-agent → commit the task once verified (`cortex-task-exe` § Commits). A sub-agent →
    don't; the orchestrator commits.
 
-> This is a standalone task, so this entry is the whole record — there is no set entry. Do not write
-> to `AUDITED.md`; that is `cortex-garden`'s ledger alone.
+> This file and its commit are the whole record: there is no log to write. Cite files by path +
+> symbol, never by line number. An open item goes to the tracker (`cortex-change-protocol`
+> § Open items); as a sub-agent, name it in your return block.

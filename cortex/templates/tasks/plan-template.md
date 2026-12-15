@@ -47,7 +47,7 @@ overrides, and omit a line that keeps its default, or the whole section if every
 
 - **Orchestrator-only files**: [e.g. lockfiles, generated code, version files — mirror TASK-STATUS.md File Ownership]
 - **Commits**: orchestrator commits each checked task (sequential) or each passed wave gate (parallel) (default) / `none` (then no git worktrees)
-- **Git worktree commands and resources**: [only when a task has `Own worktree: yes` — copied from REGISTRY.md `git_worktrees`: create command, remove command, per-task resources; omit if the defaults apply]
+- **Git worktree commands and resources**: [only when a task has `Own worktree: yes` — copied from `AGENTS.md` § Git worktrees: create command, remove command, per-task resources; omit if the defaults apply]
 - **Project checks**: [e.g. file-length limits, required type-check]
 - **Test time limit**: [e.g. 150 s per run]
 

@@ -52,7 +52,6 @@ Execute the research task in the provided file. Follow its Research Objectives a
 Rules:
 - RESEARCH ONLY. Do NOT modify any source files.
 - Do NOT create implementation tasks — return findings only.
-- Do NOT log to LOG.md — the orchestrator handles that.
 - Be precise: include file paths, line numbers, exact snippets where relevant.
 - MANDATORY Long File Strategy: any file write >50 lines MUST be CREATEd then APPENDed in chunks.
 
@@ -84,10 +83,11 @@ Replace its Findings section with actual findings. Update frontmatter: `status: 
 ### 2. Write the Research Result File
 Same directory as the task, named `{filename-stem}_result.md`. Contains: executive summary, structured findings (per objective), blast radius, recommendations, assumptions, evidence appendix. This is the deliverable — self-contained and readable alone.
 
-### 3. Log
-Append to `LOG.md`: `[[YYYY-MM-DD HH:MM]] [CATEGORY] Completed: <task name> research -> Task: [[<path>]]`
-
-Use the category from the research task's frontmatter.
+### 3. Record
+Not a sub-agent → commit the task file and the result file (`cortex-task-exe` § Commits). A
+sub-agent → don't; the orchestrator commits. The two files are the record; there is no log to
+write. A question the research could not settle becomes a tracker row
+(`cortex-change-protocol` § Open items).
 
 ---
 
@@ -109,7 +109,7 @@ The research task file is authoritative. If it defines output filename, format, 
 
 Brief status to user:
 ```
-✓ Research complete. Findings in <task file>. Result file at <path>. LOG.md updated. Awaiting your decision on next steps.
+✓ Research complete. Findings in <task file>. Result file at <path>. Committed. Awaiting your decision on next steps.
 ```
 
 Keep summaries short — full detail lives in the result file.

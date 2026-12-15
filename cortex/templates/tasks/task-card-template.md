@@ -4,7 +4,7 @@ task_name: [Task Name - Title Case]
 created: YYYY-MM-DD
 completed:           # Set when done
 status: pending      # pending | in-progress | completed | deferred
-categories: []       # From cortex/PROFILE.md §2 (Categories)
+categories: []       # From AGENTS.md § Categories
 model: standard
 skills: []           # load before starting; empty if none
 tracker:             # optional: path#ID[,ID]
@@ -60,18 +60,12 @@ work against them. Re-run? Add a `### Run N` block below the last one; never ove
 ## On Completion
 
 1. Fill in Implementation Notes; set **Status** to `Completed`. Standalone: also set `status: completed`
-   and `completed:` in the frontmatter, and if `tracker` is set, delete those rows and rewrite Status.
+   and `completed:` in the frontmatter. If `tracker` is set: not a sub-agent → delete those rows and
+   rewrite the tracker's Status; a sub-agent → name the rows in your return block.
 2. In a set: update this task's row in [TASK-STATUS.md](./TASK-STATUS.md) — your row only.
-3. Append **your own** LOG entry to `cortex/LOG.md` — one line, terminated with a newline,
-   append-only (never `str_replace`). Other tasks may be appending at the same moment.
-
-   ```
-   [[YYYY-MM-DD HH:MM]] [CATEGORY] [TYPE]_[##]: [what you did] → Task: [[link to this file]]
-   ```
-
-   `[CATEGORY]` from `PROFILE.md` §2. Cite files by path + symbol, never by line number.
-4. Standalone and not a sub-agent → commit once verified (`cortex-task-exe` § Commits). A sub-agent →
+3. Standalone and not a sub-agent → commit once verified (`cortex-task-exe` § Commits). A sub-agent →
    don't; the orchestrator commits.
 
-> In a set, the **set** entry is written once, by whoever closes the set (`cortex-task-exe` § Task-Set
-> Frontmatter Lifecycle). Do not write to `AUDITED.md`; that is `cortex-garden`'s ledger alone.
+> This file and its commit are the record: there is no log to write. Cite files by path + symbol,
+> never by line number. An open item goes to the tracker (`cortex-change-protocol` § Open items);
+> as a sub-agent, name it in your return block.

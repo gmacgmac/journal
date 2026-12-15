@@ -1,0 +1,1639 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat board</title>
+<style>
+/* Layout: a sticky bar (round picker, progress, filter, Accept all, Send) over one column of cards.
+   A card reads top to bottom: what it is, the choice or wording, the conversation, then one footer. */
+:root {
+	--bg: #f4f5f7; --panel: #ffffff; --panel-2: #f8f9fb; --ink: #18202b; --muted: #5b6676; --line: #e1e5ec; --line-strong: #c9d0db;
+	--accent: #3157d5; --accent-soft: #e8eefc; --ok: #18794e; --ok-soft: #e2f3ea; --edit: #9a5800; --edit-soft: #fcf0dc;
+	--due: #c4320a; --due-soft: #fde8e0; --ins: #d7f0e0; --del: #b42318; --reply: #7a45d6; --reply-soft: #efe7fc;
+	--shadow: 0 1px 2px rgb(16 24 40 / .05), 0 4px 12px rgb(16 24 40 / .06);
+	--sans: system-ui, -apple-system, "Segoe UI", sans-serif; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+	--bg: #0f1318; --panel: #181e26; --panel-2: #1d242e; --ink: #e8ecf2; --muted: #9aa5b5; --line: #29313c; --line-strong: #3a4452;
+	--accent: #8eaaff; --accent-soft: #1e2944; --ok: #6fd3a0; --ok-soft: #14301f; --edit: #f0b456; --edit-soft: #382a12;
+	--due: #ff9b7a; --due-soft: #3b1d14; --ins: #1d4a30; --del: #ff8a80; --reply: #c4a2ff; --reply-soft: #2a2142; --shadow: 0 1px 0 rgb(255 255 255 / .03) inset; color-scheme: dark } }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+:is(button, a, input, textarea, select, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gutter { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hidden { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+svg { width: 16px; height: 16px; flex: none; }
+
+/* Top bar */
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.top .gutter { display: grid; gap: 10px; padding-block: 12px; }
+.line1 { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.brand { font-weight: 700; font-size: 17px; letter-spacing: -.01em; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.picker { position: relative; flex: 1 1 0; min-width: 7em; }
+.picker > button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--panel); }
+.picker > button:hover { border-color: var(--accent); }
+.picker > button .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.picker > button .chev { color: var(--muted); }
+.menu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 12px 32px rgb(0 0 0 / .25); padding: 6px; max-height: 70vh; overflow: auto; }
+.menu h4 { margin: 10px 10px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+.menu h4 .ghost { font-size: 12px; padding: 0 4px; text-transform: none; letter-spacing: 0; }
+.menu .none { margin: 2px 10px 6px; font-size: 13px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; border-radius: 8px; }
+.row:hover, .row.current { background: var(--accent-soft); }
+.opt { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 10px; width: 100%; min-width: 0; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; }
+.opt .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.opt.agent .dot { background: var(--edit); } .opt.done .dot { background: var(--ok); } .opt.done .name { color: var(--muted); }
+.opt .name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt .sub { font-size: 12px; color: var(--muted); font-weight: 400; display: block; overflow: hidden; text-overflow: ellipsis; }
+.opt .sub.due { color: var(--due); font-weight: 600; }
+.opt .right { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; min-width: 4.5em; }
+/* The count says how far the round has got: grey not started, blue in progress, green done. */
+.opt .right.prog { color: var(--accent); font-weight: 650; } .opt .right.full { color: var(--ok); font-weight: 650; }
+.opt .right i { display: block; height: 3px; border-radius: 3px; background: var(--line); margin-top: 4px; overflow: hidden; }
+.opt .right i b { display: block; height: 100%; background: currentColor; }
+.opt.replied .dot { width: 10px; height: 10px; background: var(--reply); box-shadow: 0 0 0 3px var(--reply-soft); }
+.opt .sub .r { color: var(--reply); font-weight: 600; }
+.arch { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 6px; font-size: 12px; padding: 1px 8px; color: var(--muted); margin-right: 8px; }
+.arch:hover { color: var(--ink); border-color: var(--accent); }
+.menu .foot { border-top: 1px solid var(--line); margin-top: 6px; padding: 8px 10px 4px; display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.menu .foot button { border: 0; background: none; color: var(--accent); padding: 0; white-space: nowrap; }
+.meter { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--ok), color-mix(in srgb, var(--ok) 70%, var(--accent))); border-radius: inherit; }
+.line2 { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.tally { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); font-variant-numeric: tabular-nums; white-space: nowrap; border: 0; }
+.pill b { font-weight: 650; }
+.pill.ok { background: var(--ok-soft); } .pill.due { background: var(--due-soft); color: var(--due); font-weight: 600; }
+.pill.wait { background: var(--edit-soft); } .pill.draft { background: var(--edit-soft); color: var(--edit); font-weight: 600; }
+/* The round's counts: an icon, a number and one word. A count of 0 is left out. */
+.top .gutter { container-type: inline-size; grid-template-columns: minmax(0, 1fr); } /* the long round title shrinks instead of widening the bar */
+.tally { flex-wrap: nowrap; gap: 4px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); color: var(--muted); white-space: nowrap; border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+.chip svg { width: 13px; height: 13px; }
+.chip.ok { color: var(--ok); } .chip.you { color: var(--accent); } .chip.agent { color: var(--edit); } .chip.later { color: var(--muted); }
+.chip.reply { color: var(--reply); background: var(--reply-soft); } .chip.due { color: var(--due); background: var(--due-soft); }
+button.chip.draft { color: var(--edit); border: 1px dashed var(--edit); background: var(--edit-soft); }
+button.chip { cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600; }
+button.chip:hover { border-color: var(--line-strong); }
+button.chip[aria-pressed="true"] { border: 1px solid currentColor; box-shadow: 0 0 0 1px currentColor inset; }
+.chip.all { color: var(--ink); }
+/* Narrow: the word goes, the icon and number stay; the word is still the chip's title and label. */
+@container (max-width: 820px) { .chip .w, #accept-all .w { display: none; } } /* every filter with its word needs about 800 px */
+@container (max-width: 460px) { .line1 { flex-wrap: wrap; } }
+/* Sync with other machines: an icon by the name, hidden when sync is off. */
+button.sync { position: relative; display: inline-flex; border: 0; background: none; padding: 2px; border-radius: 6px; color: var(--ok); }
+button.sync:hover { background: var(--accent-soft); }
+button.sync svg { width: 17px; height: 17px; }
+button.sync.busy, button.sync.off { color: var(--edit); } button.sync.bad { color: var(--due); }
+button.sync .badge { position: absolute; top: -5px; right: -8px; font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 4px; border-radius: 999px; background: currentColor; }
+button.sync .badge span { color: var(--panel); }
+.switch { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.switch input { accent-color: var(--accent); margin: 0; }
+.spacer { flex: 1 1 0; }
+.status { flex: 1 1 0; text-align: right; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.status.bad { flex-basis: 100%; text-align: left; white-space: normal; color: var(--due); font-weight: 600; order: 9; }
+.btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--panel); white-space: nowrap; text-decoration: none; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .55; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.btn.green { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line-strong)); }
+.btn .count { font-size: 11px; font-weight: 700; min-width: 18px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, currentColor 18%, transparent); text-align: center; font-variant-numeric: tabular-nums; }
+.split { position: relative; display: inline-flex; }
+.split > #send { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > .caret { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-inline: 8px; border-left-color: color-mix(in srgb, var(--panel) 40%, var(--accent)); }
+.split > .menu { left: auto; right: 0; min-width: 16em; z-index: 6; }
+.menu .item { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 8px; }
+.menu .item:hover:not(:disabled), .menu .item:focus-visible { background: var(--accent-soft); }
+.menu .item:disabled { opacity: .55; }
+.menu .item .name { font-weight: 600; }
+.menu .item .sub { font-size: 12px; color: var(--muted); }
+body.ro .rw { display: none !important; }
+
+/* Round intro: what this round is for, and where it stands, in the agent's words */
+main { padding-block: 20px 96px; display: grid; gap: 26px; }
+.intro { display: grid; gap: 4px; }
+.intro h1 { margin: 0; font-size: 22px; letter-spacing: -.015em; line-height: 1.3; }
+.intro p { margin: 0; color: var(--muted); }
+.intro .now-line { font-size: 14px; color: var(--ink); display: flex; gap: 8px; align-items: baseline; }
+.intro .now-line b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#cards { display: grid; gap: 26px; }
+
+/* Group headings: a real heading, a count, and red when a card in it is due soon */
+.group { display: grid; gap: 12px; }
+.group > header { display: flex; align-items: center; gap: 10px; padding: 0 2px; }
+.group > header h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.group > header .count { font-size: 12px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); padding: 1px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.group > header .rule { flex: 1; height: 1px; background: var(--line); }
+.group.urgent > header h2 { color: var(--due); }
+.group.urgent > header h2::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--due); margin-right: 8px; vertical-align: middle; box-shadow: 0 0 0 4px var(--due-soft); }
+
+/* Cards. The left bar says the state at a glance: grey open, green accepted, amber mine or changed,
+   blue waiting for the agent, dashed when parked. */
+.card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; scroll-margin-top: 150px; }
+.card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--line-strong); }
+.card.is-ok::before { background: var(--ok); } .card.is-mine::before, .card.is-changed::before { background: var(--edit); }
+.card.is-asking::before { background: var(--accent); }
+.card.is-later::before { background: repeating-linear-gradient(var(--line-strong) 0 6px, transparent 6px 10px); }
+.card.is-later, .card.is-fyi, .card.is-closed { box-shadow: none; }
+.card.flash { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: outline-color .6s; } .meter span { transition: width .35s; } }
+.card-head { padding: 14px 18px 12px 22px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.meta { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.meta .added { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.id { font: 600 12px var(--mono); color: var(--accent); }
+.badge { font-size: 11.5px; font-weight: 650; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.badge.people { background: var(--ok-soft); color: var(--ok); }
+.badge.kind-decision { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.badge.kind-action, .badge.choose { background: var(--edit-soft); color: var(--edit); }
+.badge.kind-note { background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+.badge.due { background: var(--due-soft); color: var(--due); }
+.badge.plain { background: none; color: var(--muted); font-weight: 500; padding: 0; }
+.badge.changed { background: var(--edit); color: var(--panel); }
+.badge.wait { background: var(--accent-soft); color: var(--accent); }
+.badge.new { background: var(--accent); color: var(--panel); }
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.later { background: var(--panel); border: 1px dashed var(--line-strong); color: var(--muted); }
+/* Not sent: the user's own work, saved on the board but not yet handed to the agent. Dashed amber everywhere. */
+.badge.unsent { background: var(--edit-soft); color: var(--edit); border: 1px dashed var(--edit); }
+.not-sent { font-size: 12px; font-weight: 600; color: var(--edit); white-space: nowrap; }
+.src { font: 12px var(--mono); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); }
+.card-head h3 { margin: 0; font-size: 17px; line-height: 1.35; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.card-head .desc { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.why { font-size: 14px; color: var(--muted); } .why p { margin: 0 0 4px; }
+.card-body { padding: 14px 18px 16px 22px; display: grid; gap: 14px; min-width: 0; }
+.card-body > .label { margin-bottom: -10px; }
+.label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.label svg { width: 14px; height: 14px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.now .text { color: var(--muted); font-size: 14px; }
+.now del { color: var(--del); text-decoration-thickness: 1px; }
+.prop .text { font-size: 16.5px; line-height: 1.6; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.prop ins { text-decoration: none; background: var(--ins); border-radius: 3px; box-shadow: 0 0 0 1px var(--ins); }
+.card.is-ok .prop .text { background: var(--ok-soft); border-color: transparent; }
+/* Kept: today's wording is the answer, so it is the green one and the proposal steps back. */
+.card.is-kept .prop .text { background: var(--panel-2); border-color: var(--line); color: var(--muted); text-decoration: line-through; }
+.card.is-kept .now .text { background: var(--ok-soft); border-radius: 10px; padding: 10px 12px; }
+.context { font-size: 15.5px; overflow-wrap: anywhere; }
+.context p { margin: 0 0 6px; } .context p:last-child { margin-bottom: 0; }
+:is(.context, .steps, .opt-card, .card-head h3, .callout) code { font: 13px var(--mono); background: var(--panel-2); border: 1px solid var(--line); padding: 0 5px; border-radius: 5px; overflow-wrap: anywhere; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 6px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; min-width: 0; }
+.steps li::before { content: counter(s); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+
+/* Decision: the options as radio cards. Picked = blue; it turns green once the card is accepted. */
+.choices { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.opt-card { position: relative; display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel); cursor: pointer; min-width: 0; }
+.opt-card:hover { border-color: var(--line-strong); }
+.opt-card input { position: absolute; opacity: 0; pointer-events: none; }
+.opt-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opt-card .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line-strong); margin-top: 2px; display: grid; place-items: center; }
+.opt-card.picked { border-color: var(--accent); background: var(--accent-soft); }
+.opt-card.picked .radio { border-color: var(--accent); }
+.opt-card.picked .radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.card.is-ok .opt-card.picked { border-color: var(--ok); background: var(--ok-soft); }
+.card.is-ok .opt-card.picked .radio { border-color: var(--ok); }
+.card.is-ok .opt-card.picked .radio::after { background: var(--ok); }
+.opt-card.ro { cursor: default; }
+.opt-card .what { font-weight: 650; overflow-wrap: anywhere; }
+.opt-card .why { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.opt-card .cost { font-size: 13px; margin-top: 6px; color: var(--muted); }
+.opt-card .cost b { color: var(--ink); font-weight: 600; margin-right: 4px; }
+.rec { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ok); background: var(--ok-soft); padding: 1px 7px; border-radius: 999px; margin-left: 8px; vertical-align: 2px; white-space: nowrap; }
+.callout { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); font-size: 14px; overflow-wrap: anywhere; }
+.callout > span:first-child svg { width: 18px; height: 18px; color: var(--accent); margin-top: 2px; }
+.callout.done { background: var(--ok-soft); } .callout.done > span:first-child svg { color: var(--ok); }
+.callout.done b { margin-right: 4px; }
+.notice { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--edit-soft); color: var(--edit); font-size: 14px; font-weight: 600; }
+.links { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--accent); text-decoration: none; }
+.chip:hover { border-color: var(--accent); }
+.chip code { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip svg { width: 13px; height: 13px; }
+
+/* Conversation: the user on the right, the agent on the left; the reply box is a local draft */
+.thread { display: grid; gap: 8px; }
+.msg { max-width: 85%; padding: 8px 12px; border-radius: 12px; font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg .who { display: flex; gap: 8px; align-items: baseline; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; white-space: nowrap; }
+.msg .who time { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.msg .who .needs { color: var(--edit); letter-spacing: 0; text-transform: none; }
+.msg.you { justify-self: end; background: var(--panel-2); border: 1px solid var(--line); border-bottom-right-radius: 4px; }
+.msg.agent { justify-self: start; background: var(--accent-soft); border-bottom-left-radius: 4px; }
+.msg.agent.asks { box-shadow: inset 3px 0 0 var(--edit); }
+.msg.typing { color: var(--muted); font-style: italic; background: none; border: 1px dashed var(--line-strong); }
+.msg.you.unsent { border: 1px dashed var(--edit); background: var(--edit-soft); }
+/* Files: pictures as thumbnails that open full size, anything else as a link. */
+.files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; white-space: normal; }
+.file-cell { position: relative; }
+.file.pic { display: block; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--panel-2); line-height: 0; }
+.file.pic img { display: block; max-width: min(320px, 100%); max-height: 200px; object-fit: contain; }
+.file:not(.pic) { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--accent); text-decoration: none; }
+.file .size { color: var(--muted); font-size: 12px; }
+.file-cell .rm-file { position: absolute; top: 4px; right: 4px; background: var(--panel); border: 1px solid var(--line); padding: 3px; color: var(--muted); }
+.file-cell .rm-file:hover { color: var(--due); }
+.composer .files { margin: 8px 0 0; }
+.composer .files img { max-height: 96px; }
+.composer.drop { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
+.composer .add-image { align-self: stretch; padding: 0 8px; }
+.composer .add-image svg { width: 18px; height: 18px; }
+.msg .who .ns { color: var(--edit); letter-spacing: 0; text-transform: none; }
+.msg .who .ghost { font-size: 12px; padding: 0 4px; letter-spacing: 0; text-transform: none; font-weight: 500; }
+.msg .who .ico { align-self: center; display: inline-flex; padding: 3px; }
+.msg .who .ico svg { width: 14px; height: 14px; }
+.msg .who .ico.rm { margin-left: auto; color: var(--muted); }
+.msg .who .ico.rm:hover { color: var(--due); }
+.msg.editing { width: min(100%, 36em); white-space: normal; }
+.msg.editing .row2 { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.composer { display: grid; gap: 6px; }
+.composer .row2 { display: flex; gap: 8px; align-items: flex-end; }
+.composer .hint { font-size: 12px; color: var(--muted); }
+.composer .hint.unsent { color: var(--edit); font-weight: 600; }
+textarea, .later-form input { width: 100%; font: 15px/1.5 var(--sans); color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; }
+textarea { min-height: 3em; resize: vertical; field-sizing: content; }
+.composer textarea { min-height: 2.6em; font-size: 14.5px; }
+.field { display: grid; gap: 4px; }
+.tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--edit-soft); color: var(--edit); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.reset { font-size: 12px; background: none; border: 0; color: var(--accent); padding: 0; text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: auto; }
+
+/* Footer: Accept first, the rest after a gap */
+.card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 18px 12px 22px; border-top: 1px solid var(--line); background: var(--panel-2); }
+.card-foot .spacer { flex: 1; }
+.unsent-note { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 600; color: var(--edit); white-space: nowrap; }
+.unsent-note .ghost { color: var(--accent); font-weight: 600; }
+.quiet { font-size: 13px; color: var(--muted); }
+.stale { font-size: 13px; color: var(--edit); font-weight: 600; }
+.accept, .doit { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 650; padding: 7px 16px 7px 10px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--panel); white-space: nowrap; }
+.accept .box { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; }
+.accept .box svg { width: 12px; height: 12px; opacity: 0; }
+.accept:hover:not(:disabled) { border-color: var(--ok); }
+.accept[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--panel); }
+.accept[aria-pressed="true"] .box { background: var(--panel); border-color: var(--panel); color: var(--ok); }
+.accept[aria-pressed="true"] .box svg { opacity: 1; }
+.doit { padding: 7px 14px; }
+.doit:hover:not(:disabled) { border-color: var(--accent); }
+.doit[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.doit.keep[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
+.ghost { border: 0; background: none; color: var(--accent); font-size: 13px; padding: 6px 8px; border-radius: 6px; white-space: nowrap; }
+.ghost:hover { background: var(--accent-soft); }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ok); }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin .7s linear infinite; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.later-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--line-strong); }
+.later-form label { display: grid; gap: 2px; font-size: 12px; color: var(--muted); flex: 1 1 14em; }
+.later-form label.d { flex: 0 1 11em; }
+.later-form input { font-size: 14px; padding: 5px 8px; }
+
+/* Empty states, archive, toast */
+.empty { background: var(--panel); border: 1px dashed var(--line-strong); border-radius: 12px; padding: 28px; color: var(--muted); text-align: center; display: grid; gap: 6px; justify-items: center; }
+.empty.done { border-style: solid; border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+.empty .big { width: 44px; height: 44px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); display: grid; place-items: center; }
+.empty .big svg { width: 22px; height: 22px; }
+.empty strong { color: var(--ink); font-size: 16px; }
+.archive-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--panel-2); border: 1px dashed var(--line-strong); color: var(--muted); font-size: 14px; }
+.archive-bar b { color: var(--ink); }
+.arch-list { display: grid; gap: 8px; }
+.arch-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px 14px; align-items: center; padding: 12px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.arch-row .name { font-weight: 600; overflow-wrap: anywhere; } .arch-row .sub { font-size: 12px; color: var(--muted); }
+.toast { position: fixed; bottom: max(18px, env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 9; max-width: calc(100vw - 32px); background: var(--ink); color: var(--bg); font-size: 14px; padding: 8px 14px; border-radius: 10px; display: flex; gap: 12px; align-items: center; }
+.toast button { border: 0; background: none; color: var(--accent); font-weight: 650; padding: 0; }
+@media (prefers-color-scheme: dark) { .toast button { color: #3157d5; } }
+@media (max-width: 640px) {
+	.card-head, .card-body, .card-foot { padding-inline: 18px 14px; }
+	.status { flex-basis: 100%; text-align: left; order: 9; }
+	.line2 .spacer { display: none; }
+	.msg { max-width: 94%; }
+	.arch-row { grid-template-columns: 1fr auto; } .arch-row > div:first-child { grid-column: 1 / -1; }
+}
+</style>
+
+<header class="top">
+	<div class="gutter">
+		<div class="line1">
+			<span class="brand">Chat board <button type="button" class="sync hidden" id="sync" aria-live="polite"></button></span>
+			<div class="picker" id="picker">
+				<button type="button" id="pick" aria-haspopup="true" aria-expanded="false" aria-controls="menu"><span class="t" id="pick-t">Loading…</span><span class="pill" id="pick-n"></span><span class="chev" aria-hidden="true">▾</span></button>
+				<div class="menu hidden" id="menu" aria-label="Rounds"></div>
+			</div>
+			<button type="button" class="btn green rw" id="accept-all"></button>
+			<div class="split rw" id="send-box">
+				<button type="button" class="btn primary" id="send" disabled>Send</button>
+				<button type="button" class="btn primary caret" id="send-more" aria-haspopup="true" aria-expanded="false" aria-controls="send-menu" aria-label="More ways to send" title="More ways to send" disabled>▾</button>
+				<div class="menu hidden" id="send-menu" aria-label="Send">
+					<button type="button" class="item" id="send-all"><span class="name">Send all rounds</span><span class="sub" id="send-all-sub"></span></button>
+				</div>
+			</div>
+		</div>
+		<div class="meter" role="progressbar" aria-label="Round progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="meter"></span></div>
+		<div class="line2">
+			<div class="tally" id="tally" role="group" aria-label="Show"></div>
+			<span class="status" id="status" aria-live="polite">Connecting…</span>
+			<label class="switch" id="changes-box" title="Strike through the words the proposal changes"><input type="checkbox" id="changes"> Changes</label>
+		</div>
+	</div>
+</header>
+<main class="gutter" id="main"><div id="intro" class="intro"></div><div id="cards"><div class="empty">The board appears here once it loads.</div></div></main>
+<div class="toast hidden" id="toast" role="status"><span id="toast-t"></span><button type="button" id="toast-undo">Undo</button></div>
+
+<script type="module">
+// What a card means (its state, its final text) comes from core.mjs, the same file the server and
+// the CLI use, so the page can never disagree with the agent about a card.
+import { state, bucket, finalText, frontier, isKept, isMine, isPickOne, isDueSoon, isReplied, normalise, refOf, parseRef, chosen, todayISO } from '/core.mjs';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+// Icons are constant markup, never data.
+const PATHS = {
+	check: '<path d="M20 6 9 17l-5-5"/>', checks: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+	undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+	info: '<path d="M12 16v-4M12 8h.01"/><circle cx="12" cy="12" r="10"/>',
+	do: '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+	pick: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+	chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+	alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/>',
+	link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+	file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+	image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+	pencil: '<path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/>',
+	you: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+	all: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+	wait: '<path d="M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>',
+	due: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+	later: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+	send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+	cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z"/>',
+	cloudoff: '<path d="m2 2 20 20"/><path d="M5.8 5.8A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.3-.2"/><path d="M21.5 15.7A4.5 4.5 0 0 0 17.5 10h-1.8A7 7 0 0 0 10 5.1"/>',
+	trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+};
+const icon = (name, sw = 2) => { const s = el('span'); s.setAttribute('aria-hidden', 'true'); s.style.display = 'inline-flex'; s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${PATHS[name]}</svg>`; return s; };
+const label = (text, name) => { const e = el('div', 'label'); if (name) e.append(icon(name)); e.append(text); return e; };
+
+// Light format: **bold**, `code`, one paragraph per line. Built from text nodes, so data never becomes markup.
+function inline(s, parent) {
+	const re = /`([^`]+)`|\*\*([^*]+)\*\*/g;
+	let at = 0, m;
+	while ((m = re.exec(s))) {
+		if (m.index > at) parent.append(s.slice(at, m.index));
+		parent.append(m[1] != null ? el('code', null, m[1]) : el('b', null, m[2]));
+		at = re.lastIndex;
+	}
+	if (at < s.length) parent.append(s.slice(at));
+	return parent;
+}
+const rich = (s, cls = 'context') => { const box = el('div', cls); for (const line of String(s).split('\n')) if (line.trim()) box.append(inline(line, el('p'))); return box; };
+
+// Per-viewer memory in localStorage: text typed but not yet added (replies, edits of unsent messages),
+// what was seen, the last round, Show changes. Everything added is a draft on the server until Send.
+// A browser that refuses storage still works; it just forgets between visits.
+const store = {
+	get: (k) => { try { return localStorage.getItem('chat-board:' + k); } catch { return null; } },
+	set: (k, v) => { try { if (v == null || v === '') localStorage.removeItem('chat-board:' + k); else localStorage.setItem('chat-board:' + k, String(v)); } catch { /* memory only */ } },
+};
+const draftOf = (ref) => store.get('draft:' + ref) ?? '';
+// An edit is kept as JSON so an emptied box is still an open edit, not a forgotten one.
+const editKey = (ref, d) => `edit:${ref}:${d}`;
+const editOf = (k) => { try { const v = store.get(k); return v == null ? null : String(JSON.parse(v)); } catch { return null; } };
+const setEdit = (k, text) => store.set(k, text == null ? null : JSON.stringify(text));
+const seenOf = (ref) => Number(store.get('seen:' + ref) ?? 0);
+
+// Dates. Due dates are calendar days; message times are instants shown in local time.
+const today = () => todayISO();
+const days = (d) => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(today() + 'T12:00:00Z')) / 864e5);
+const short = (d) => new Date(d.length === 10 ? d + 'T12:00' : d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+/** "Dec 10, 14:32"; the year only when it is not this one. */
+const stampText = (iso) => { const d = new Date(iso); return d.toLocaleString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), hour: '2-digit', minute: '2-digit' }); };
+const dueText = (d) => { const n = days(d); return n < 0 ? `Overdue (${short(d)})` : n === 0 ? 'Due today' : n === 1 ? 'Due tomorrow' : n <= 3 ? `Due in ${n} days` : `Due ${short(d)}`; };
+function when(iso) {
+	const t = new Date(iso), mins = (Date.now() - t) / 6e4;
+	if (mins < 1) return 'just now';
+	if (mins < 60) return `${Math.floor(mins)} min ago`;
+	const clock = t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+	return t.toDateString() === new Date().toDateString() ? clock : `${short(iso)} ${clock}`;
+}
+
+// The server answers errors as { error }; a 409 also carries the card as it is now.
+async function api(method, path, body) {
+	const res = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+	let data = null;
+	try { data = await res.json(); } catch { /* an empty or non-JSON answer */ }
+	if (!res.ok) { const e = new Error(data?.error || `HTTP ${res.status}`); e.status = res.status; e.data = data; throw e; }
+	return data;
+}
+const enc = encodeURIComponent;
+const itemOf = (d) => d?.item ?? (d && typeof d.id === 'string' ? d : null);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const S = {
+	view: 'round',      // 'round' | 'archive'
+	rounds: [],         // summaries of open and done rounds
+	archived: [],       // summaries of archived rounds: read only while the archive or an archived round is open
+	archivedCount: 0,   // how many, read on every change
+	slug: '',           // the open round
+	ro: false,          // the open round is archived: read-only
+	meta: null,         // the open round's title, intro, status
+	items: [],          // its cards as the user sees them: what was sent plus their draft
+	sent: {},           // per id, the card as the agent sees it, to mark which parts are not sent
+	filter: 'todo',     // which cards show: a key of FILTERS
+	kept: null,         // ids shown this visit: a card never vanishes under the user's hand
+	showChanges: store.get('show-changes') === '1',
+	undoIds: null,      // what the last Accept all accepted, for Undo
+	last: 0, primed: false, offline: false,
+	flashId: null,
+};
+const ui = {};          // per card id: { writing, compose, later, conflict, saving, failed }
+const U = (id) => (ui[id] ??= {});
+const yoursDraft = {};  // words typed into Yours, kept until the save lands
+const pend = {}, timers = {}, chain = {}, inflight = {}, touched = {};
+const item = (id) => S.items.find((x) => x.id === id);
+const ref = (id) => refOf(S.slug, id);
+const dirty = (id) => !!pend[id] || !!inflight[id];
+const sentOf = (id) => S.sent[id] ?? item(id);
+const unsentIds = () => S.ro ? [] : layout().all.filter((it) => it.unsent).map((it) => it.id);
+const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+// What on a card is not sent, named by what the user did rather than how many writes it took.
+const DID = { ok: (v) => (v ? 'Accept' : 'taking back Accept'), yours: () => 'your wording', choice: () => 'your choice', later: (v) => (v ? 'Later' : 'Bring back'), doIt: (v) => (v ? 'You do it' : 'taking back You do it'), keep: (v) => (v ? 'Keep as it is' : 'taking back Keep as it is') };
+const unsentField = (it, k) => JSON.stringify(it[k] ?? null) !== JSON.stringify(sentOf(it.id)[k] ?? null);
+function unsentText(it) {
+	const u = it.unsent ?? {}, did = Object.keys(DID).filter((k) => unsentField(it, k)).map((k) => DID[k](it[k]));
+	if (!did.length && u.changes) did.push(plural(u.changes, 'change'));
+	if (u.messages) did.push(plural(u.messages, 'message'));
+	const s = did.join(', ') || 'Your answer';
+	return s[0].toUpperCase() + s.slice(1);
+}
+// Text typed into a reply box but not added: kept in this browser, and Send says so.
+const typedIds = () => S.items.filter((it) => draftOf(ref(it.id)).trim() || filesOf(ref(it.id)).length).map((it) => it.id);
+// Images picked, pasted or dropped into a reply box and not added yet. Each is already on this
+// machine's board (unsent, never synced), so this keeps only what the board said about it.
+const filesOf = (r) => { try { return JSON.parse(store.get('files:' + r) ?? '[]'); } catch { return []; } };
+const setFiles = (r, list) => store.set('files:' + r, list.length ? JSON.stringify(list) : null);
+const MAX_SIDE = 2560; // a full-screen Retina screenshot stays readable at full size; anything larger is wasted
+const IMAGE_KINDS = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+/**
+ * Make an image no bigger than it needs to be, here in the browser: at most MAX_SIDE on its longest
+ * side, saved both as WebP and as PNG, and only the smaller kept. Saving again drops what a photo
+ * carries besides its pixels, such as where it was taken. A GIF is kept as it is: saving it again
+ * would stop it moving.
+ */
+async function optimise(file) {
+	if (file.type === 'image/gif') return { blob: file, name: file.name || 'image.gif' };
+	const bmp = await createImageBitmap(file);
+	const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+	const c = document.createElement('canvas');
+	c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+	const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+	const as = (type, q) => new Promise((ok) => c.toBlob(ok, type, q));
+	const tries = (await Promise.all([as('image/webp', 0.9), as('image/png')])).filter((b) => b && IMAGE_KINDS.includes(b.type));
+	const blob = tries.sort((a, b) => a.size - b.size)[0];
+	if (!blob) throw new Error('This browser could not save the image.');
+	const base = (file.name || 'image').replace(/\.[^.]+$/, '');
+	return { blob, name: `${base}.${blob.type === 'image/webp' ? 'webp' : 'png'}` };
+}
+/** Shrink, then put on this machine's board. Resolves to what the board holds. */
+async function uploadImage(file) {
+	if (!IMAGE_KINDS.includes(file.type)) throw new Error(`${file.name || 'That file'} is not a PNG, JPEG, GIF or WebP image.`);
+	const { blob, name } = await optimise(file);
+	const res = await fetch(`/api/files?name=${enc(name)}`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: blob });
+	const data = await res.json().catch(() => ({}));
+	if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+	return data;
+}
+/** Images from a paste, a drop or the button, onto a card's reply box. */
+async function addImages(id, files) {
+	const r = ref(id), u = U(id), list = [...files].filter((f) => f.type.startsWith('image/'));
+	if (!list.length) return;
+	u.uploading = (u.uploading ?? 0) + list.length; render({ force: id });
+	for (const f of list) {
+		try { setFiles(r, [...filesOf(r), await uploadImage(f)]); }
+		catch (e) { say(`Could not add the image: ${e.message}`, true); }
+		u.uploading -= 1; render({ force: id });
+	}
+	renderTop(); focusSoon(id, 'reply');
+}
+const kb = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+/** Files on a card or in a message: images as pictures (click for full size), the rest as links. */
+function filesView(files, onRemove) {
+	const box = el('div', 'files');
+	for (const f of files ?? []) {
+		const a = el('a', 'file' + (f.type?.startsWith('image/') ? ' pic' : '')); a.href = `/files/${enc(f.id)}`; a.target = '_blank'; a.rel = 'noopener';
+		a.title = `${f.name} · ${kb(f.size)}. Opens full size.`;
+		if (f.type?.startsWith('image/')) { const img = el('img'); img.src = a.href; img.alt = f.name; img.loading = 'lazy'; a.append(img); }
+		else a.append(icon('file'), el('span', null, f.name), el('span', 'size', kb(f.size)));
+		const cell = el('div', 'file-cell'); cell.append(a);
+		if (onRemove) { const x = iconBtn('trash', `Remove ${f.name}`, `rm-file-${f.id}`, () => onRemove(f), 'rm-file'); cell.append(x); }
+		box.append(cell);
+	}
+	return box;
+}
+
+const statusEl = $('status');
+const say = (t, bad = false) => { statusEl.textContent = t; statusEl.title = t; statusEl.classList.toggle('bad', bad); };
+function setOffline(on) {
+	if (on === S.offline) return;
+	S.offline = on;
+	if (on) say('Lost the connection to the board server. Retrying by itself; your drafts stay on this page.', true);
+	else say(idle());
+}
+
+// Sync with the user's other machines: off, and hidden, unless the board's folder has a git remote.
+// This pill is the one place that says what exists only on this machine, so it is hard to forget.
+const syncEl = $('sync');
+let arrived = null, replacedAt = null;
+// With sync on, the label says where things stand, so "Up to date" beside "Offline" would only confuse.
+const idle = () => (syncEl.classList.contains('hidden') ? 'Up to date' : '');
+async function showSync(ask = false) {
+	let s;
+	try { s = await api(ask ? 'POST' : 'GET', '/api/sync', ask ? {} : undefined); } catch { return null; }
+	const n = s.unsynced, only = n ? `${n} ${n === 1 ? 'change' : 'changes'} only on this machine` : '';
+	const [, text] = s.state === 'in-sync' ? ['ok', 'In sync']
+		: s.state === 'offline' ? ['due', only ? `Offline · ${only}` : 'Offline']
+		: s.state === 'needs-person' ? ['due', only ? `Sync needs you · ${only}` : 'Sync needs you']
+		: n ? ['draft', `Syncing · ${n} to send`] : ['', 'Syncing…'];
+	// An icon by the name: the words are its label and title. The badge counts what exists only here.
+	const look = s.state === 'in-sync' ? 'ok' : s.state === 'offline' ? 'off' : s.state === 'needs-person' ? 'bad' : 'busy';
+	syncEl.className = `sync ${look}`;
+	syncEl.classList.toggle('hidden', s.state === 'off');
+	syncEl.setAttribute('aria-label', text);
+	const badge = n ? [el('span', 'badge')] : [];
+	badge[0]?.append(el('span', null, String(n)));
+	syncEl.replaceChildren(icon(look === 'ok' || look === 'busy' ? 'cloud' : 'cloudoff'), ...badge);
+	if (s.state !== 'off' && statusEl.textContent === 'Up to date') say('');
+	syncEl.title = [`${text}.`, s.message, s.lastSynced ? `Last synced ${when(s.lastSynced)}.` : 'Not synced yet.', s.remote && `Remote: ${s.remote}, branch ${s.branch}.`, `This machine is ${s.machine}.`, 'Click to sync now.'].filter(Boolean).join(' ');
+	const at = s.received?.at ?? '';
+	if (arrived !== null && at && at !== arrived) say(`${s.received.count} ${s.received.count === 1 ? 'change' : 'changes'} arrived from another machine.`);
+	arrived = at;
+	// Unsent answers here that the user then gave differently on another machine were dropped by the
+	// sync: say so, and reload, so the counts are the server's and not this tab's old drafts.
+	const gone = s.replaced?.at ?? '';
+	if (replacedAt !== null && gone && gone !== replacedAt) {
+		const t = `${plural(s.replaced.count, 'unsent answer')} here ${s.replaced.count === 1 ? 'was' : 'were'} out of date: you answered ${s.replaced.count === 1 ? 'that card' : 'those cards'} on another machine.`;
+		toast(t); say(t); // the toast draws the eye; the status line keeps it after the toast goes
+		refresh();
+	}
+	replacedAt = gone;
+	return s;
+}
+syncEl.onclick = async () => {
+	const s = await showSync(true);
+	if (!s) return;
+	if (s.message) say(`${s.message}${s.detail ? ` (${s.detail})` : ''} ${s.lastSynced ? `Last synced ${when(s.lastSynced)}.` : ''}`, true);
+	else say(s.lastSynced ? `Last synced ${when(s.lastSynced)}.` : 'Syncing…');
+};
+
+// Writes. Each card's writes go out one after another, each with the version the last answer gave,
+// so a stale write is refused (409) instead of overwriting the agent's newer card.
+function write(id, call) {
+	const target = S.slug;
+	inflight[id] = (inflight[id] || 0) + 1;
+	say('Saving…');
+	const run = (chain[id] || Promise.resolve()).then(async () => {
+		const [method, path, body] = call(item(id) ?? {}, target);
+		try {
+			const d = await api(method, path, body);
+			const got = itemOf(d) ?? itemOf(d?.items?.[0]); // Send now answers { sent, items: [view] }
+			if (got && target === S.slug) { take(got); touched[id] = Date.now(); } else setTimeout(refresh, 0); // a read already on its way predates this answer
+			U(id).conflict = false; U(id).failed = false;
+			return d;
+		} catch (e) { fail(id, e, target); throw e; }
+		finally {
+			if (!--inflight[id]) delete inflight[id];
+			// The Unsent chip already says what is waiting, so a routine save clears the line instead.
+			if (!Object.keys(inflight).length && !U(id).failed && !U(id).conflict) say(unsentIds().length ? '' : 'Saved');
+			render();
+		}
+	});
+	chain[id] = run.catch(() => {});
+	return run;
+}
+const itemPath = (target, id) => `/api/rounds/${enc(target)}/items/${enc(id)}`;
+const patch = (id, fields) => write(id, (it, target) => ['PATCH', itemPath(target, id), { v: it.v, ...fields }]);
+
+// A card with no draft is the card the agent sees. One with a draft keeps the last sent copy we read.
+const keepSent = (n) => { if (!n.unsent) S.sent[n.id] = { ...n }; };
+
+// The server's answer replaces the card, with anything still waiting to be saved laid on top.
+function take(raw) {
+	const n = normalise(raw);
+	keepSent(n);
+	if (pend[n.id]) Object.assign(n, pend[n.id]);
+	const i = S.items.findIndex((x) => x.id === n.id);
+	if (i >= 0) S.items[i] = n; else S.items.push(n);
+}
+
+function fail(id, e, target) {
+	if (target !== S.slug) return;
+	if (e.status === 409) {
+		// Someone (the agent) changed the card first. Show it as it is now; typed text stays as a draft.
+		clearTimeout(timers[id]); delete pend[id];
+		if (e.data?.item) { const n = normalise(e.data.item); keepSent(n); const i = S.items.findIndex((x) => x.id === id); if (i >= 0) S.items[i] = n; }
+		U(id).conflict = true;
+		say(`${id} changed before your answer reached it. Look again.`);
+		if (!e.data?.item) setTimeout(refresh, 0);
+		return;
+	}
+	U(id).failed = true;
+	if (e.status == null) setOffline(true);
+	else say(`Could not save ${id}: ${e.message}`, true);
+	setTimeout(refresh, 0); // put the card back to what the server holds
+}
+
+// Typing in Yours saves after a pause; everything else saves at once.
+function queue(id, fields) {
+	touched[id] = Date.now();
+	pend[id] = { ...pend[id], ...fields };
+	clearTimeout(timers[id]);
+	timers[id] = setTimeout(() => flush(id), 600);
+}
+function flush(id) {
+	clearTimeout(timers[id]);
+	const f = pend[id];
+	if (!f) return chain[id] || Promise.resolve();
+	delete pend[id];
+	return patch(id, f).catch(() => {});
+}
+const flushAll = () => Promise.all([...Object.keys(pend).map(flush), ...Object.values(chain)]);
+
+// What the user can do to a card. Each shows at once on the page, then saves; a failed save puts the
+// card back (fail → refresh). Only user fields and user messages are ever sent.
+const SPINNER_AFTER_MS = 250; // a save that answers sooner shows no spinner
+function setLocal(id, fields) { Object.assign(item(id), fields); touched[id] = Date.now(); }
+async function saveNow(id, fields, local = fields) {
+	setLocal(id, local);
+	render();
+	const slow = setTimeout(() => { U(id).saving = true; render(); }, SPINNER_AFTER_MS);
+	await patch(id, fields).catch(() => {});
+	clearTimeout(slow); U(id).saving = false; render();
+}
+
+function accept(id) {
+	const it = item(id), st = state(it);
+	if (it.ok && st !== 'changed') return saveNow(id, { ok: false }); // changed: Accept again
+	const fields = { ok: true };
+	if (it.kind === 'words' && (it.yours ?? '') !== '') fields.yours = ''; // accepting the proposal replaces mine
+	if (it.keep) fields.keep = null; // and replaces Keep as it is
+	if (it.later) fields.later = null; // an accepted card is no longer parked
+	clearTimeout(timers[id]); delete pend[id]; delete yoursDraft[id]; U(id).writing = false;
+	return saveNow(id, fields, { ...fields, acceptedAv: it.av, acceptedSeen: frontier(it) });
+}
+
+function choose(id, optId) {
+	const it = item(id);
+	if (chosen(it)?.id === optId && !it.ok) return;
+	// Picking another option takes back an Accept: Accept always means the option shown as picked.
+	const fields = { choice: optId };
+	if (it.ok) fields.ok = false;
+	return saveNow(id, fields);
+}
+
+function typeYours(id, value) {
+	const it = item(id);
+	yoursDraft[id] = value;
+	const fields = { yours: value };
+	if (it.ok && value.trim() && value !== it.proposed) fields.ok = false; // my own wording replaces the Accept
+	if (it.keep && value.trim() && value !== it.proposed) fields.keep = null; // and Keep as it is
+	setLocal(id, fields);
+	queue(id, fields);
+	renderTop();
+}
+function removeYours(id) {
+	clearTimeout(timers[id]); delete pend[id]; delete yoursDraft[id]; U(id).writing = false;
+	return saveNow(id, { yours: '' });
+}
+
+// The server stamps when (`at`) on Later and You do it; the page sends only what the user chose.
+// Keep as it is: today's wording stands. It replaces an Accept or their own wording, and a Later.
+function keepIt(id) {
+	const it = item(id);
+	if (isKept(it)) return saveNow(id, { keep: null });
+	const fields = { keep: true };
+	if (it.ok) fields.ok = false;
+	if ((it.yours ?? '') !== '') fields.yours = '';
+	if (it.later) fields.later = null;
+	clearTimeout(timers[id]); delete pend[id]; delete yoursDraft[id]; U(id).writing = false;
+	return saveNow(id, fields, { ...fields, acceptedAv: it.av, acceptedSeen: frontier(it) });
+}
+const doIt = (id) => { const on = !item(id).doIt; return saveNow(id, { doIt: on ? true : null }, { doIt: on ? { at: new Date().toISOString() } : null }); };
+const laterDraft = {}; // reason and date typed into the Later form, outside the card's redraw key
+function park(id) {
+	const d = laterDraft[id] ?? {}, later = {};
+	if (d.until) later.until = d.until;
+	if (d.reason?.trim()) later.reason = d.reason.trim();
+	U(id).later = false; delete laterDraft[id];
+	// Enter in the form leaves the caret in a field that is about to go: redraw anyway, then land on Bring back.
+	render({ force: id });
+	focusSoon(id, 'unpark');
+	return saveNow(id, { later }, { later: { at: new Date().toISOString(), ...later } });
+}
+const unpark = (id) => saveNow(id, { later: null });
+
+// Typed text lives in this browser until Add puts it on the card, where it waits, unsent, for Send.
+// The box keeps the text until the server has it, so a failed Add loses nothing.
+async function reply(id) {
+	const r = ref(id), text = draftOf(r).trim(), u = U(id), files = filesOf(r);
+	if ((!text && !files.length) || u.sending || u.uploading) return;
+	u.sending = true; render({ force: id });
+	try {
+		await write(id, (_, target) => ['POST', `${itemPath(target, id)}/messages`, { text, ...(files.length ? { files } : {}) }]);
+		store.set('draft:' + r, null); setFiles(r, []); u.compose = false;
+		markSeen(item(id));
+	} catch { /* fail() said why; the text stays in the box */ }
+	u.sending = false; render({ force: id });
+	focusSoon(id, 'reply');
+}
+
+// Unsent messages can still be changed or taken out. Removing one offers Undo, which adds it back.
+function editMsg(id, d, text) {
+	const k = editKey(ref(id), d);
+	return write(id, (_, target) => ['PATCH', `${itemPath(target, id)}/draft/${enc(d)}`, { text }])
+		.then(() => { store.set(k, null); }, (e) => {
+			// Sent from another tab meanwhile: the edit moves to the reply box rather than vanish.
+			if (e.status !== 404 || !text.trim()) return; // otherwise fail() said why, and the edit stays in its box
+			const r = ref(id), had = draftOf(r).trim();
+			store.set('draft:' + r, had ? `${had}\n\n${text}` : text); store.set(k, null);
+			say(`That message on ${id} was already sent. Your edit is in its reply box.`, true); render({ force: id });
+		});
+}
+async function removeMsg(id, d) {
+	const m = item(id)?.thread.find((x) => x.unsent && String(x.d) === String(d));
+	if (!m) return;
+	store.set(editKey(ref(id), d), null);
+	await write(id, (_, target) => ['PATCH', `${itemPath(target, id)}/draft/${enc(d)}`, { remove: true }]).catch(() => {});
+	if (!item(id)?.thread.some((x) => x.unsent && String(x.d) === String(d)))
+		toast('Message removed.', () => write(id, (_, target) => ['POST', `${itemPath(target, id)}/messages`, { text: m.text, ...(m.files?.length ? { files: m.files } : {}) }]).catch(() => {}));
+	render({ force: id }); focusSoon(id, 'reply');
+}
+// Send now hands over this card only. Each unsent part is undone where it sits (Remove, Accept again, Bring back).
+async function sendCard(id) {
+	await flush(id);
+	const d = await write(id, (_, target) => ['POST', `${itemPath(target, id)}/send`, {}]).catch(() => null);
+	if (d) say(`Sent ${id}. The agent picks it up.`);
+}
+
+// Seen: the newest agent message the user has had on screen, per card, so "New reply" means new.
+const lastAgentN = (it) => it.thread.reduce((n, m) => (m.from !== 'user' ? m.n : n), 0);
+const newReply = (it) => { const n = lastAgentN(it); return n > 0 && it.thread.at(-1)?.from !== 'user' && n > seenOf(ref(it.id)); };
+const markSeen = (it) => { if (it && lastAgentN(it) > seenOf(ref(it.id))) store.set('seen:' + ref(it.id), lastAgentN(it)); };
+const seenTimers = new Map();
+const watcher = new IntersectionObserver((entries) => {
+	for (const e of entries) {
+		const id = e.target.dataset.id;
+		clearTimeout(seenTimers.get(id));
+		if (e.isIntersecting && !document.hidden) seenTimers.set(id, setTimeout(() => markSeen(item(id)), 1500));
+	}
+}, { threshold: 0.4 });
+
+const KIND = { decision: ['Decision', 'kind-decision'], note: ['For your information', 'kind-note'] };
+const AUDIENCE = { user: ['Read by people', 'people'], person: ['Read by people', 'people'], agent: ['Read by agents', ''], bot: ['Read by agents', ''] };
+const who = (from) => (from === 'user' ? 'You' : from === 'sync' ? 'Sync' : from === 'agent:agent' || from === 'agent' ? 'Agent' : `Agent · ${from.replace(/^agent:/, '')}`);
+
+function head(it, st) {
+	const h = el('div', 'card-head'), meta = el('div', 'meta');
+	const parts = (it.where ?? '').split(' · ');
+	const src = parts.length > 1 ? parts[0] : '';
+	const desc = (parts.length > 1 ? parts.slice(1) : parts).filter((p) => !/CHOOSE ONE/.test(p)).join(' · ');
+	const idEl = el('span', 'id', it.id); idEl.id = `id-${it.id}`; meta.append(idEl);
+	if (it.kind === 'action') meta.append(el('span', 'badge kind-action', it.actor === 'agent' ? 'The agent does' : 'You do'));
+	else if (KIND[it.kind]) meta.append(el('span', 'badge ' + KIND[it.kind][1], KIND[it.kind][0]));
+	else if (it.audience) { const [t, c] = AUDIENCE[it.audience] ?? [`For: ${it.audience}`, '']; meta.append(el('span', 'badge ' + c, t)); }
+	if (isPickOne(it)) meta.append(el('span', 'badge choose', 'Choose one'));
+	if (it.due && bucket(st) !== 'done') meta.append(el('span', 'badge' + (isDueSoon(it) ? ' due' : ' plain'), dueText(it.due)));
+	if (st === 'changed') meta.append(el('span', 'badge changed', it.acceptedAv === it.av ? 'Asks you since you accepted' : 'Changed since you accepted'));
+	// Waiting only once the agent has it: an unsent reply or go-ahead waits on Send, not on the agent.
+	const sent = sentOf(it.id);
+	if (st === 'needs-agent' && state(sent) === 'needs-agent') meta.append(el('span', 'badge wait', sent.thread.at(-1)?.from === 'user' ? 'Waiting for the agent' : 'Handed to the agent'));
+	if (it.unsent) { const b = el('span', 'badge unsent', 'Not sent'); b.title = `${unsentText(it)}: saved on the board, not sent to the agent yet.`; meta.append(b); }
+	if (st === 'later') meta.append(el('span', 'badge later', it.later.until ? `Later · until ${short(it.later.until)}` : 'Later'));
+	if (st === 'closed') meta.append(el('span', 'badge ok', 'Closed'));
+	if (newReply(it)) meta.append(el('span', 'badge new', 'New reply'));
+	if (src) meta.append(el('span', 'src', src));
+	if (it.added) { const t = el('time', 'added', `Added ${stampText(it.added)}`); t.dateTime = it.added; t.title = new Date(it.added).toLocaleString(); meta.append(t); }
+	const first = desc.split(' · ')[0].trim();
+	const t = it.title || (first.length > 80 ? first.slice(0, 79).trimEnd() + '…' : first) || it.where;
+	h.append(meta);
+	if (t) { const h3 = inline(t, el('h3')); h3.id = `t-${it.id}`; h.append(h3); } // without one, the id above is the name
+	const rest = it.title ? desc : desc.split(' · ').slice(1).join(' · '); // a heading taken from `where` is not repeated under it
+	if (rest) { const d = el('div', 'desc', rest); d.title = rest; h.append(d); } // a long one is clamped; the full text is its tooltip
+	return h;
+}
+
+// Word-level changes between today's text and the proposal, as word review marks them. Whitespace is
+// its own token, so the text shown is exactly the text in the file.
+function diff(a, b) {
+	const x = a.split(/(\s+)/), y = b.split(/(\s+)/);
+	if (x.length * y.length > 250000) return null; // too long to compare quickly: show it plain
+	const n = x.length, m = y.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+	for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+	const out = { a: [], b: [] };
+	let i = 0, j = 0;
+	while (i < n || j < m) {
+		if (i < n && j < m && x[i] === y[j]) { out.a.push([x[i], 0]); out.b.push([y[j], 0]); i++; j++; }
+		else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) out.b.push([y[j++], 1]);
+		else out.a.push([x[i++], 1]);
+	}
+	// A full rewrite shares no words: marking every word says nothing, so show both plain.
+	return out.a.some(([t, c]) => !c && /\S/.test(t)) ? out : null;
+}
+// Changed words next to each other form one marked run, the spaces between them included.
+function marked(tokens, tag) {
+	const box = el('div', 'text');
+	const word = (k) => /\S/.test(tokens[k][0]);
+	const inRun = (k) => {
+		if (word(k)) return !!tokens[k][1];
+		let p = k - 1, q = k + 1;
+		while (p >= 0 && !word(p)) p--;
+		while (q < tokens.length && !word(q)) q++;
+		return p >= 0 && q < tokens.length && !!tokens[p][1] && !!tokens[q][1];
+	};
+	let run = null;
+	tokens.forEach(([t], k) => {
+		if (inRun(k)) { if (!run) box.append(run = el(tag)); run.textContent += t; }
+		else { run = null; box.append(document.createTextNode(t)); }
+	});
+	return box;
+}
+
+function wordsBody(it, body) {
+	const d = S.showChanges && it.current ? diff(it.current, it.proposed ?? '') : null;
+	if (it.current) { const now = el('div', 'now'); now.append(label(d ? 'Now' : 'Today'), d ? marked(d.a, 'del') : el('div', 'text', it.current)); body.append(now); }
+	const prop = el('div', 'prop');
+	prop.append(label(it.current ? 'Proposed' : 'Proposed (new)'), d ? marked(d.b, 'ins') : el('div', 'text', it.proposed ?? ''));
+	body.append(prop);
+	if (it.context) body.append(label('Why', 'info'), rich(it.context, 'context why'));
+	const typed = yoursDraft[it.id] ?? it.yours ?? '';
+	if (!(U(it.id).writing || typed !== '')) return;
+	const f = el('div', 'field');
+	const lab = el('label', 'label'); lab.htmlFor = `y-${it.id}`; lab.append('Yours');
+	if (isMine({ ...it, yours: typed })) lab.append(el('span', 'tag', 'counts as accepted'));
+	if (!S.ro) { const rm = el('button', 'reset', 'Remove'); rm.type = 'button'; rm.dataset.k = 'remove'; rm.onclick = () => removeYours(it.id); lab.append(rm); }
+	const ta = el('textarea'); ta.id = `y-${it.id}`; ta.dataset.k = 'yours'; ta.value = typed || it.proposed || ''; ta.readOnly = S.ro;
+	ta.rows = Math.max(2, ta.value.split('\n').length + 1);
+	ta.addEventListener('input', () => typeYours(it.id, ta.value));
+	f.append(lab, ta);
+	body.append(f);
+}
+
+function optionsBody(it, body) {
+	const picked = chosen(it)?.id;
+	const set = el('fieldset', 'choices');
+	set.append(el('legend', 'sr', 'Your choice'));
+	for (const o of it.options ?? []) {
+		const card = el('label', 'opt-card' + (o.id === picked ? ' picked' : '') + (S.ro ? ' ro' : ''));
+		const input = el('input'); input.type = 'radio'; input.name = `o-${it.id}`; input.value = o.id; input.checked = o.id === picked;
+		input.disabled = S.ro; input.dataset.k = `opt-${o.id}`;
+		input.addEventListener('change', () => { if (input.checked) choose(it.id, o.id); });
+		const txt = el('div'), what = inline(o.label, el('div', 'what'));
+		if (o.recommended) what.append(el('span', 'rec', 'Recommended'));
+		if (o.id === picked && !S.ro && unsentField(it, 'choice')) what.append(' ', el('span', 'not-sent', 'not sent'));
+		txt.append(what);
+		if (o.detail) txt.append(inline(o.detail, el('div', 'why')));
+		if (o.cost) { const c = el('div', 'cost'); c.append(el('b', null, 'Cost:')); inline(o.cost, c); txt.append(c); }
+		card.append(input, el('span', 'radio'), txt);
+		set.append(card);
+	}
+	body.append(label('Your choice', 'pick'), set);
+}
+
+function kindBody(it, body) {
+	if (it.context) body.append(label('What this is', 'info'), rich(it.context));
+	if (it.kind === 'action' && it.steps?.length) {
+		const ol = el('ol', 'steps');
+		for (const s of it.steps) { const li = el('li'); li.append(inline(s, el('span'))); ol.append(li); }
+		body.append(label(it.actor === 'agent' ? 'What I will do' : 'What you do', 'do'), ol);
+	}
+	if (it.kind === 'decision' || it.options) optionsBody(it, body);
+}
+
+function callout(text, done) {
+	const c = el('div', 'callout' + (done ? ' done' : ''));
+	const t = el('span');
+	if (done) t.append(el('b', null, 'Done:'));
+	inline(text, t);
+	c.append(icon(done ? 'check' : 'info'), t);
+	return c;
+}
+
+// Links: a web address opens in a new tab; a repo path is shown as code and copies on click.
+function linksView(links) {
+	const box = el('div', 'links');
+	for (const l of links) {
+		if (/^https?:\/\//i.test(l.href)) {
+			const a = el('a', 'chip'); a.href = l.href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = l.href;
+			a.append(icon('link'), l.label); box.append(a);
+		} else {
+			const b = el('button', 'chip'); b.type = 'button'; b.title = `Copy ${l.href}`;
+			b.append(icon('file'), l.label, el('code', null, l.href));
+			b.onclick = async () => {
+				try { await navigator.clipboard.writeText(l.href); toast(`Copied ${l.href}`); }
+				catch { toast(`Copy this path: ${l.href}`); }
+			};
+			box.append(b);
+		}
+	}
+	return box;
+}
+
+function editBox(id, m, k, text) {
+	const box = el('div'), row = el('div', 'row2');
+	const ta = el('textarea'); ta.id = `e-${id}-${m.d}`; ta.dataset.k = `edit-text-${m.d}`; ta.value = text;
+	ta.setAttribute('aria-label', `Edit your unsent message on ${id}`);
+	const save = el('button', 'btn', 'Save'); save.type = 'button'; save.dataset.k = `edit-save-${m.d}`;
+	const cancel = ghost('Cancel', `edit-cancel-${m.d}`, () => { store.set(k, null); render({ force: id }); focusSoon(id, `edit-${m.d}`); });
+	const done = () => (ta.value.trim() || m.files?.length ? editMsg(id, m.d, ta.value.trim()) : removeMsg(id, m.d)).then(() => { // blank words keep a picture
+		render({ force: id });
+		if (editOf(k) == null) focusSoon(id, item(id)?.thread.some((x) => x.unsent && String(x.d) === String(m.d)) ? `edit-${m.d}` : 'reply');
+	});
+	save.onclick = done;
+	ta.addEventListener('input', () => setEdit(k, ta.value));
+	ta.addEventListener('keydown', (e) => {
+		if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(); }
+		if (e.key === 'Escape') { e.preventDefault(); cancel.click(); }
+	});
+	row.append(cancel, save);
+	box.append(ta, row);
+	return box;
+}
+
+function threadView(it, st, body) {
+	const r = ref(it.id), u = U(it.id), draft = draftOf(r);
+	// A message on a closed card reopens it for the agent (core.mjs state), so the box stays.
+	const canWrite = !S.ro;
+	const open = it.thread.length || (canWrite && (u.compose || draft));
+	if (!open) return;
+	const wrap = el('div', 'thread');
+	for (const m of it.thread) {
+		const mine = m.from === 'user', b = el('div', 'msg ' + (mine ? 'you' : 'agent') + (m.needsYou ? ' asks' : '') + (m.unsent ? ' unsent' : ''));
+		const w = el('span', 'who', who(m.from));
+		const t = el('time', null, when(m.at)); t.dateTime = m.at; t.title = new Date(m.at).toLocaleString(); w.append(t);
+		if (m.needsYou) w.append(el('span', 'needs', 'Needs your answer'));
+		if (m.unsent) {
+			w.append(el('span', 'ns', 'Not sent'));
+			const k = editKey(r, m.d), editing = editOf(k);
+			if (editing != null && canWrite) { b.classList.add('editing'); b.append(w, editBox(it.id, m, k, editing)); wrap.append(b); continue; }
+			// Edit sits by "Not sent" and Remove at the far edge, so a slip onto one never hits the other.
+			if (canWrite) w.append(
+				iconBtn('pencil', 'Edit', `edit-${m.d}`, () => { setEdit(k, m.text); render({ force: it.id }); focusSoon(it.id, `edit-text-${m.d}`); }),
+				iconBtn('trash', 'Remove', `remove-${m.d}`, () => removeMsg(it.id, m.d), 'rm'));
+		}
+		b.append(w);
+		if (m.text) b.append(m.text);
+		if (m.files?.length) b.append(filesView(m.files));
+		wrap.append(b);
+	}
+	if (st === 'needs-agent' && it.thread.at(-1)?.from === 'user' && !it.thread.at(-1).unsent) wrap.append(el('div', 'msg typing', 'The agent answers here.'));
+	if (canWrite) {
+		const box = el('div', 'composer'), row = el('div', 'row2');
+		const ta = el('textarea'); ta.id = `m-${it.id}`; ta.dataset.k = 'reply'; ta.value = draft; ta.rows = 1;
+		ta.placeholder = it.thread.length ? 'Reply…' : 'Ask the agent, or add a note';
+		ta.setAttribute('aria-label', `Message about ${it.id}`);
+		const go = el('button', 'btn', u.sending ? 'Adding…' : 'Add'); go.type = 'button'; go.dataset.k = 'add-msg';
+		const pics = filesOf(r);
+		go.disabled = u.sending || !!u.uploading || (!draft.trim() && !pics.length);
+		const HINT = ['Add puts it on the card. The agent gets it when you press Send. Paste or drop an image here too.', 'Typed here only. Add it, or ⌘/Ctrl + Enter.'];
+		const typed = !!draft.trim() || pics.length > 0;
+		const hint = el('div', 'hint' + (typed ? ' unsent' : ''), u.uploading ? `Adding ${plural(u.uploading, 'image')}…` : HINT[typed ? 1 : 0]);
+		// A screenshot or a copied image file: paste it, drop it, or pick it.
+		ta.addEventListener('paste', (e) => { const fs = [...(e.clipboardData?.files ?? [])]; if (fs.some((f) => f.type.startsWith('image/'))) { e.preventDefault(); addImages(it.id, fs); } });
+		box.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.items ?? [])].some((x) => x.kind === 'file')) { e.preventDefault(); box.classList.add('drop'); } });
+		box.addEventListener('dragleave', () => box.classList.remove('drop'));
+		box.addEventListener('drop', (e) => { box.classList.remove('drop'); const fs = [...(e.dataTransfer?.files ?? [])]; if (fs.length) { e.preventDefault(); addImages(it.id, fs); } });
+		const pick = el('input'); pick.type = 'file'; pick.accept = IMAGE_KINDS.join(','); pick.multiple = true; pick.hidden = true;
+		pick.onchange = () => { addImages(it.id, pick.files ?? []); pick.value = ''; };
+		const add = iconBtn('image', 'Add image', 'add-image', () => pick.click(), 'add-image'); add.disabled = !!u.sending;
+		ta.addEventListener('input', () => {
+			store.set('draft:' + r, ta.value);
+			const has = !!ta.value.trim() || filesOf(r).length > 0;
+			go.disabled = u.sending || !!u.uploading || !has;
+			hint.className = 'hint' + (has ? ' unsent' : '');
+			hint.textContent = HINT[has ? 1 : 0];
+			renderTop();
+		});
+		ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); reply(it.id); } });
+		go.onclick = () => reply(it.id);
+		row.append(ta, add, pick, go);
+		box.append(row);
+		if (pics.length) box.append(filesView(pics, (f) => { setFiles(r, filesOf(r).filter((x) => x.id !== f.id)); render({ force: it.id }); renderTop(); }));
+		box.append(hint);
+		wrap.append(box);
+	}
+	body.append(label('Conversation', 'chat'), wrap);
+}
+
+function laterForm(it) {
+	const d = (laterDraft[it.id] ??= {}), f = el('div', 'later-form');
+	const why = el('label', null, 'Why (optional)'), w = el('input'); w.type = 'text'; w.value = d.reason ?? ''; w.dataset.k = 'later-reason';
+	w.placeholder = 'e.g. after I have seen the screen';
+	w.addEventListener('input', () => { d.reason = w.value; });
+	const until = el('label', 'd', 'Until (optional)'), u = el('input'); u.type = 'date'; u.min = today(); u.value = d.until ?? ''; u.dataset.k = 'later-until';
+	u.addEventListener('input', () => { d.until = u.value; });
+	why.append(w); until.append(u);
+	const ok = el('button', 'btn', 'Park it'); ok.type = 'button'; ok.dataset.k = 'park'; ok.onclick = () => park(it.id);
+	const no = el('button', 'ghost', 'Cancel'); no.type = 'button'; no.onclick = () => { U(it.id).later = false; delete laterDraft[it.id]; render(); };
+	f.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); park(it.id); } if (e.key === 'Escape') no.click(); });
+	f.append(why, until, ok, no);
+	return f;
+}
+
+const focusSoon = (id, k) => setTimeout(() => { const t = document.querySelector(`#card-${CSS.escape(id)} [data-k="${k}"]`); if (t) { t.focus(); if (t.setSelectionRange && t.type !== 'date') t.setSelectionRange(t.value.length, t.value.length); } }, 0);
+const ghost = (text, k, fn) => { const b = el('button', 'ghost', text); b.type = 'button'; b.dataset.k = k; b.onclick = fn; return b; };
+const iconBtn = (name, text, k, fn, cls = '') => { const b = ghost('', k, fn); b.className = `ghost ico ${cls}`.trim(); b.title = text; b.setAttribute('aria-label', text); b.append(icon(name)); return b; };
+
+function foot(it, st) {
+	const f = el('div', 'card-foot'), u = U(it.id), id = it.id;
+	if (st === 'closed') { f.append(el('span', 'quiet', 'Closed by the agent. Something wrong? Write it below and the card goes back to the agent.'), ...unsentNote(it)); return f; }
+	if (it.kind === 'note' && it.fyi) f.append(el('span', 'quiet', 'For your information. Nothing to accept.'));
+	else {
+		const pressed = !!it.ok && st !== 'changed';
+		const b = el('button', 'accept'); b.type = 'button'; b.dataset.k = 'accept'; b.setAttribute('aria-pressed', String(pressed));
+		b.setAttribute('aria-describedby', `t-${id}`);
+		if (u.saving) { b.disabled = true; const sp = el('span', 'spin'); sp.setAttribute('aria-hidden', 'true'); b.append(sp, 'Saving…'); }
+		else {
+			const box = el('span', 'box'); box.append(icon('check', 3));
+			const mine = it.kind === 'words' && (isMine({ ...it, yours: yoursDraft[id] ?? it.yours }) || isKept(it));
+			b.append(box, pressed ? 'Accepted' : st === 'changed' ? 'Accept again' : mine ? 'Accept proposed instead' : 'Accept');
+			b.title = pressed ? 'Accepted. Press to take it back.' : it.kind === 'decision' ? `Accept: ${chosen(it)?.label ?? ''}` : 'Agree with this card as it stands';
+			b.onclick = () => accept(id);
+		}
+		f.append(b);
+		if (!u.saving && it.unsent) b.setAttribute('aria-describedby', `t-${id} ns-${id}`);
+		// Only where there is today's wording to keep. A new line with no "Today" has nothing to keep.
+		if (it.kind === 'words' && it.current) {
+			const kept = isKept(it) && st !== 'changed';
+			const k = el('button', 'doit keep', kept ? 'Kept as it is' : 'Keep as it is'); k.type = 'button'; k.dataset.k = 'keep';
+			k.setAttribute('aria-pressed', String(kept)); k.disabled = !!u.saving;
+			k.title = kept ? "You chose today's wording. Press to take it back." : "Keep today's wording, not the proposal";
+			k.onclick = () => keepIt(id);
+			f.append(k);
+		}
+	}
+	if (it.kind === 'action' && it.actor !== 'agent') {
+		const d = el('button', 'doit'); d.type = 'button'; d.dataset.k = 'doit'; d.setAttribute('aria-pressed', String(!!it.doIt));
+		const sentDo = !unsentField(it, 'doIt');
+		d.textContent = it.doIt ? (sentDo ? 'Handed to the agent' : 'For the agent to do') : 'You do it';
+		d.title = it.doIt ? 'You asked the agent to do this. Press to take it back.' : 'Ask the agent to do this card for you. Records your go-ahead for this card only.';
+		d.onclick = () => doIt(id);
+		f.append(d);
+		if (!sentDo) d.setAttribute('aria-describedby', `ns-${id}`);
+	}
+	f.append(...unsentNote(it)); // beside the actions it describes, so nothing below the card moves
+	// A sync that found two answers for the card asks too: its message in the thread says which one stands.
+	const bySync = it.thread.findLast((m) => m.from !== 'user' && m.needsYou)?.from === 'sync';
+	if (st === 'changed') f.append(el('span', 'stale', it.acceptedAv !== it.av ? 'This changed after you accepted. Look again.' : bySync ? 'You answered this on two machines. See which answer stands, above.' : 'The agent asked you something after you accepted.'));
+	f.append(el('span', 'spacer'));
+	if (st === 'later') f.append(ghost('Bring back', 'unpark', () => unpark(id)));
+	else if (!u.later && st !== 'fyi') f.append(ghost('Later', 'later', () => { u.later = true; render({ force: id }); focusSoon(id, 'later-reason'); }));
+	const typed = yoursDraft[id] ?? it.yours ?? '';
+	if (it.kind === 'words' && !u.writing && typed === '') f.append(ghost('Write my own', 'write', () => { u.writing = true; yoursDraft[id] = it.proposed ?? ''; render({ force: id }); focusSoon(id, 'yours'); }));
+	if (!it.thread.length && !u.compose && !draftOf(ref(id))) f.append(ghost('Comment or ask', 'ask', () => { u.compose = true; render({ force: id }); focusSoon(id, 'reply'); }));
+	return f;
+}
+// One short line in the footer, beside Accept: what on this card is not sent, and Send now.
+function unsentNote(it) {
+	if (!it.unsent) return [];
+	const note = el('span', 'unsent-note', `${unsentText(it)} not sent ·`); note.id = `ns-${it.id}`;
+	const go = ghost('Send now', 'send-now', () => sendCard(it.id)); // writes still on their way go first: each card's writes are in order
+	go.title = 'Send this card to the agent now. The rest stay unsent.';
+	note.append(go);
+	return [note];
+}
+const BAR = { accepted: 'is-ok', closed: 'is-ok is-closed', changed: 'is-changed', 'needs-agent': 'is-asking', later: 'is-later', fyi: 'is-fyi' };
+function cardView(it) {
+	const st = state(it, today()), u = U(it.id);
+	const mine = it.kind === 'words' && isMine({ ...it, yours: yoursDraft[it.id] ?? it.yours });
+	const c = el('article', 'card ' + (st === 'accepted' && isKept(it) ? 'is-ok is-kept' : st === 'accepted' && mine ? 'is-mine' : BAR[st] ?? ''));
+	c.id = `card-${it.id}`; c.dataset.id = it.id; c.setAttribute('aria-labelledby', `id-${it.id} t-${it.id}`);
+	const body = el('div', 'card-body');
+	if (u.conflict) {
+		const n = el('div', 'notice'); n.setAttribute('role', 'alert'); n.append(icon('alert'));
+		const unsaved = it.kind === 'words' && yoursDraft[it.id] != null && yoursDraft[it.id] !== (it.yours ?? '') && yoursDraft[it.id] !== it.proposed;
+		n.append(unsaved ? 'This card changed. Look again. Your own words are kept below, not saved yet: edit them to save.' : 'This card changed. Look again.');
+		body.append(n);
+	}
+	if (it.kind === 'words') wordsBody(it, body); else kindBody(it, body);
+	if (it.outcome) body.append(callout(it.outcome, false));
+	if (it.result) body.append(callout(it.result, true));
+	if (it.files?.length) body.append(filesView(it.files));
+	if (it.links?.length) body.append(linksView(it.links));
+	if (u.later && !S.ro && st !== 'later') body.append(laterForm(it));
+	if (st === 'later' && it.later.reason) body.append(el('div', 'quiet', `Parked: ${it.later.reason}`));
+	threadView(it, st, body);
+	c.append(head(it, st), body);
+	if (!S.ro) c.append(foot(it, st));
+	return c;
+}
+
+// The bar: counts come from core.mjs's state(), live for the open round, from the server for the rest.
+function counts(items) {
+	// A card with unsent work is counted once, as not sent: the agent doesn't have it yet, and it isn't done.
+	const t = today(), b = items.map((it) => (it.unsent ? 'unsent' : bucket(state(it, t))));
+	const n = (x) => b.filter((y) => y === x).length;
+	return { of: items.length, done: n('done'), needsUser: n('needs-user'), needsAgent: n('needs-agent'), later: n('parked'), dueSoon: items.filter((it) => isDueSoon(it, t)).length, replied: items.filter((it) => !it.unsent && isReplied(it, t)).length };
+}
+/** One filter in the top bar: icon, number, one word. The word drops on a narrow page, so the full sentence is the title. */
+const chip = (key, cls, name, n, word, says) => {
+	const c = el('button', 'chip ' + cls); c.type = 'button'; c.dataset.f = key;
+	c.title = `${says}. Press to show only these.`; c.setAttribute('aria-label', says); c.setAttribute('aria-pressed', String(S.filter === key));
+	c.append(icon(name), String(n), ...(word ? [el('span', 'w', word)] : []));
+	c.onclick = () => setFilter(S.filter === key && key !== 'all' ? 'all' : key); // pressing the one you are on shows everything
+	return c;
+};
+const live = (r) => (r.slug === S.slug && !S.ro && S.meta ? { ...r, ...counts(S.items), unsent: unsentIds().length } : r);
+const acceptable = () => (S.ro ? [] : S.items.filter((it) => state(it) === 'open' && it.kind !== 'action' && !isPickOne(it) && !dirty(it.id)));
+
+function renderTop() {
+	const arch = S.view === 'archive';
+	document.body.classList.toggle('ro', arch || S.ro);
+	$('tally').classList.toggle('hidden', arch); // the status line stays: offline matters in every view
+	const c = counts(S.items);
+	$('pick-t').textContent = arch ? 'Archived rounds' : S.meta ? S.meta.round + (S.ro ? ' (archived)' : '') : S.rounds.length ? 'Choose a round' : 'No rounds yet';
+	$('pick-n').textContent = arch ? String(S.archived.length) : S.meta ? `${c.done}/${c.of}` : '';
+	$('pick-n').classList.toggle('hidden', !$('pick-n').textContent);
+	const pct = c.of ? Math.round((c.done / c.of) * 100) : 0;
+	$('meter').style.width = (arch ? 0 : pct) + '%';
+	$('meter').parentElement.setAttribute('aria-valuenow', String(arch ? 0 : pct));
+	// All and To do always show; any other filter only when it has cards, or while it is the one on.
+	const unsent = arch ? [] : unsentIds();
+	const shows = (key, n) => n > 0 || S.filter === key;
+	const pills = [chip('all', 'all', 'all', c.of, 'All', `All ${c.of} cards`), chip('todo', 'you', 'you', c.needsUser, 'To do', `${c.needsUser} wait on your answer`)];
+	if (shows('replied', c.replied)) pills.push(chip('replied', 'reply', 'chat', c.replied, c.replied === 1 ? 'Reply' : 'Replies', `${plural(c.replied, 'card')} where the agent answered you: your turn`));
+	if (shows('due', c.dueSoon)) pills.push(chip('due', 'due', 'due', c.dueSoon, 'Due', `${c.dueSoon} due soon`));
+	if (shows('agent', c.needsAgent)) pills.push(chip('agent', 'agent', 'wait', c.needsAgent, 'Agent', `${c.needsAgent} waiting on the agent`));
+	if (shows('later', c.later)) pills.push(chip('later', 'later', 'later', c.later, 'Later', `${c.later} set for later`));
+	if (shows('done', c.done)) pills.push(chip('done', 'ok', 'check', c.done, 'Done', `${c.done} of ${c.of} done`));
+	if (shows('unsent', unsent.length)) { const u = chip('unsent', 'draft', 'send', unsent.length, 'Unsent', `${plural(unsent.length, 'card')} saved on the board, not sent to the agent yet`); u.id = 'unsent-pill'; pills.push(u); }
+	$('tally').replaceChildren(...pills);
+	$('changes-box').classList.toggle('hidden', arch || !S.items.some((it) => it.kind === 'words' && it.current)); // nothing to compare otherwise
+	renderAcceptAll();
+	renderSend(unsent.length);
+	const total = S.rounds.reduce((n, r) => n + live(r).needsUser, 0);
+	document.title = total ? `(${total}) Chat board` : 'Chat board';
+}
+
+const allBtn = $('accept-all'), sendBtn = $('send');
+function renderAcceptAll() {
+	const n = acceptable().length;
+	if (S.undoIds) {
+		allBtn.replaceChildren(icon('undo'), el('span', 'w', 'Undo accept all')); allBtn.setAttribute('aria-label', 'Undo accept all');
+		allBtn.disabled = false; allBtn.title = `Take back the ${S.undoIds.length} accepts Accept all just made`;
+		return;
+	}
+	allBtn.replaceChildren(icon('checks'), el('span', 'w', 'Accept all'), ...(n ? [el('span', 'count', String(n))] : [])); allBtn.setAttribute('aria-label', n ? `Accept all ${n}` : 'Accept all');
+	allBtn.disabled = !n;
+	allBtn.title = n ? `Accept the ${n} open cards as they stand. Decisions take the option shown as picked. Leaves actions and choose-one cards for you.` : 'Nothing left that Accept all can take';
+}
+allBtn.addEventListener('click', async () => {
+	allBtn.disabled = true;
+	const target = S.slug;
+	try {
+		await flushAll();
+		if (S.undoIds) {
+			const ids = S.undoIds;
+			await api('POST', `/api/rounds/${enc(target)}/unaccept`, { ids });
+			S.undoIds = null; say(`Took back ${ids.length} accepts.`);
+		} else {
+			const list = acceptable().map(({ id, v }) => ({ id, v }));
+			const d = await api('POST', `/api/rounds/${enc(target)}/accept-all`, { items: list });
+			const ids = (d?.done ?? []).map((x) => (typeof x === 'string' ? x : x.id));
+			const skipped = (d?.skipped ?? []).length;
+			S.undoIds = ids.length ? ids : null;
+			for (const id of ids) touched[id] = 0; // take the server's version of these
+			const left = counts(S.items).needsUser - ids.length;
+			say(`Accepted ${ids.length}${ids.length ? ', not sent yet' : ''}.` + (skipped ? ` ${skipped} changed first, so they were left for you.` : '') + (left > 0 ? ` ${left} left for you.` : ''));
+		}
+	} catch (e) {
+		if (e.status == null) setOffline(true); else say(`Accept all did not go through: ${e.message}`, true);
+	}
+	await refresh();
+});
+
+// Send hands every unsent card in the round to the agent at once: one wake for all of it.
+let sending = false, sentFlash = null;
+const sendMore = $('send-more'), sendMenu = $('send-menu'), sendAllBtn = $('send-all');
+function renderSend(n) {
+	const waiting = Object.keys(pend).length + Object.keys(inflight).length; // about to become drafts
+	sendBtn.disabled = sending || (!n && !waiting);
+	// This round's count is the page's own (it is newer); the other rounds' come from the round list.
+	const others = S.rounds.filter((r) => r.slug !== S.slug && r.unsent > 0);
+	const total = n + others.reduce((a, r) => a + r.unsent, 0), rounds = others.length + (n ? 1 : 0);
+	sendMore.disabled = sendAllBtn.disabled = sending || (!total && !waiting);
+	$('send-all-sub').textContent = total ? `${plural(total, 'card')} in ${plural(rounds, 'round')}` : 'Nothing unsent in any round';
+	if (sentFlash) { sendBtn.textContent = sentFlash; return; }
+	sendBtn.replaceChildren('Send', ...(n ? [el('span', 'count', String(n))] : []));
+	sendBtn.title = n ? `Send ${plural(n, 'card')} in this round to the agent` : 'Nothing to send in this round';
+}
+/** Send this round, or every round with unsent work. Each round is one send, in turn. */
+async function sendRounds(all) {
+	const target = S.slug;
+	sending = true; renderTop(); say('Sending…');
+	let sent = 0, rounds = 0;
+	try {
+		await flushAll();
+		// Read the list again after the flush, so the counts include what was still on its way.
+		const slugs = all ? ((await api('GET', '/api/rounds?drafts=1')) ?? []).filter((r) => r.unsent > 0).map((r) => r.slug) : [target];
+		for (const slug of slugs) {
+			const d = await api('POST', '/api/signal', { slug });
+			if (d?.sent) { sent += d.sent; rounds += 1; }
+			if (slug === target && target === S.slug) for (const x of d?.items ?? []) if (itemOf(x)) { take(itemOf(x)); touched[itemOf(x).id] = Date.now(); }
+		}
+		const typed = typedIds().length;
+		sentFlash = 'Sent ✓'; clearTimeout(renderSend.t); renderSend.t = setTimeout(() => { sentFlash = null; renderTop(); }, 2500);
+		say(`Sent ${plural(sent, 'card')}${rounds > 1 ? ` in ${rounds} rounds` : ''}.`); // short: the status line is one line at 960px
+		// Typed but never added: not sent, and not lost. Say so, and offer the way there.
+		if (typed) toast(`${plural(typed, 'reply', 'replies')} typed but not added`, () => { const id = typedIds()[0]; if (id) { S.kept?.add(id); render(); goTo(id, 'reply'); } }, 'Show');
+	} catch (e) {
+		const done = sent ? `Sent ${plural(sent, 'card')}, then stopped. ` : '';
+		if (e.status == null) setOffline(true); else say(`${done}Could not send: ${e.message}`, true);
+	}
+	sending = false;
+	await refresh();
+}
+sendBtn.addEventListener('click', () => sendRounds(false));
+const openSendMenu = () => { sendMenu.classList.remove('hidden'); sendMore.setAttribute('aria-expanded', 'true'); sendAllBtn.focus(); };
+const closeSendMenu = (refocus) => { if (sendMenu.classList.contains('hidden')) return; sendMenu.classList.add('hidden'); sendMore.setAttribute('aria-expanded', 'false'); if (refocus) sendMore.focus(); };
+sendMore.addEventListener('click', (e) => { e.stopPropagation(); if (sendMenu.classList.contains('hidden')) openSendMenu(); else closeSendMenu(); });
+sendAllBtn.addEventListener('click', () => { closeSendMenu(); sendRounds(true); });
+document.addEventListener('click', (e) => { if (!$('send-box').contains(e.target)) closeSendMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sendMenu.classList.contains('hidden')) closeSendMenu(true); });
+
+const changes = $('changes');
+// The counts in the top bar are the filter. Done, To do, Agent and Later split the round between
+// them; a card with unsent work counts as Unsent until it is sent. Replies and Due pick out To do cards.
+const busy = (it) => !!(draftOf(ref(it.id)).trim() || U(it.id).compose || U(it.id).writing);
+const FILTERS = {
+	all: () => true,
+	todo: (it) => (!it.unsent && bucket(state(it)) === 'needs-user') || busy(it), // a card with a reply being typed stays, so it can be added
+	replied: (it) => !it.unsent && isReplied(it),
+	due: (it) => isDueSoon(it),
+	agent: (it) => !it.unsent && bucket(state(it)) === 'needs-agent',
+	later: (it) => !it.unsent && bucket(state(it)) === 'parked',
+	done: (it) => !it.unsent && bucket(state(it)) === 'done',
+	unsent: (it) => !!it.unsent,
+};
+function setFilter(key) {
+	S.filter = FILTERS[key] ? key : 'all'; S.kept = new Set();
+	render();
+	window.scrollTo({ top: 0 });
+}
+changes.checked = S.showChanges;
+changes.addEventListener('change', () => { S.showChanges = changes.checked; store.set('show-changes', changes.checked ? '1' : null); render(); });
+
+// Drawing the round. Cards are redrawn one at a time, only when what they show changed, and never
+// while the user is typing in one or pressing on one: nothing jumps and no caret is lost.
+const cardEls = new Map(); // id -> { el, sig }
+let layoutKey = '', introKey = '', archKey = '', pressing = false, owed = false;
+const isTextField = (a) => !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|date|search)$/.test(a.type)));
+const sigOf = (it) => JSON.stringify([it, S.sent[it.id], ui[it.id], S.showChanges, S.ro, newReply(it), today(), yoursDraft[it.id] != null, !!draftOf(ref(it.id)).trim(), filesOf(ref(it.id)).map((f) => f.id)]);
+document.addEventListener('pointerdown', () => { pressing = true; }, true);
+document.addEventListener('pointerup', () => { pressing = false; if (owed) { owed = false; setTimeout(render, 0); } }, true);
+document.addEventListener('pointercancel', () => { pressing = false; }, true);
+// Leaving a text field lets the cards it held back redraw, once any press that caused it is over.
+document.addEventListener('focusout', (e) => { if (isTextField(e.target)) { if (pressing) owed = true; else setTimeout(render, 0); } });
+
+function layout() {
+	const all = S.items.map((it, i) => [it, i]).sort((a, b) => (a[0].order ?? Infinity) - (b[0].order ?? Infinity) || a[1] - b[1]).map((x) => x[0]);
+	let shown = all;
+	if (S.filter !== 'all') {
+		// A card stays until the filter changes once it has matched, so it never vanishes under the pointer on Accept.
+		S.kept ??= new Set();
+		for (const it of all) if (FILTERS[S.filter](it)) S.kept.add(it.id);
+		shown = all.filter((it) => S.kept.has(it.id));
+	}
+	const groups = [];
+	for (const it of all) {
+		let g = groups.find((x) => x.name === (it.group ?? ''));
+		if (!g) groups.push(g = { name: it.group ?? '', all: [], shown: [] });
+		g.all.push(it);
+		if (shown.includes(it)) g.shown.push(it);
+	}
+	return { all, shown, groups: groups.filter((g) => g.shown.length) };
+}
+
+function groupHead(g) {
+	const h = el('header'), done = g.all.filter((it) => bucket(state(it)) === 'done').length;
+	h.append(el('h2', null, g.name), el('span', 'count', `${done}/${g.all.length}`), el('span', 'rule'));
+	return h;
+}
+const urgent = (g) => g.all.some((it) => isDueSoon(it));
+
+const EMPTY = { todo: 'Nothing needs you in this round', replied: 'No replies waiting for you', due: 'Nothing due soon', agent: 'Nothing waiting on the agent', later: 'Nothing set for later', done: 'Nothing done yet', unsent: 'Nothing unsent' };
+function emptyView(done, title, line) {
+	const box = el('div', 'empty' + (done ? ' done' : ''));
+	if (done) { const big = el('div', 'big'); big.append(icon('check', 2.5)); box.append(big); }
+	box.append(el('strong', null, title));
+	if (line) box.append(el('span', null, line));
+	return box;
+}
+
+function renderIntro() {
+	const m = S.meta, key = JSON.stringify([S.view, m, S.ro]);
+	if (key === introKey) return;
+	introKey = key;
+	const box = $('intro');
+	if (S.view === 'archive') { box.replaceChildren(el('h1', null, 'Archived rounds'), el('p', null, 'Kept for history, out of the agent’s way. Viewing one is read-only; Restore puts it back on the board.')); return; }
+	if (!m) { box.replaceChildren(); return; }
+	const kids = [el('h1', null, m.round)];
+	if (m.intro) kids.push(el('p', null, m.intro));
+	if (m.status) { const s = el('p', 'now-line'); s.append(el('b', null, 'Now'), m.status); kids.push(s); }
+	if (S.ro) {
+		const bar = el('div', 'archive-bar'); bar.append(el('b', null, 'Archived round.'), 'Read-only. Nothing here can change.', el('span', 'spacer'));
+		const back = el('button', 'btn', 'Back to the archive'); back.type = 'button'; back.onclick = () => showArchive();
+		const rs = el('button', 'btn', 'Restore'); rs.type = 'button'; rs.onclick = () => restore([S.slug], true);
+		bar.append(back, rs); kids.push(bar);
+	}
+	box.replaceChildren(...kids);
+}
+
+function patchCard(it, force) {
+	const rec = cardEls.get(it.id), s = sigOf(it);
+	if (!rec || (rec.sig === s && !force)) return;
+	const a = document.activeElement, inside = rec.el.contains(a);
+	if (inside && isTextField(a) && !force) return; // redrawn when the user leaves the field
+	const k = inside ? a.dataset.k : null;
+	const fresh = cardView(it);
+	watcher.unobserve(rec.el); rec.el.replaceWith(fresh); watcher.observe(fresh);
+	cardEls.set(it.id, { el: fresh, sig: s });
+	if (k) fresh.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+}
+
+function renderRound(opts = {}) {
+	renderIntro();
+	const box = $('cards');
+	if (!S.meta) {
+		layoutKey = ''; cardEls.clear();
+		box.replaceChildren(S.rounds.length ? emptyView(false, 'Choose a round', 'Open the round list above.') : emptyView(false, 'Nothing on the board yet', 'Ask the agent for a round. It appears here by itself.'));
+		return;
+	}
+	const { all, shown, groups } = layout();
+	const key = JSON.stringify(groups.map((g) => [g.name, g.shown.map((it) => it.id)]));
+	if (key === layoutKey && cardEls.size) {
+		box.querySelectorAll(':scope > section.group').forEach((sec, i) => {
+			const g = groups[i]; if (!g) return;
+			sec.classList.toggle('urgent', urgent(g));
+			if (g.name) sec.querySelector(':scope > header')?.replaceWith(groupHead(g));
+		});
+		for (const it of shown) patchCard(it, opts.force === it.id);
+		return;
+	}
+	const a = document.activeElement;
+	if (box.contains(a) && isTextField(a)) return; // the new layout waits until the user leaves the field
+	const keep = box.contains(a) ? [a.closest('.card')?.dataset.id, a.dataset.k] : null;
+	layoutKey = key; cardEls.clear(); watcher.disconnect();
+	if (!shown.length) {
+		const c = counts(S.items);
+		box.replaceChildren(all.length
+			? emptyView(S.filter === 'todo', EMPTY[S.filter] ?? 'No cards here', S.filter === 'todo' && c.needsAgent ? `${c.needsAgent} waiting on the agent. Choose All to see every card.` : 'Choose All to see every card.')
+			: emptyView(false, 'No cards in this round yet', 'The agent adds them here.'));
+		return;
+	}
+	box.replaceChildren(...groups.map((g) => {
+		const sec = el('section', 'group' + (urgent(g) ? ' urgent' : ''));
+		if (g.name) sec.append(groupHead(g));
+		for (const it of g.shown) {
+			const c = cardView(it);
+			cardEls.set(it.id, { el: c, sig: sigOf(it) }); watcher.observe(c);
+			sec.append(c);
+		}
+		return sec;
+	}));
+	if (keep?.[0]) $(`card-${keep[0]}`)?.querySelector(`[data-k="${CSS.escape(keep[1] ?? '')}"]`)?.focus({ preventScroll: true });
+}
+
+function render(opts = {}) {
+	if (pressing) { owed = true; return; } // a redraw under the pointer would swallow the click
+	renderTop();
+	if (!menu.classList.contains('hidden')) renderMenu();
+	if (S.view === 'archive') return renderArchive();
+	renderRound(opts);
+}
+
+// The round picker: waiting on you (soonest due, then newest), waiting on the agent, done (newest
+// first, each archivable), then the way into the archive.
+const menu = $('menu'), pick = $('pick');
+const newest = (a, b) => (b.created ?? '').localeCompare(a.created ?? '') || b.slug.localeCompare(a.slug);
+function renderMenu() {
+	const rounds = S.rounds.map(live);
+	// Unsent work waits on the user (to press Send), however done the cards look.
+	const you = rounds.filter((r) => r.needsUser > 0 || r.unsent > 0).sort((a, b) => (a.nextDue ?? '9999').localeCompare(b.nextDue ?? '9999') || newest(a, b));
+	const agent = rounds.filter((r) => !r.needsUser && !r.unsent && r.needsAgent > 0).sort(newest);
+	const done = rounds.filter((r) => !r.needsUser && !r.unsent && !r.needsAgent).sort(newest);
+	const row = (r, kind) => {
+		const w = el('div', 'row' + (r.slug === S.slug && !S.ro && S.view === 'round' ? ' current' : ''));
+		const replied = kind === 'you' && r.replied > 0;
+		const b = el('button', 'opt ' + kind + (replied ? ' replied' : '')); b.type = 'button';
+		if (r.slug === S.slug && !S.ro) b.setAttribute('aria-current', 'true');
+		const name = el('span', 'name', r.round);
+		const bits = [r.created ? `Added ${short(r.created)}` : ''];
+		if (kind === 'you' && r.needsUser) bits.push(`${r.needsUser} for you`);
+		if (r.needsAgent) bits.push(`${r.needsAgent} with the agent`);
+		if (r.later) bits.push(`${r.later} later`);
+		if (r.unsent) bits.push(`${r.unsent} not sent`);
+		const sub = el('span', 'sub' + (r.dueSoon ? ' due' : ''), bits.filter(Boolean).join(' · ') + (r.dueSoon ? ` · ${r.dueSoon} due soon` : r.nextDue ? ` · next due ${short(r.nextDue)}` : ''));
+		if (replied) sub.prepend(el('span', 'r', `${plural(r.replied, 'reply', 'replies')} from the agent`), ' · ');
+		name.append(sub);
+		const full = kind === 'done' || (r.of > 0 && r.done === r.of), pct = full ? 100 : r.of ? Math.round((r.done / r.of) * 100) : 0;
+		const right = el('span', 'right' + (full ? ' full' : r.done ? ' prog' : ''), kind === 'done' ? `✓ ${r.of}` : `${r.done}/${r.of}`);
+		const bar = el('i'), fill = el('b'); fill.style.width = `${pct}%`; bar.append(fill); right.append(bar);
+		right.title = full ? 'Done' : r.done ? `${pct}% done` : 'Not started';
+		b.append(el('span', 'dot'), name, right);
+		b.onclick = () => openRound(r.slug);
+		w.append(b);
+		if (kind === 'done') { const a = el('button', 'arch', 'Archive'); a.type = 'button'; a.title = `Archive ${r.round}`; a.onclick = () => archive([r.slug]); w.append(a); }
+		return w;
+	};
+	const section = (title, list, kind, extra) => {
+		const h = el('h4'); h.append(el('span', null, `${title} · ${list.length}`)); if (extra) h.append(extra);
+		return [h, ...(list.length ? list.map((r) => row(r, kind)) : [el('div', 'none', kind === 'you' ? 'Nothing waits on you.' : 'None.')])];
+	};
+	const kids = [...section('Waiting on you', you, 'you')];
+	if (agent.length) kids.push(...section('Waiting on the agent', agent, 'agent'));
+	if (done.length) {
+		const all = el('button', 'ghost', 'Archive all done'); all.type = 'button';
+		all.onclick = () => archive(done.map((r) => r.slug));
+		kids.push(...section('Done', done, 'done', all));
+	}
+	const f = el('div', 'foot'), go = el('button', null, `Archived (${S.archivedCount}) →`); go.type = 'button';
+	go.onclick = () => showArchive();
+	f.append(el('span', null, 'Kept for history, out of the agent’s way.'), go);
+	kids.push(f);
+	menu.replaceChildren(...kids);
+}
+const openMenu = () => { renderMenu(); menu.classList.remove('hidden'); pick.setAttribute('aria-expanded', 'true'); (menu.querySelector('.opt[aria-current]') ?? menu.querySelector('.opt, .foot button'))?.focus(); };
+const closeMenu = (refocus) => { if (menu.classList.contains('hidden')) return; menu.classList.add('hidden'); pick.setAttribute('aria-expanded', 'false'); if (refocus) pick.focus(); };
+pick.addEventListener('click', (e) => { e.stopPropagation(); if (menu.classList.contains('hidden')) openMenu(); else closeMenu(); });
+document.addEventListener('click', (e) => { if (!$('picker').contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !menu.classList.contains('hidden')) closeMenu(true); });
+
+const toastEl = $('toast'), toastUndo = $('toast-undo');
+function toast(text, undo, action = 'Undo') {
+	$('toast-t').textContent = text;
+	toastUndo.textContent = action;
+	toastUndo.classList.toggle('hidden', !undo);
+	toastUndo.onclick = undo ? () => { toastEl.classList.add('hidden'); undo(); } : null;
+	toastEl.classList.remove('hidden');
+	clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.add('hidden'), undo ? 8000 : 3000);
+}
+
+async function archive(slugs) {
+	await flushAll();
+	const moved = [];
+	for (const s of slugs) {
+		try { await api('POST', `/api/rounds/${enc(s)}/archive`, {}); moved.push(s); }
+		catch (e) { say(e.status === 409 ? 'That round still has cards open or not sent, so it stays on the board.' : `Could not archive: ${e.message}`, true); }
+	}
+	if (moved.includes(S.slug)) leaveRound();
+	if (moved.length) toast(`${moved.length === 1 ? 'Round' : `${moved.length} rounds`} archived.`, () => restore(moved));
+	await refresh();
+}
+async function restore(slugs, open = false) {
+	for (const s of slugs) {
+		try { await api('POST', `/api/archive/${enc(s)}/restore`, {}); }
+		catch (e) { say(`Could not restore: ${e.message}`, true); return; }
+	}
+	toast(slugs.length === 1 ? 'Restored to the board.' : `${slugs.length} rounds restored.`);
+	if (open) return openRound(slugs[0]);
+	await refresh();
+}
+
+// Leaving a round forgets its per-visit state (kept cards, Undo, open forms); reply drafts stay saved.
+function leaveRound() {
+	S.slug = ''; S.ro = false; S.meta = null; S.items = []; S.sent = {}; S.kept = null; S.undoIds = null;
+	for (const o of [ui, yoursDraft, laterDraft, touched]) for (const k of Object.keys(o)) delete o[k];
+	layoutKey = ''; introKey = ''; archKey = ''; cardEls.clear();
+}
+async function openRound(slug, { ro = false, id = null } = {}) {
+	closeMenu();
+	await flushAll();
+	if (slug !== S.slug || ro !== S.ro || S.view !== 'round') { leaveRound(); S.slug = slug; S.ro = ro; }
+	if (ro) S.filter = 'all'; // an archived round is read-only: nothing in it is to do
+	S.view = 'round';
+	if (!ro) store.set('round', slug);
+	history.replaceState(null, '', '#' + (id ? refOf(slug, id) : slug));
+	if (id) (S.kept ??= new Set()).add(id);
+	await refresh();
+	if (id) goTo(id);
+}
+async function showArchive() {
+	closeMenu();
+	await flushAll();
+	leaveRound(); S.view = 'archive';
+	history.replaceState(null, '', '#archive');
+	await refresh();
+}
+function goTo(id, k) {
+	const c = $(`card-${id}`);
+	if (!c) { say(`Card ${id} is not in this round.`); return; }
+	c.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1600);
+	if (k) focusSoon(id, k);
+}
+
+function renderArchive() {
+	renderIntro();
+	layoutKey = ''; cardEls.clear();
+	const key = JSON.stringify(S.archived);
+	if (key === archKey) return; // unchanged: keep the buttons (and focus) where they are
+	archKey = key;
+	const list = el('div', 'arch-list');
+	for (const a of S.archived) {
+		const row = el('div', 'arch-row'), t = el('div');
+		t.append(el('div', 'name', a.round), el('div', 'sub', [`${a.of} cards`, a.created && `added ${short(a.created)}`, a.archivedAt && `archived ${short(a.archivedAt)}`].filter(Boolean).join(' · ')));
+		const view = el('button', 'btn', 'View'); view.type = 'button'; view.onclick = () => openRound(a.slug, { ro: true });
+		const back = el('button', 'btn', 'Restore'); back.type = 'button'; back.onclick = () => restore([a.slug]);
+		row.append(t, view, back); list.append(row);
+	}
+	$('cards').replaceChildren(S.archived.length ? list : emptyView(false, 'Nothing archived yet', 'Done rounds can be archived from the round list.'));
+}
+
+// Reading. The agent's fields always come from the server. A card with a write still on its way,
+// or touched after this read began, keeps what the user just did: the answer may predate it.
+let loading = null, again = false;
+function refresh() {
+	if (loading) { again = true; return loading; }
+	loading = (async () => { do { again = false; await loadOnce(); } while (again); })().finally(() => { loading = null; });
+	return loading;
+}
+async function loadOnce() {
+	const startedAt = Date.now();
+	try {
+		// The full archive list opens every archived round on the server, so it is read only where it is shown.
+		const needArchive = S.view === 'archive' || S.ro;
+		const [rounds, count, archived] = await Promise.all([api('GET', '/api/rounds?drafts=1'), api('GET', '/api/archive?count=1'), needArchive ? api('GET', '/api/archive?drafts=1') : null]);
+		S.rounds = rounds ?? []; S.archivedCount = count?.count ?? 0;
+		if (needArchive) S.archived = archived ?? [];
+		if (S.view === 'round') {
+			const there = (S.ro ? S.archived : S.rounds).some((r) => r.slug === S.slug);
+			if (!there) { const had = S.slug; leaveRound(); S.slug = defaultSlug(); if (had && S.primed) say('That round left the board, so another one is open.'); }
+			if (S.slug) {
+				// Two reads: the cards as the user sees them (their drafts on top) and as the agent sees them.
+				const path = `/api/rounds/${enc(S.slug)}?drafts=1${S.ro ? '&archived=1' : ''}`;
+				const [d, sent] = await Promise.all([api('GET', path), api('GET', path.replace('drafts=1', 'drafts=0'))]);
+				const fresh = (id) => !(item(id) && (dirty(id) || (touched[id] ?? 0) >= startedAt));
+				S.sent = Object.fromEntries((sent.items ?? []).map((x) => [x.id, fresh(x.id) ? normalise(x) : S.sent[x.id] ?? normalise(x)]));
+				S.meta = { round: d.round ?? S.slug, intro: d.intro ?? '', status: d.status ?? '', created: d.created ?? null };
+				S.items = (d.items ?? []).map(normalise).map((n) => {
+					const old = item(n.id);
+					return old && (dirty(n.id) || (touched[n.id] ?? 0) >= startedAt) ? old : n;
+				});
+			}
+		}
+		if (S.offline || statusEl.textContent === 'Connecting…') { setOffline(false); say(idle()); }
+	} catch (e) {
+		if (e.status === 404) { leaveRound(); again = true; }
+		else if (e.status == null) setOffline(true);
+		else say(`The board server answered: ${e.message}`, true);
+	}
+	render();
+}
+function defaultSlug() {
+	const remembered = store.get('round');
+	if (S.rounds.some((r) => r.slug === remembered)) return remembered;
+	const you = S.rounds.filter((r) => r.needsUser > 0 || r.unsent > 0).sort((a, b) => (a.nextDue ?? '9999').localeCompare(b.nextDue ?? '9999') || newest(a, b));
+	return (you[0] ?? S.rounds.slice().sort(newest)[0])?.slug ?? '';
+}
+
+// Live updates: one long poll on the event log. Any new event re-reads the board; nothing polls on a timer.
+async function listen() {
+	let backoff = 1000;
+	for (;;) {
+		try {
+			const d = await api('GET', `/api/events?after=${S.last}&wait=${S.primed ? 25 : 0}`);
+			const top = Math.max(S.last, d?.last ?? 0, ...(d?.events ?? []).map((e) => e.n ?? 0));
+			const fresh = S.primed && top > S.last;
+			S.last = top; S.primed = true; backoff = 1000;
+			showSync(); // the poll also returns when the sync state changes
+			if (S.offline) { setOffline(false); await refresh(); }
+			else if (fresh) await refresh();
+		} catch {
+			setOffline(true);
+			await sleep(backoff); backoff = Math.min(backoff * 2, 15000);
+		}
+	}
+}
+
+// Deep links: #<slug> opens a round, #<slug>/<id> also scrolls to the card and highlights it,
+// #archive opens the archive. An archived round opens read-only.
+async function follow(hash) {
+	const h = decodeURIComponent(hash.replace(/^#/, ''));
+	if (h === 'archive') return showArchive();
+	if (!h) return;
+	const r = parseRef(h), slug = r ? r.slug : h, id = r ? r.id : null;
+	if (S.rounds.some((x) => x.slug === slug)) return openRound(slug, { id });
+	if (!S.archived.some((x) => x.slug === slug)) S.archived = (await api('GET', '/api/archive?drafts=1').catch(() => null)) ?? S.archived; // a link to an archived round: read the list now
+	if (S.archived.some((x) => x.slug === slug)) return openRound(slug, { ro: true, id });
+	say('That link points to a round that is not on the board.');
+}
+window.addEventListener('hashchange', () => follow(location.hash));
+// Coming back to the page asks for a sync, so what another machine did is here before the user looks. It never waits for it.
+window.addEventListener('focus', () => { showSync(true); refresh(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { showSync(true); refresh(); } });
+window.addEventListener('beforeunload', (e) => { if (Object.keys(pend).length || Object.keys(inflight).length) { flushAll(); e.preventDefault(); } });
+
+{ // open the linked round straight away, so the default round never flashes first
+	const h = decodeURIComponent(location.hash.replace(/^#/, ''));
+	if (h === 'archive') S.view = 'archive';
+	else if (h) S.slug = parseRef(h)?.slug ?? h;
+}
+showSync(true);
+await refresh();
+if (location.hash && location.hash !== '#archive') await follow(location.hash);
+listen();
+</script>

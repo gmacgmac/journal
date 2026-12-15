@@ -84,15 +84,9 @@ _Re-run? Add a `### Run N` block below the last one; never overwrite an earlier 
 
 1. Fill in Implementation Notes above; set **Status** to `Completed`.
 2. Update this task's row in [TASK-STATUS.md](./TASK-STATUS.md) — your row only.
-3. Append **your own** LOG entry to `cortex/LOG.md` — one line, terminated with a newline,
-   append-only (never `str_replace`). Other tasks may be appending at the same moment.
 
-   ```
-   [[YYYY-MM-DD HH:MM]] [CATEGORY] [TYPE]_[##]: [what you did] → Task: [[cortex-tasks/{concern}/{task-folder}/[TYPE]_[##]_[task-title].md]]
-   ```
-
-   `[CATEGORY]` from `PROFILE.md` §2. Cite files by path + symbol, never by line number.
-
-> The **set** entry is written once, by whoever closes the set — the orchestrator, or with no
-> orchestrator the agent that finishes the last row (`cortex-task-exe` § Task-Set Frontmatter
-> Lifecycle). As a sub-agent, never write it. Do not write to `AUDITED.md`. That is `cortex-garden`'s ledger alone.
+> This file and the commit that carries it are the record: there is no log to write. Cite files
+> by path + symbol, never by line number. An open item goes to the tracker
+> (`cortex-change-protocol` § Open items); as a sub-agent, name it in your return block. The set
+> is closed once, by the orchestrator, or with no orchestrator the agent that finishes the last
+> row (`cortex-task-exe` § Task-Set Frontmatter Lifecycle).

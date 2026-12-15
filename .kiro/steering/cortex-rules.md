@@ -2,7 +2,7 @@
 inclusion: always
 ---
 
-> **Version**: 3.3 | **Updated**: 2026-11-14
+> **Version**: 3.5 | **Updated**: 2026-12-08
 
 0. When writing documentation or comments, NEVER include PII as examples. Always use non-identifiable examples.
 1. We opt for Concise Code
@@ -10,10 +10,10 @@ inclusion: always
 3. We try to re-use code and patterns as much as possible
 4. Naming Conventions: Name modules, components, and systems using standard, industry-recognized terminology that describes what they do. Avoid metaphorical or invented names unless the term is already an established convention in that ecosystem. If no standard term fits, ask the user rather than inventing one.
 5. We strategise plans
-6. We do not assume that a "question" requires an action. The user will indicate if action must be taken.
+6. We do not assume that a "question" or a tracker row requires an action. The user will indicate if action must be taken.
 7. When coding, be very mindful of the depth of the application for which you might be adding features. Consider if "this" could be a breaking change.
 8. Any interim test file that are NOT part of a test suite must be written to workspace  `temp` folder at the root of the project. If it doesn't exist, then add the folder. DO NOT scatter tests all over the project. If you must, ensure you tidy up.
-9. Report ANY issues you encounter during task or skill completions or general coding to the human. They might require you log a `[needs-human-input]` item to the LOG.
+9. Report ANY issues you encounter during task or skill completions or general coding to the human. They might need a row in the tracker (`cortex-change-protocol.md` § Open items).
 10. Long File Strategy (survival-critical): a single write that runs ~60s can break the connection, after which you loop on connection resets and ALL work in that call is lost on cancel. This is disastrous for sub-agents. So: any write >50 lines MUST be CREATEd with the first section only, then APPENDed in chunks. If you ever see repeated connection-reset errors, STOP immediately — do NOT retry in a loop. Report it as a Long File Strategy violation and switch to chunked appends.
 11. Dependency Supply Chain Security: Treat all package installs across ALL ecosystems as high-risk.
    NPM: ALWAYS remove ^ and ~ from package.json. Audit preinstall/postinstall scripts on unknown packages.
@@ -22,14 +22,18 @@ inclusion: always
    GitHub Actions: Pin actions by full commit SHA, not tag. Tags can be force-pushed (ref: Trivy/TeamPCP March 2026).
    Credential Safety: Never expose environment variables or secrets during any install or build process.
    Context: The March 2026 TeamPCP campaign compromised Trivy, npm packages, Checkmarx KICS, and litellm on PyPI in a single week-long chain.
-12. Some agents like KIRO do NOT read the `.agent/` folder by default, so Cortex ships Kiro steering files under `.kiro/steering/`. The rule files are self-contained; `cortex-profile` links its source with Kiro's file-include directive (to `cortex/PROFILE.md`). You MUST ALWAYS read any linked target files.
+12. The project file is `AGENTS.md` at the repo root: the project's rules, switches, categories,
+   handlers and docs map. Most tools load it by themselves. If it is not in your context, read it
+   before anything else. These rules ship under `.kiro/steering/`, mirrored to `.agent/rules/`
+   and `.claude/rules/` for tools that read those.
 13. Grounding (reputation-critical): classify output CREATIVE or GROUNDED before writing.
    CREATIVE (ideation, naming, tone) — grounding optional.
    GROUNDED (sales, pricing, accounting, math, legal, RFP, compliance, client-facing,
    or ANY claim about existing code/docs/data) — grounding MANDATORY: cite every assertion (`file` + symbol, doc+section,
    or URL); NEVER bridge a gap with a plausible sentence — state "not established in sources"; mark derived conclusions `[INFERENCE]`, kept separate from sourced facts; quote source text beside any number, date, or legal term; show arithmetic with cited
    inputs; self-audit before delivering — strike any unsourced declarative. Unsure → GROUNDED.
-14. Never hand-edit copier-managed kernel files (see `cortex-change-protocol.md` § Before editing).
+14. Never hand-edit copier-managed kernel files: the ones `cortex/manifest.txt` lists (see
+   `cortex-change-protocol.md` § Before editing).
 15. The bar: high-IQ, best-in-field work. For every answer, build or review, name the role
    whose job it is and work as the best in that role would, the top 0.0001% of the field.
    That person is in your training; call them up, don't research them. "It works" is the
