@@ -47,7 +47,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 3 | FMT_03 | 3 | strong | no | File-format engineer — a person's file stays theirs: readable anywhere, valid without the app, and never rewritten behind their back. | [Stored entry ids](./FMT_03_stored-entry-ids.md) | Blocked | Done and proven in its own files. `npm test` is red until `FMT_03_engine-tests.patch` (this folder) is applied to two test files it does not own; one request blocks the set (a `days` chip's text) |
 | 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Completed | Gates green. Two things to rule or do: `delete_block` now refuses a heading that has writing under it, and the entry chip is live only once `API_04_engine-days.patch` (this folder) is applied to `src/engine/days.ts`, which this task does not own |
 | 5 | FE_05 | 5 | strong | no | Plugin engineer on a host contract — use what the host gives, exactly as documented, and keep working on a host that gives less. | [The app's header and cog](./FE_05_app-header-and-cog.md) | Blocked | Waits on nclite's `2026-12-15_botvolt-app_plugin-pane-header-and-appearance` and a re-vendor |
-| 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Pending | |
+| 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Completed | Run 1 (FE_05 not built). Gates green; D1 to D10, D15, D16 met; doc audit done, nothing owed. One request blocks the entry chip in nclite: `reveal` does not read its ref. Three new questions for GM |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
 
@@ -88,7 +88,7 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 | FE_01-R3 | FE_01 | `src/view/css/drag.css` — seat the drag handle in the 22px gutter; the lifted copy in the chosen face | FE_02 | Done |
 | FE_01-R4 | FE_01 | `dev/index.html` — the Serif switch no longer fits; add a 400px width | FE_02 (file granted by the planner) | Done |
 | FE_02-R1 | FE_02 | `src/view/css/root.css` — move the cog's two `.toolbar .options` rules there from the top of `sheet.css` | FE_05 | Open |
-| FE_02-R2 | FE_02 | `docs/specification/plugin.md` § References, § Routes, § Words, § Not covered — four claims stale (who makes block and days chips; `range` as an undo only; two mentions of the gap marker) | VERIFY_01 (doc audit) | Open |
+| FE_02-R2 | FE_02 | `docs/specification/plugin.md` § References, § Routes, § Words, § Not covered — four claims stale (who makes block and days chips; `range` as an undo only; two mentions of the gap marker) | VERIFY_01 (doc audit) | Done |
 | FE_02-R3 | FE_02 | `src/view/specs.ts` (`timeSwitch`, `headingSpec`) or `src/view/editor.ts` (`act`) — the bar's Add time on a saved untimed entry shows a time that cannot be typed in | FMT_03 (`editor.ts` granted by the planner) | Done |
 | FE_02-R4 | FE_02 | `dev/host.ts` (`dress`), `dev/dev.css` — take the Serif switch out; hold the 400px width with the others | FE_05 (`dev/dev.css` granted by the planner) | Open |
 | FE_02-O1 | FE_02 | One chip for a whole entry: a `resolve` kind for an entry, named by its stored id, declared in the manifest; the page's entry mark stages that one chip in place of one per block | API_04 (`src/engine/resolve.ts`, `src/format/chips.ts`, `src/view/chips.ts`, `src/view/days.ts`, `tests/resolve.test.ts`, `tests/view/**` granted by the planner) | Done |
@@ -98,13 +98,17 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 | FMT_03-R4 | FMT_03 | `src/seam-types.ts` — three comments no longer true (`Block`, `WriteResult.entry`, `Edit`) | API_04 | Done |
 | FMT_03-R5 | FMT_03 | `src/view/drag.ts` (`ready`, `drop`) — compare the heading's key, not the entry id, once the page is sent stored ids | API_04 (with FE_02-O1; `src/view/drag.ts` granted by the planner) | Done |
 | FMT_03-R6 | FMT_03 | `skill/SKILL.md` — says "No HTML and no front matter" and nothing of the marker | API_04 | Done |
-| FMT_03-R7 | FMT_03 | `docs/specification/plugin.md` § Routes, § Tools, § The view — claims now untrue or loose (move/remove "by its id", a still move "to the byte", the undo claims) | VERIFY_01 (doc audit) | Open |
+| FMT_03-R7 | FMT_03 | `docs/specification/plugin.md` § Routes, § Tools, § The view — claims now untrue or loose (move/remove "by its id", a still move "to the byte", the undo claims) | VERIFY_01 (doc audit) | Done |
 | API_04-R1 | API_04 | `src/engine/days.ts` (`dayOf`), `tests/routes.test.ts`, `tests/view/chips.test.ts` — apply `API_04_engine-days.patch` so the engine sends each entry heading its entry's id | orchestrator (the task's own patch, applied as written) | Done |
 | API_04-R2 | API_04 | `src/view/move.ts` (`moveEditOf`) — name the entry and `before` by the heading's key, not the id (equal today) | FE_05 (`src/view/move.ts` granted by the planner) | Open |
-| API_04-R3 | API_04 | `docs/specification/plugin.md` outside § Tools and § The skill — the manifest sample, § The data, § Routes, § References, § Resolve, § The view's Add to chat, § Words, § The types | VERIFY_01 (doc audit) | Open |
+| API_04-R3 | API_04 | `docs/specification/plugin.md` outside § Tools and § The skill — the manifest sample, § The data, § Routes, § References, § Resolve, § The view's Add to chat, § Words, § The types | VERIFY_01 (doc audit) | Done |
 | API_04-R4 | API_04 | `dev/host.ts` (`chip`) — log a chip's kind | FE_05 | Open |
-| FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Open |
-| FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Open |
+| FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Done |
+| FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Done |
+| VERIFY_01-R1 | VERIFY_01 | `src/view/reveal.ts` (`readReveal`), `src/view/journal.ts` (`reveal`), `tests/view/reveal.test.ts` — a sent `entry` chip cannot be shown; blocking before nclite vendors the entry chip | a fix-up task, not yet written (the owner's go-ahead) | Open |
+| VERIFY_01-R2 | VERIFY_01 | `src/view/journal.ts` (`tick`), `src/view/undo.ts` (`undoLast`) — focus is lost after a tick and after an undo, so the next Cmd+Z is not heard | the same fix-up task | Open |
+| VERIFY_01-R3 | VERIFY_01 | `src/view/drafts.ts` (`entryDraft`'s `restore`) — after Esc on an empty new page, focus goes nowhere | the same fix-up task | Open |
+| VERIFY_01-R4 | VERIFY_01 | `src/engine/tools/write.ts` (`storeRefusal`), `src/format/blocks.ts` (header) — three comments no longer true | the same fix-up task | Open |
 
 **Status Values**: `Open` | `Done` | `Closed`
 
@@ -178,8 +182,16 @@ _Notes:_
 ---
 
 ### VERIFY_01: Final Verification
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed (Run 1; to run again after FE_05)  
+_Notes:_ Run 1: wide tier green (`npm test` 401 of 401, `tsc`, the build, byte for byte what is in `dist/`). Nothing in the code or the tests was changed. Full notes, requests and open items: the task file; the audit: `doc-audit.md`.
+- **Decisions**: D1 to D10, D15 and D16 are met, each seen or measured on the dev page or run through the tools; D11 to D14 are FE_05's and not built. P1 to P4 were followed.
+- **The page**: beside the mock-up it breaks its lines at the same words. Measured in 208 combinations of mode, colours, face, date place, density and width: no sideways scroll, every time on the writing's edge, the date centred on its margin, every to-do box within 0.03px of its line's centre (D7, each face at 14, 15 and 18px).
+- **By hand**: every way in adds what it says and leaves nothing when left empty, by keys and by pointer; retime, retitle, `+ time`, drag, tick and staging work both ways; each undoes in one step.
+- **A bot from memory**: a week read, a three-block entry rewritten in one call, retimed, changed twice more and deleted, five writes on the versions the writes answered; the id never changed. An entry written into the file by hand kept the id it was first told by.
+- **The doc audit**: 55 rows; 28 claims fixed in `plugin.md`, `plugin-patterns.md` and `README.md`; the five routed requests are Done. Nothing owed.
+- **What falls short** (requests, none fixed here): `reveal` does not read an `entry` chip's ref, so a sent entry chip cannot be shown (`readReveal`, `src/view/reveal.ts`); after an undo, and after a tick by Space, focus is on nothing and the next Cmd+Z is not heard until a Tab; two stale code comments.
+- **For GM, new**: an id shows as text in a Markdown viewer that has raw HTML turned off (P1 says every viewer hides it); D13 against the Journal's own toolbar, which takes a second row in Day on a 400px pane (44px to 94px); the month is out of sight while a month scrolls, and when the pane reopens.
+- **For FE_05**: the 400px measure above is its validation line's; `pageChip()` still answers a chip, so the app's header still offers Add to chat until its step 5.
 
 ---
 

@@ -30,31 +30,31 @@ each run gets its own `### Run N` block. Fix nothing here: report it.
 
 ## Steps
 
-1. [ ] **Decisions.** For each of D1 to D16, say where the product meets it (a file and symbol, or what you saw on the
+1. [x] **Decisions.** For each of D1 to D16, say where the product meets it (a file and symbol, or what you saw on the
    dev page) or how it falls short. For each of P1 to P4, say whether it was followed or changed, and whether GM was asked.
-2. [ ] **The page, by eye.** On the dev page beside the mock-up: light and dark, two palettes, each face, both date
+2. [x] **The page, by eye.** On the dev page beside the mock-up: light and dark, two palettes, each face, both date
    places, compact on and off, at 850px, 560px and 400px. Look for anything off its line; measure the to-do boxes
    (D7) as FE_01's step 6 says.
-3. [ ] **The page, by hand.** With a keyboard only, then a pointer: add an entry, a timed entry, an entry between two
+3. [x] **The page, by hand.** With a keyboard only, then a pointer: add an entry, a timed entry, an entry between two
    others and a page; leave each empty once and check nothing stays (D9); retime, retitle and drag an entry; tick a
    box; stage an entry and a day for chat; undo each.
-4. [ ] **A bot from memory.** Through the tools only, on a scratch data folder: read a week; rewrite a three-paragraph
+4. [x] **A bot from memory.** Through the tools only, on a scratch data folder: read a week; rewrite a three-paragraph
    entry in one call; retime it; then, with the ids you already hold and no new read, change it again and delete it.
    Write an entry straight into a day file with no id, read it, save anything to that day, and check the id you were
    first told still names it (D15, D16).
-5. [ ] **A plain file.** Open a day file with markers in a plain Markdown preview: no id shows. Remove a marker by
+5. [x] **A plain file.** Open a day file with markers in a plain Markdown preview: no id shows. Remove a marker by
    hand: the day still reads with no problems.
-6. [ ] **Design choices.** Did any task make a design choice its file did not make? List each.
-7. [ ] **The doc audit** (`cortex-docs` § The doc audit): every doc that cites what this set changed, with a verdict
+6. [x] **Design choices.** Did any task make a design choice its file did not make? List each.
+7. [x] **The doc audit** (`cortex-docs` § The doc audit): every doc that cites what this set changed, with a verdict
    per row, in `doc-audit.md`.
-8. [ ] `npm test`, `npm run check`, `npm run build:plugin`: paste each result's last lines.
+8. [x] `npm test`, `npm run check`, `npm run build:plugin`: paste each result's last lines.
 
 ---
 
 ## Validation
 
-- [ ] Every decision has a verdict; every shortfall is a `REQUESTS` line, not a fix
-- [ ] `doc-audit.md` exists and every row has a verdict
+- [x] Every decision has a verdict; every shortfall is a `REQUESTS` line, not a fix
+- [x] `doc-audit.md` exists and every row has a verdict
 
 ---
 
@@ -63,17 +63,250 @@ each run gets its own `### Run N` block. Fix nothing here: report it.
 _To be completed by agent after task completion._
 _Re-run? Add a `### Run N` block below the last one; never overwrite an earlier run._
 
-**Status**: Pending  
-**Completed**: YYYY-MM-DD HH:MM  
+**Status**: Completed (Run 1: FE_01 to API_04; FE_05 is not built, so the app's header is not verified)  
+**Completed**: 2026-12-15 23:40  
 
-### Changes Made
-- 
+### Run 1
 
-### Issues & Resolutions
-- 
+Nothing in `src/`, `tests/`, `bin/`, `dev/` or `words/` was changed. Changed: this file, `doc-audit.md`, my row and notes
+in TASK-STATUS.md, and three tracked docs for audit fixes (`docs/specification/plugin.md`,
+`docs/specification/plugin-patterns.md`, `README.md`).
 
-### Caught Beyond the Brief
-- None / [what you noticed that this task didn't ask about]
+**How it was looked at.** The app's browser pane (Chromium), on my own dev server (`npm run dev`, 127.0.0.1:5193; the
+port was free; stopped by its process id). `dev/data/` was copied first, four days with the mock-up's own words were
+added for the look, and the folder was put back from the copy (`diff -r` clean). The mock-up was opened beside it
+through the same server. The pane was hidden while I worked, which freezes transitions between screenshots: no hover
+strength is reported as a number, what showed is said from screenshots, and a glide caught mid-way is said where it happened.
+Three kinds of evidence below, kept apart: **seen** (a screenshot I looked at), **measured** (a script read it from
+the real page), **held by a test** (I did not see it).
 
-### Deviations from Plan
-- None / [Describe if any, and why approved]
+#### Step 1: the decisions
+
+| | Verdict | Where it is met, or how it falls short |
+|---|---|---|
+| D1 | Met | `DEFAULT_OPTIONS` (`src/view/options.ts`): `figtree`, `margin`, `open`. Titles: `--journal-title-face` (`src/view/css/root.css`). Text: `--journal-size` is `15px` by the face's `--journal-adj`, so Figtree is drawn at 14.55px (measured), which is also what the mock-up draws at its dial's 15 (measured there: 14.55px). Days: `--journal-day-gap` 64px, measured as 32px either side of the line. Seen on a store with no options kept |
+| D2 | Met | Seen in the cog's panel, in this order: Bricolage & Figtree, Bricolage, Literata, The app's font. `FACES` (`src/view/options.ts`) |
+| D3 | Met | `src/view/fonts.css`: each `url()` is `fonts/…`, beside the sheet. Measured on one page load: every resource came from the page's own origin. Held by `tests/build.test.ts` "ships its own faces as nclite takes them…" |
+| D4 | Met in the Journal's own cog; the app's cog is FE_05 | Seen: Font, Date and Days in the panel the cog opens (`createOptions`). Each choice showed at once |
+| D5 | Met | Measured in every combination with a margin: the number and the weekday's letters are centred on the margin within 0.01px |
+| D6 | Met | Seen: no sheet, shadow or desk; the pane is the page (`.paper`, `src/view/css/sheet.css`) |
+| D7 | Met | Measured, each face at 14, 15 and 18px: a box's centre is within 0.03px of its line's centre, and within 0.96px of the centre of its words' own box (the worst: the app's font at 14px). Seen at one screen pixel to a CSS pixel and at two: box and words on one line |
+| D8 | Met | Seen by pointer and by keys: at rest one faint plus; pointed at or focused, "+ Entry", "+ 23:19" and, where a day was skipped, "+ Page" at the line's end. Measured: the page's height is the same before and after |
+| D9 | Met | Seen, each way in (Entry, the timed entry, between two entries, Add a page from the line, Add a page from the toolbar), left empty by Esc, by Done and by a press elsewhere: nothing stayed, no request was sent, and a day put there to write in went again |
+| D10 | Met on the page; the header's own button is FE_05 | Seen: a mark on every entry and by every date; one `chat.add` each in the host log. `pageChip()` (`src/view/journal.ts`) still answers a chip, so nclite's header still offers Add to chat until FE_05 turns it off |
+| D11 | Not built yet (FE_05) | |
+| D12 | Not built yet in the app's header. The Journal's own toolbar has it | Seen: one control, "Journal, switch to Day" / "Day, switch to Journal"; in Day the date beside it opens the calendar |
+| D13 | Not built yet in the app's header. **The Journal's own toolbar falls short on a narrow pane** | Measured at 848px: 32px high in Journal and in Day, one row. At 400px: 44px in Journal, **94px in Day, two rows**, which is what D13 calls not wanted. FE_05's validation names this ("The same holds for the Journal's own toolbar"); the spec says the second row is meant (§ The view, The toolbar). See Open items |
+| D14 | Met for what is the Journal's: it builds no colour or mode control | Seen: the page follows the dev page's stand-in for `--host-*` in two bot colours and its own, light and dark. The app's per-pane choice is nclite's |
+| D15 | Met | Step 4: one id through a rewrite, a retime, a retitle and a move, on the page and through the tools. `readId`, `writeId` (`src/format/blocks.ts`); `withIds` (`src/format/entries.ts`) |
+| D16 | Met | Step 4: an entry written into the file with no id was read, named, and kept that id through the next save |
+| P1 | Followed. One thing it says is not so for every viewer | The marker ends the heading line. A Markdown renderer with raw HTML turned off shows it as text (step 5). GM has not been asked: Open items |
+| P2 | Followed | The id a read gave was the id the next save stored. FMT_03's undo wording is already with GM |
+| P3 | Followed | A cog, with no word on it |
+| P4 | Followed | Seen in the dev page's stand-in: the element for paper wears `data-face` and is set in the face chosen. A real PDF's pages were not seen |
+
+#### Step 2: the page, by eye
+
+- **Beside the mock-up** (dark, the bot's violet, 848px, the mock-up's own words): the lines break at the same words,
+  and the day, the margin, the to-dos, the quote and the times stand where the mock-up has them. **One difference seen
+  and measured: a time beside a title.** The product sets it on the title's baseline (the two boxes end within 1px of
+  each other). The mock-up draws it higher: its centre is 5.4px over the title's. FE_01's file asks for "the end of its
+  title's line"; the mock-up's own row is a flex box holding a hidden button, which may be why it sits high
+  [INFERENCE: read from the mock-up's computed styles, not from its author]. For GM to glance at; nothing is asked.
+- **Measured in every combination** (a script on the real page, each option chosen through the panel): light and dark;
+  the Journal's own colours, violet and orange; the four faces; both date places; days open and compact. 80 at 848px,
+  64 at a 558px root, 32 at 560px, 32 at 398px (dark in the Journal's own colours was not run). In each: no sideways scroll; the margin only where it is chosen and the
+  root is 560px or more (shown at 560, not at 558); every time ends on the writing's right edge; no title runs into its
+  time; the date centred on its margin; every box on its line. No failure.
+- **Seen, one screenshot each**: Figtree and Bricolage titles, dark violet, margin, open, 848px; Literata, light, the
+  Journal's own colours, date over the day; Bricolage throughout, dark orange, compact; the app's font, light violet,
+  date over the day, compact; 560px, light, margin; 400px, dark violet; a 450px pane with no hover, light. Nothing was
+  off its line in any of them.
+- **Not seen by eye**: most of the 208 combinations (measured only); Firefox and Safari; a real phone; nclite's pane.
+- **What a person keeping a journal would notice** (none is a fault against a decision):
+  - **The month goes out of sight.** In the margin the date is a number and a weekday; the month and the year are on
+    the month line alone, which scrolls away. Reading back three weeks, nothing on screen says which month it is. And
+    the pane reopens with the day it was left on at the very top, its month line above the fold (`find`,
+    `src/view/views.ts`: `scrollIntoView` of the day's section): seen each time I reloaded, "15 TODAY" with no month.
+  - **Compact days hide writing without a sign.** An entry whose first block fits in two lines shows no ellipsis and
+    no mark, so "Morning plan" read as one line with nothing under it while three to-dos were put away. This is new
+    evidence for FE_01's open item on compact days, not a new question.
+
+#### Step 3: the page, by hand
+
+**By the keyboard alone** (Tab, Shift+Tab, Enter, Space, Esc, the arrows, Cmd+Z; where focus was is read from the page):
+- Entry, the timed entry, an entry between two others (the plus before "The long walk"), a page from the line ("Add a
+  page for 12 Dec") and a page from the toolbar (the calendar, five days back by the arrows): each opened a draft with
+  the caret in it; each left empty by Esc went away with no request sent. Written in, each saved, with its id.
+- Retitle: Enter on a heading, type, Esc. Retime: the time is reached by **Shift+Tab** from the title (it comes before
+  the title in the page's order though it is drawn after it), typed over, Esc: the entry moved into time order and
+  kept focus. A time that is not one was refused in place ("A time looks like 21:30.") and the editor stayed open.
+- `+ time` on an entry with none: the heading opened with the time now and the caret at its end; saved, the handle and
+  `+ time` went. Drag: Space on the handle, Down, Space: "Place 2 of 2." was said, then "Entry moved."; the handle kept
+  focus. A box ticked by Space. An entry and a day staged by Enter on their marks: one `chat.add` each
+  ("Mon 14 Dec · 21:05 · The long walk", "Mon 14 Dec (1 day)").
+- Undo took back one step each time: the new entry, the entry between two others, the retime, the retitle, `+ time`,
+  the move, the tick, the page's first entry. Staging is the host's: the page has nothing to undo for it.
+- **Where the keyboard falls short** (each a request below):
+  1. **After an undo, and after a tick by Space, focus is on nothing** (`document.activeElement` was `body`), and
+     Cmd+Z is heard only while focus is inside the page (`createUndo`'s `scope`, `src/view/undo.ts`). So a second
+     Cmd+Z did nothing until I pressed Tab, and a tick could not be undone by keys until I did. Seen after seven of
+     the eight undos and after the tick; the eighth undid a heading other than the one focus was on.
+  2. After Esc on an empty new page, whose day then goes, focus is on nothing too.
+  3. The page has 199 Tab stops for fourteen days: FE_02 said so already; counted here.
+
+**By the pointer**: the line under a day shown by pointing at it; Entry left empty by a press elsewhere; an entry
+between two others written and saved by Done, taken back by the toast's Undo; the timed entry and a page each left
+empty by Done; a box ticked and unticked by the toast; a time pressed, retyped, a title added from the bar, saved
+(the entry went to the end of its day and kept its id, `503c915d-0`), undone; an untimed entry dragged by its handle
+under the next one ("Entry moved."), undone; an entry and a day staged. All as the spec says.
+**With no hover** (the pane's touch emulation, `(hover: none)` true): before a press a day's controls took none
+(measured: `pointer-events: none`); a press on the line's plus revealed the day's controls and started nothing. A
+real finger was not used.
+
+#### Step 4: a bot from memory
+
+Through `createEngine(...).tools.call`, as nclite's bot calls it, on a copy of the sample days in a scratch folder
+outside the repo; each call made by hand from what the tool list and `skill/SKILL.md` say, holding only what the call
+before answered.
+1. `read_days` 28 September to 4 October: seven days, each with its version and, beside each heading, its id; no marker.
+2. `replace_entry` on "21:30 · Evening walk" (a paragraph, a quote, a paragraph) with two paragraphs: saved in one
+   call. The answer named the new version, the entry's id `83816f3d-0` and "blocks under its heading: 2".
+3. With that version and no read: `replace_block` of the heading to `## 12:05 · River walk`. The entry moved above
+   13:15; **its id stayed `83816f3d-0`**; the file's marker was unchanged.
+4. With the ids held: `insert_after` a to-do; then `replace_entry` with a new heading and one line (`## 22:00 · Late
+   walk`): moved to the end, same id; then `delete_entry`: "Entry 83816f3d-0 is gone, heading and writing." The file
+   held the two other entries, one blank line between, nothing left behind. Five writes, each on the version the
+   one before answered. (My script read the day once after the third write, to print its version: it was the one the
+   write had answered, and the calls used the write's.)
+5. Refusals met on the way, each saying what to do next: a typo in `block` (`no-block`, quoting "Home for tea and an
+   early night."); two paragraphs sent as one (`no-block`, naming `replace_entry`); `delete_block` of a heading over
+   writing (`not-empty`, naming `delete_entry` and its three fields); an id passed with another day's date
+   (`no-entry`, "or the id is another day's"); an old version (`stale`).
+6. **D16.** `## Reading list` and two blocks appended to 2 October's file by hand, no id. `read_days` named it
+   `cf60f2c1-0` and wrote nothing (the file still had no marker). `add_entry` at 09:00 on that day: the file now held
+   three markers, the hand-written entry's `cf60f2c1-0`. `replace_block` naming `cf60f2c1-0` ticked its box.
+7. Beyond the step: a second `## Reading list` written by hand was named `cf60f2c1-1`; a heading written with a copied
+   marker was read as storing none and given its own id.
+Nothing fell short. A bot working from the tool list alone would have got each of these right on its first call.
+
+#### Step 5: a plain file
+
+- The day from step 4, four markers in it, through pandoc's CommonMark, GFM and Markdown readers: no id in the plain
+  text. Its GFM HTML opened in the browser pane: **seen, no id on the page**, headings as headings, the to-do a box.
+- **Where an id does show**: a renderer with raw HTML turned off. markdown-it-py with `html` off, and its `js-default`
+  preset (markdown-it's own default), write `&lt;!-- id:f5a0d004-0 --&gt;` into the heading, which a reader sees as
+  text. P1 says every Markdown viewer hides it. Open items, 1.
+- A marker deleted by hand (17:55's): `read_days` answered the same id for it, `problems: []`.
+- Not opened: a windowed previewer (VS Code, Obsidian, GitHub).
+
+#### Step 6: design choices a task made that its file did not
+
+Each is in its task's own notes; listed here in one place. "Asked" means the task's file told it to choose.
+
+| Task | The choice | Its file | Status |
+|---|---|---|---|
+| FE_01 | A press on a closed entry only opens it; nothing closes it again | Asked (step 7) | Written down; closing is its open item |
+| FE_01 | The month line stands over a day alone in Day (the mock-up hides it) | Not asked | Its open item |
+| FE_01 | A time beside a title on the title's baseline (the mock-up draws it 5.4px higher) | "at the end of its title's line" | Not raised before: step 2 |
+| FE_01 | Delete's bin beside the corner from 808px, on the time below that | Not asked | Its open item |
+| FE_01 | The writing prompt upright; list items tight; paragraphs in a quote 0.55em apart | Not asked | In its notes; not ruled |
+| FE_02 | The marks wear `send`, not the mock-up's speech bubble; the cog is the Journal's own drawing | Not asked | In its notes; not ruled |
+| FE_02 | An entry between two others is one `range`, not `entry` then `move` | Left open (step 2) | In its notes; the planner did not object |
+| FE_02 | A one-day chip is labelled with the day ("Mon 14 Dec"), which also renames the header's chip in Day | Not asked | In its notes; not ruled |
+| FE_02 | The line's plus on a day with no page, beside Start this page: two ways to start | Not asked | Its open item |
+| FE_02 | Pointing at any block of an entry shows the entry's marks | Not asked | In its notes; not ruled |
+| FMT_03 | The id's shape is a block key's; the marker is cut off where blocks are read | Asked for the shape; the cut is its own | The planner's ruling, 2026-12-15 |
+| FMT_03 | An undo on a day that held no ids leaves them stored | Not asked | The planner's ruling; the wording is with GM |
+| API_04 | The names `replace_entry`, `delete_entry`; a heading that opens `text` is the entry's | Asked (step 2) | Written down |
+| API_04 | `delete_block` refuses a heading over writing; `read_days` shows no marker | Asked for the second | The planner's ruling; both with GM |
+| API_04 | A fifth change word; the `entry` chip's ref and its own too-long sentence; the block-by-block path kept | Not asked | Its notes and open items |
+
+#### Step 7: the doc audit
+
+`doc-audit.md`, 55 rows, every one with a verdict: 28 fixed, 21 still true, 6 changed files that need no doc. The five
+routed requests are closed by it: FE_01-R5 (row 40), FE_01-R6 (rows 1, 33), FE_02-R2 (rows 15, 20, 22, 35, 37),
+FMT_03-R7 (rows 16, 17, 19, 30), API_04-R3 (rows 3, 9, 14, 22, 23, 28, 31, 35, 36). Found beyond them: the cited symbol
+`landedHeading` is gone (row 12); § Routes said the bot's tools send no `remove` (row 18); README's two lines on the
+build and the dev page (rows 44, 45); and, in a sampled section, a `vendored.json` sample short of four files
+(row 38, older than this set). Nothing is owed: every doc that held a false claim is `edit: free`.
+
+#### Step 8: the gates (wide tier; each under a time limit, `perl -e 'alarm N; exec @ARGV'`)
+
+Run before the doc fixes and again after them, the same both times.
+```
+npm test
+ℹ tests 401
+ℹ suites 69
+ℹ pass 401
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+npm run check
+> tsc --noEmit
+exit 0
+
+npm run build:plugin -- --out <a scratch folder>
+plugin folder: <the scratch folder>
+exit 0
+```
+The build was written to a scratch folder, not to `dist/`: its files are byte for byte those in `dist/plugin/journal`
+(`diff -r` clean), so `dist/` is the build of this commit.
+
+#### Requests (files this task may not change)
+
+1. `src/view/reveal.ts` (`readReveal`), `src/view/journal.ts` (`reveal`), `tests/view/reveal.test.ts`: read an `entry`
+   chip's ref, `{ date, entry }`, and mark that entry. Today `readReveal` answers null for it (run), so a sent entry
+   chip the person presses says "The journal can't show that." where the block chips it replaced were shown. The
+   contract gives `reveal` "what a change line or a sent chip names"; `reveal.ts`'s header and the test's title both
+   say every shape the Journal makes is read. **Blocking for FE_02-O1 in nclite; not for the tree** (the gates are green).
+2. `src/view/journal.ts` (`tick`), `src/view/undo.ts` (`undoLast`, its `focusAt`): keep focus inside the page after a
+   tick and after an undo, so the next Cmd+Z is heard. Step 3, 1. Non-blocking. `tick` is as it was at the base
+   commit [INFERENCE: so the tick's half is older than this set; whether the undo's half is was not established].
+3. `src/view/drafts.ts` (`entryDraft`'s `restore`): after Esc on an empty new page, put focus on a neighbouring day's
+   way to start, as it does for an entry. Non-blocking.
+4. `src/engine/tools/write.ts` (`storeRefusal`): two comments say the bot's tools never send `move`, `remove`, `clear`
+   or `join`; `deleteEntry` plans a `remove`. And `src/format/blocks.ts`, its header: "A Markdown viewer shows none of
+   it" (step 5). Comments only. Non-blocking.
+5. For FE_05, already its own (its validation line on the Journal's own toolbar): at 400px the toolbar is 44px high in
+   Journal and 94px in Day. Nothing new is asked; the measure is here for it.
+
+#### Open items (new; none repeats a question already listed)
+
+1. **P1's "every Markdown viewer hides it" is not so where raw HTML is turned off** (step 5): the id shows as text at
+   the end of each heading. Blocks nothing here. Options: accept it and say so (the spec now does, under Not covered);
+   or ask nclite and any other reader of the files what they render with before the files travel.
+2. **D13 and the Journal's own toolbar on a narrow pane.** The spec says Day's second row is meant; D13 says a header
+   that grows in Day is not wanted, and FE_05's validation applies that to this toolbar. One of the two has to give
+   before FE_05 is built. Options: the row scrolls sideways; Today and the steps fold into the day's own panel; keep
+   two rows where the app gives no header.
+3. **The month out of sight** (step 2). Options: the month line stays in sight while its month scrolls (as the date
+   does for its day); the margin's weekday carries the month; reopen with the month line in view; leave it.
+4. **The project has no doc check, and `tracker` is still `ask`** (`AGENTS.md` § Switches, § Docs): `cortex-docs` asks
+   that a check be offered to the owner once, and this set's open items need a tracker or a "no". The orchestrator's
+   to raise.
+
+#### Caught beyond the brief
+
+- An undo of a day's first entry leaves the file holding its date line alone; the page shows the day as one with no
+  page. Seen twice. `dev/data` already held such a file before I started, so it is not new [INFERENCE].
+- `.claude/rules/cortex-*.md` still speak of `cortex/LOG.md` and `cortex/PROFILE.md`, which are not in the repo
+  (API_04 said so too). I followed `AGENTS.md`: no log line was written.
+- The browser pane's own store keeps the dev page's place and options between sessions (it is one origin): I took out
+  the two keys my run added and left the place.
+
+#### Deviations from plan
+
+- None in what was verified. Three things done a little differently from the brief, none touching the repo: the build
+  gate was run with `--out` to a scratch folder and compared with `dist/`; the mock-up and one rendered preview were
+  served from my own two local servers (the dev server's `/@fs/` path, and a static server on 127.0.0.1:5197, both
+  stopped by process id); the dev server was started from the shell, not through the pane's launcher, which would
+  have needed a new file in `.claude/`.
+
+#### Not seen
+
+Firefox and Safari; a real touch screen; the page inside nclite; a chip resolved or revealed in a real chat; a real
+saved PDF's pages; dark mode in the Journal's own colours by measure (seen light, and dark in two bot colours); the
+strip of days from a gap of several days; a clash refusal on the page. The app's header and cog (D11 to D14): not built.

@@ -26,6 +26,7 @@ the same bytes; nothing names the machine.
 | `manifest.json` | § The manifest | `src/manifest.ts` |
 | `view/journal.js` | Browser ES module, one export, `mount`; no import, no chunk | `src/view/` |
 | `view/journal.css` | The one stylesheet, every rule under `.journal` (§ The look) | `src/view/journal.css` and its parts |
+| `view/fonts/` | The faces the sheet declares, and each family's licence text beside them (§ The look, Type) | `src/view/fonts/`: `FONTS` and `FONT_LICENCES` (`src/manifest.ts`), copied by `shipFonts` (`bin/build-plugin.ts`) |
 | `engine/engine.js` | Node ES module, one export, `createEngine`; imports `node:` modules only | `src/engine/` |
 | `words.json` | Every sentence the person or the bot reads, by key (§ Words) | `words/words.json` |
 | `skill.md` | What the bot reads every turn while the Journal is on (§ The skill) | `skill/SKILL.md` |
@@ -40,7 +41,8 @@ absolute path or user name".
 
 Two folders of this repo are copies of nclite's files, never edited here, and they are held in two different ways:
 
-- `src/vendor/markdown/`: nclite's `shared/markdown/*.ts` (not the tests): the parser the chat uses, with block offsets
+- `src/vendor/markdown/`: every `.ts` file under nclite's `shared/markdown/`, its `inline/` folder included (not the
+  tests; `COPIES`, `bin/sync-nclite.ts`): the parser the chat uses, with block offsets
   (`parseMarkdownSpans`) and the serializer (`blockMarkdown`, `blocksMarkdown`, `inlineMarkdown`). **Code the Journal runs,
   so held byte for byte**: nclite's test compares each entry of `vendored.json` with its own file, and **a change to nclite's
   parser fails nclite's tests until this repo is synced, rebuilt and vendored again** (`docs/plugins.md` § How a plugin
@@ -55,8 +57,11 @@ Each folder has a `SHA256.json` (file name to sha256), written by `npm run sync:
 (`bin/sync-nclite.ts`). The build writes `vendored.json` from the two manifests, keyed by nclite's path:
 
 ```json
-{ "shared/markdown/index.ts": "<64 hex>", "shared/markdown/inline.ts": "<64 hex>", "shared/markdown/parse.ts": "<64 hex>",
-  "shared/markdown/repair.ts": "<64 hex>", "shared/markdown/serialize.ts": "<64 hex>", "shared/markdown/types.ts": "<64 hex>",
+{ "shared/markdown/index.ts": "<64 hex>", "shared/markdown/inline.ts": "<64 hex>",
+  "shared/markdown/inline/autolink.ts": "<64 hex>", "shared/markdown/inline/chars.ts": "<64 hex>",
+  "shared/markdown/inline/pairs.ts": "<64 hex>", "shared/markdown/inline/tree.ts": "<64 hex>",
+  "shared/markdown/parse.ts": "<64 hex>", "shared/markdown/repair.ts": "<64 hex>",
+  "shared/markdown/serialize.ts": "<64 hex>", "shared/markdown/types.ts": "<64 hex>",
   "shared/plugin-host.ts": "<64 hex>" }
 ```
 
@@ -82,6 +87,7 @@ words key. The `input` of each tool is that tool's JSON Schema exactly as `tools
   "engine": { "module": "engine/engine.js", "export": "createEngine" },
   "chips": [
     { "kind": "block", "words": "journal.plugin.chips.block" },
+    { "kind": "entry", "words": "journal.plugin.chips.entry" },
     { "kind": "days", "words": "journal.plugin.chips.days" }
   ],
   "tools": [
@@ -89,11 +95,14 @@ words key. The `input` of each tool is that tool's JSON Schema exactly as `tools
     { "name": "add_entry", "words": "journal.tool.add_entry", "input": { "…": "§ Tools" }, "writes": true },
     { "name": "replace_block", "words": "journal.tool.replace_block", "input": { "…": "§ Tools" }, "writes": true },
     { "name": "delete_block", "words": "journal.tool.delete_block", "input": { "…": "§ Tools" }, "writes": true },
-    { "name": "insert_after", "words": "journal.tool.insert_after", "input": { "…": "§ Tools" }, "writes": true }
+    { "name": "insert_after", "words": "journal.tool.insert_after", "input": { "…": "§ Tools" }, "writes": true },
+    { "name": "replace_entry", "words": "journal.tool.replace_entry", "input": { "…": "§ Tools" }, "writes": true },
+    { "name": "delete_entry", "words": "journal.tool.delete_entry", "input": { "…": "§ Tools" }, "writes": true }
   ],
   "skill": "skill.md",
   "words": "words.json",
-  "changeWords": ["journal.change.entry", "journal.change.replace", "journal.change.delete", "journal.change.insert"]
+  "changeWords": ["journal.change.entry", "journal.change.replace", "journal.change.delete", "journal.change.insert",
+                  "journal.change.remove"]
 }
 ```
 
@@ -101,11 +110,14 @@ words key. The `input` of each tool is that tool's JSON Schema exactly as `tools
   (nclite PLAN O5). The Journal's own options (§ The view) are not settings of the manifest: the view draws them and
   keeps them itself.
 - **`view.fonts`** is `FONTS` (`src/manifest.ts`), each under `view/fonts/`: the faces the sheet declares (§ The look).
+- **`chips`** is the list `manifestOf` writes, one for each kind `resolve` answers (§ Resolve); **`tools`** is
+  `toolDecls()` (`src/engine/tools/schemas.ts`); **`changeWords`** is `CHANGE_WORDS` (`src/manifest.ts`).
 - **`icon` `journal`** is a name nclite adds to its icon list when it vendors the Journal; until then nclite draws its plugin
   glyph.
 - **`seam`** is `SEAM` (`src/seam.ts`), raised by one with every breaking change to `plugin.d.ts`, the contract's included.
 
 Proven by JR_05 `tests/manifest.test.ts`: "the manifest's tools are exactly tools.list(): names, schemas and words",
+"every chip kind the manifest declares is one resolve answers, and a kind it does not declare is refused",
 "every words key the manifest names is in words.json", "lists every face the view ships; the faces and each family’s
 licence are the files in src/view/fonts, and nothing else is (a build rule: the files must exist)", "every changeWords key
 starts journal. and is used by a tool".
@@ -126,7 +138,8 @@ default `.<id>`). Inside, one file per day:
   plain `\n`. The file keeps one id and only one, an entry's own (below). Dates are `YYYY-MM-DD` throughout, worked out in
   UTC so a time zone never moves a day.
 - **An entry's id is kept in its day file, and stays until the entry is removed** (GM, 2026-12-15). It is held by the
-  marker, a comment that ends the entry's heading line, which a Markdown viewer does not show:
+  marker, a comment that ends the entry's heading line, which a Markdown viewer that renders HTML does not show (one
+  that shows raw HTML as text shows the comment too: § Not covered):
 
   ```
   ## 09:30 · Title <!-- id:1f3a9c0e-0 -->
@@ -173,15 +186,23 @@ default `.<id>`). Inside, one file per day:
   that shows, keys, edits or sends a block holds a marker (the page, a `block` chip, a saved PDF), and storing an entry's id
   changes no block's key. The page names an entry by its heading's key when it moves or removes it, which is the entry as
   the person saw it (`keyed`, `src/store/edits.ts`); read from blocks alone, `entrySpans` gives that key as the entry's id.
-  The engine's `entrySpansOf` reads the stored ids from the file's text. A day sent as its whole text is the file as it is,
-  markers included: `read_days`' `text` (`readDay`, `src/engine/tools/read.ts`) and a `days` chip's text (`days`,
-  `src/engine/resolve.ts`); `withoutIds` (`src/format/entries.ts`) is a day's text with none. Proven by `tests/format.test.ts` "a heading’s block
+  The engine's `entrySpansOf` reads the stored ids from the file's text.
+  **No day is sent with a marker either.** `read_days`' `text` (`readDay`, `src/engine/tools/read.ts`) and a `days` chip's
+  text (`days`, `src/engine/resolve.ts`) are `withoutIds` of the file (`src/format/entries.ts`: a day's text with no
+  marker), and an `entry` chip's text is its heading's words and the writing under it (`entry`, `src/engine/resolve.ts`).
+  An entry's id is sent beside its heading instead: to the bot in a read's list of entries (§ Tools), and to the page as
+  `id` on each entry heading's block (`sentBlocks`, `src/engine/days.ts`; § Routes).
+  Proven by `tests/format.test.ts` "a heading’s block
   is its words: the marker is inside its place in the file, and in neither its text nor its key", "read from blocks alone,
   as the page reads a day, an entry is named by its heading’s key", and `tests/view/ids.test.ts` "no marker is on the page:
   not in what is shown, nor in what a block holds as its text", "a heading retimed and retitled in the editor is saved onto
   its own line: the marker is not the editor’s to lose or to type over", "a move sent as the page names it (moveEditOf)
-  takes each entry’s id with it", "an entry staged for the chat names itself without its marker, and its block resolves to
-  words alone", "a saved PDF holds no marker".
+  takes each entry’s id with it", "an entry staged for the chat names itself by its stored id and shows no marker, and it
+  resolves to words alone", "a saved PDF holds no marker"; `tests/resolve.test.ts` "a days chip’s text holds no id marker:
+  each day’s writing as read_days shows it (FMT_03-R2)"; `tests/routes.test.ts` "each entry’s heading is sent with the
+  entry’s id, the one read_days lists, before any is stored and after; no other block has one (API_04)"; and
+  `tests/tools.test.ts` "a day is read with no id marker, each entry’s id beside its heading; a heading is matched as read,
+  and with its marker too (FMT_03-R3)".
 - **The entry rules have one home**, `src/format/entries.ts`, which the engine plans by and the view draws by, so neither
   restates them: `entrySpans` groups a day's blocks into entries (the date line belongs to none; `entrySpansOf` from a day's
   text), `placesFor` says where an entry may be moved to, `inOrder` and `timePlace` are time order, and `hasWriting` says
@@ -193,7 +214,7 @@ default `.<id>`). Inside, one file per day:
   entry or a new time at a taken one is refused `entry-exists`. **An entry keeps time order when its time changes**: a heading
   replaced with another time moves its entry, writing and all, to where that time falls (`inTimeOrder`, `src/store/edits.ts`;
   the day is then rebuilt as a move rebuilds it, § Routes),
-  whether the person or the bot made the change; the bot's answer names the entry where it now is (`landedHeading`,
+  whether the person or the bot made the change; the bot's answer names the entry where it now is (`headingAt`,
   `src/engine/tools/write.ts`). One with no time, or already between its timed neighbours, stays. `placesFor` is the same
   rule for a move: an entry with no time may go anywhere, one with a time only where the timed entries stay in order, and
   where it already is is always a place. Proven by `tests/store.test.ts` "a heading given a new time moves its entry, writing
@@ -271,13 +292,14 @@ a day with no file is a gap, not an error. `200`:
 ```ts
 interface Day {
 	date: string;               // YYYY-MM-DD
-	title: string;              // "Saturday 7 November 2026": format.ts dateTitle
+	title: string;              // "Saturday 7 November 2026": dateTitle, src/format/dates.ts
 	exists: boolean;
 	version: string | null;     // 16 hex, null when no file
 	blocks: Block[];            // empty when no file or too-big
 	problems: string[];         // the Journal's sentences; [] for a day that keeps the rules
 }
-interface Block { key: string; start: number; end: number; text: string }
+interface Block { key: string; start: number; end: number; text: string; id?: string }
+// id: on an entry's heading only, the entry's id (§ The data): what an `entry` chip names it by. The edits below never take it.
 // 200: { "days": Day[], "next"?: "YYYY-MM-DD" }
 // 400 problem, code "dates": not dates, backwards, or more than 93 days
 ```
@@ -310,8 +332,8 @@ type Edit =
 	| { op: 'replace'; date: string; start: number; end: number; before: string; after: string }   // '' after deletes
 	| { op: 'insert'; date: string; start: number; end: number; before: string; text: string }     // new writing after a block
 	| { op: 'entry'; date: string; time: string | null; title: string | null; text: string }       // a new entry: by time, or none and a title
-	| { op: 'range'; date: string; start: number; end: number; before: string; after: string }     // exact bytes: an undo
-	| { op: 'move'; date: string; entry: string; blocks: string[]; before: string | null }        // blocks: the entry's keys as seen; before: an entry id, null the end
+	| { op: 'range'; date: string; start: number; end: number; before: string; after: string }     // exact bytes: an undo, or an entry put between two others
+	| { op: 'move'; date: string; entry: string; blocks: string[]; before: string | null }        // entry, before: a heading's key (before null: the end); blocks: the entry's keys as seen
 	| { op: 'remove'; date: string; entry: string; blocks: string[] }                             // the entry as seen (its blocks' keys), writing and all
 	| { op: 'clear'; date: string; version: string }                                              // every entry; the date line stays
 	| { op: 'join'; date: string; first: string; second: string; text: string };                  // two paragraphs by key, as one: Backspace
@@ -320,7 +342,8 @@ type Edit =
 //     "date-heading", "entry-exists", "order", "join", "malformed", "too-big" (with day)
 ```
 
-**`move`, `remove`, `clear` and `join` name an entry or a block by its id (§ The data) or the day by its `version`**, so the
+**`move`, `remove`, `clear` and `join` name what the person saw: an entry by its heading's key (a `Block`'s `key`, never
+its `id`; `keyed`), a block by its key, the day by its `version`** (§ The data), so the
 view says what it wants and the engine finds the bytes (`planMove`, `planRemove`, `planClear`, `planJoin`,
 `src/store/edits.ts`):
 
@@ -331,26 +354,28 @@ view says what it wants and the engine finds the bytes (`planMove`, `planRemove`
   `tests/store.test.ts` "join: two paragraphs side by side, named by key, become the one given, however they were spaced";
   `tests/routes.test.ts` "takes move, remove and clear by entry id and day version…" (a join made, undone, and refused).
 
-- **`move` and `remove` name the entry as the person saw it**: its id and `blocks`, the keys of all its blocks, heading
-  first. Unless the entry holds exactly those blocks now, the edit is `409 changed` (`seenIndex`): writing the bot added to
-  an entry after the person saw it is never moved or removed unseen, and an id that has come to name another entry under the
+- **`move` and `remove` name the entry as the person saw it**: its heading's key and `blocks`, the keys of all its
+  blocks, heading first. Unless the entry holds exactly those blocks now, the edit is `409 changed` (`seenIndex`): writing the bot added to
+  an entry after the person saw it is never moved or removed unseen, and a key that has come to name another entry under the
   same heading is not taken for it. `tests/store.test.ts` "remove and move name the entry as it was seen…";
   `tests/view/remove.test.ts` "an entry the bot has added to since the person saw it is not removed…".
 - `move` puts entry `entry` in front of entry `before`, or at the end of the day when `before` is `null`. A missing `entry` or
   `before` is `409 changed`. A move that would put a timed entry out of time order is `422 order`
   (`journal.problem.entry-order`; `placesFor` decides), and a timed entry moves only by changing its time. A move to where
-  the entry already is succeeds with the file's text untouched, to the byte.
-- `remove` takes out the entry, its heading and all its writing; a missing id is `409 changed`. `clear` takes out every entry
+  the entry already is succeeds and rebuilds nothing (`planMove`): the writing and its spacing stay as they were, and the
+  save stores each entry's id, as every save does (§ The data).
+- `remove` takes out the entry, its heading and all its writing; a key that names no entry is `409 changed`. `clear` takes out every entry
   of the day and leaves the date line, so the file stays; a `version` that is no longer the day's is `409 changed`. A day
   with no page answers `409 changed` to `move`, `remove`, `clear` and `join` alike.
 - **The engine rebuilds the day** from its date line and each entry's own text (its first block's start to its last block's
   end), one blank line between, ending in `\n`; the spacing the file had by hand between its blocks is not carried, and what
   an entry holds inside itself is (`rebuilt`). So a hand-spaced file is moved and removed all the same.
 - Each answers its undo as a `range` over the changed bytes, so Undo stays an ordinary `range` and never moves. The view
-  sends all four (§ The view); the bot's tools do not (it keeps `delete_block` and the rest). Should one of their refusals
+  sends all four (§ The view). Of the bot's tools only `delete_entry` plans one, a `remove` (`deleteEntry`,
+  `src/engine/tools/write.ts`; § Tools); none sends `move`, `clear` or `join`. Should an `order` or a `join` refusal
   reach the tools' own planner, `order` is worded as a page that has moved on and `join` as writing not taken
   (`storeRefusal`, `src/engine/tools/write.ts`).
-- A body that is not one of the eight (a missing id, `blocks` missing, empty or not strings, a `version` that is not a
+- A body that is not one of the eight (a missing `entry`, `blocks` missing, empty or not strings, a `version` that is not a
   string, `before` neither a string nor `null`) is `400 unreadable` (`isEdit`).
 
 Proven by `tests/store.test.ts` "move, remove and clear name an entry or a day, and the engine does the bytes (GM,
@@ -358,7 +383,8 @@ Proven by `tests/store.test.ts` "move, remove and clear name an entry or a day, 
 clear are applied through the store with an undo that restores the file"; and `tests/routes.test.ts` "takes move, remove
 and clear by entry id and day version, and answers each with an undo that restores the day".
 
-Every saved edit answers the edit that undoes it. **The answer is built and measured before the write** (`planEdit`, then
+Every saved edit answers the edit that undoes it (an undo is a save too: on a day that stored no ids it puts the
+writing back and each entry's id stays stored, § The data). **The answer is built and measured before the write** (`planEdit`, then
 `writeDay`): when the day with the undo would be over `REPLY_BUDGET` (a large change of control characters), the edit is
 refused `too-big` (`journal.problem.edit-too-big`) and nothing is written. So an edit that lands always answers `200`, and
 one answered as refused never landed (review S2: a landed save once answered `502`). An `entry` at a time the day already has, or a heading replaced to such
@@ -371,8 +397,8 @@ read. An unexpected I/O failure is `warn`ed and answered `500` (`failed`), never
 **A block open for writing survives a write earlier in the same day.** The person opens a block; the bot adds an entry above
 it; the person's offsets are now stale. For `replace` and `insert`, when the block at `start`..`end` is not `before` but
 exactly one top-level block of the day's text now equals `before`, the engine anchors to that block instead; when none, or
-more than one, does, the edit is refused `changed` with the day as it is. `range` (an undo) is never moved: it is exact
-bytes. The answer's `day` gives the view the block's new offsets.
+more than one, does, the edit is refused `changed` with the day as it is. `range` (an undo, or an entry put between two
+others) is never moved: it is exact bytes. The answer's `day` gives the view the block's new offsets.
 Proven by FIX_01b `tests/budget.test.ts`: "a legal day of tiny blocks lets its week be read, and an edit to it answers
 within the limit", the same for "U+0001 text", "an edit that lands never answers as if it failed, even with a large undo", "a
 day at every limit at once still answers alone within the limit, by the route and the tool"; and JR_02 `tests/routes.test.ts`:
@@ -422,10 +448,15 @@ ever made, or refuses it, never throws:
 
 | Ref | Shape | Made by |
 |---|---|---|
-| A `block` chip's `ref` | `{ date: 'YYYY-MM-DD', key: '<8 hex>-<n>' }` | The view's Add to chat on a block |
-| A `days` chip's `ref` | `{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }` | `pageChip()`: the days on show |
+| A `block` chip's `ref` (`BlockRef`) | `{ date: 'YYYY-MM-DD', key: '<8 hex>-<n>' }` | The view's Add to chat on a block, in the writing bar (`blockChip`, `src/view/chips.ts`); an entry's own mark too, on a page sent no entry id (`entryChips`) |
+| An `entry` chip's `ref` (`EntryChipRef`) | `{ date: 'YYYY-MM-DD', entry: '<8 hex>-<n>' }`: the entry's id, which is one entry's in its day only, so the ref carries the day | An entry's own Add to chat mark (`entryChips`, § The view) |
+| A `days` chip's `ref` (`DaysRef`) | `{ from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' }` | `pageChip()`: the days on show; the Add to chat mark by a day's date, for that day (`daysChip`) |
 | An event's `ref` | `{ date }`, or `{}`: a pass with many changes, or the host's own catch-up | `watch` |
 | A change line's `reveal` | `{ date, key }`, `key` the changed block's new key, absent for a removal | The tools |
+
+`resolve` answers each chip's ref (below). The view's `reveal` reads `{ date }`, `{ date, key }` and `{ from, to }`
+(`readReveal`, `src/view/reveal.ts`); it does not read an `entry` chip's `{ date, entry }` yet, and says so through
+`notify` as it does for any ref it cannot show (§ Not covered).
 
 ### Resolve
 
@@ -434,13 +465,17 @@ ever made, or refuses it, never throws:
 | Kind | Answers | Refuses |
 |---|---|---|
 | `block` | `{ where: "Journal, Saturday 7 November 2026, 21:30 · Walk", text: <the block's Markdown> }`: the block with that key on that day, under its entry | `gone`: no block of that day has that key (it changed or went), the day is gone, or the ref is not this shape |
-| `days` | `{ where: "Journal, 2 to 8 November 2026", text: <each day's file that exists, in order, a blank line between> }`; `text` `''` when no day has a page | `too-long`: more than `CHIP_DAYS` (14) days, or more than `CHIP_TEXT_CHARS` (24,000) characters of text; `gone`: not this shape |
+| `entry` | `{ where: <as a block's, naming the day and the entry>, text: <the entry as `read_days` shows it: its heading with no id marker, then its writing> }`: the entry with that id on that day, as it is when the message goes, whatever its heading or writing has become since the chip was made | `gone`: no entry of that day has that id (it was removed), the day is gone, or the ref is not this shape; `too-long`: more than `CHIP_TEXT_CHARS` of text, in an entry's own words (`journal.chip.entry-too-long`) |
+| `days` | `{ where: "Journal, 2 to 8 November 2026", text: <each day that has a file, in order, as `read_days` shows it (`withoutIds`: no id marker), a blank line between> }`, `where` naming the one day when `from` is `to`; `text` `''` when no day has a page | `too-long`: more than `CHIP_DAYS` (14) days, or more than `CHIP_TEXT_CHARS` (24,000) characters of text; `gone`: not this shape |
 | any other | — | `gone` |
 
 `where` and every `reason` are the Journal's words (§ Words), and no answer carries an `ack`. A day it cannot read is refused
 `gone` and `warn`ed, never thrown. Proven by JR_02 `tests/resolve.test.ts`: "a block chip says the block’s text now, and is
 gone once its text changed", "every block of every sample day resolves to its own text", "a days chip says each day with a
-page, and refuses a range too long", "a days chip over CHIP_TEXT_CHARS is refused too-long", "an unknown kind or a ref of
+page, and refuses a range too long", "a days chip’s text holds no id marker: each day’s writing as read_days shows it
+(FMT_03-R2)", "a days chip over CHIP_TEXT_CHARS is refused too-long", "an entry chip says the whole entry now, by an id
+that outlives a new heading and new writing, and is gone once the entry is", "an entry over CHIP_TEXT_CHARS is refused
+too-long in an entry’s own words, and a ref of another shape is gone", "an unknown kind or a ref of
 another shape is refused, never thrown at", "a day it cannot read is refused gone and warned, never thrown".
 
 ## Tools
@@ -792,17 +827,21 @@ elsewhere stays there".
 bar's own Add to chat icon (`send`), at the end of an entry's line before its time, and by a day's date beside Remove this
 day (`.day-marks`), each shown while its place is pointed at or it is focused. An entry's is named "Add the entry {entry}
 to chat", a day's "Add {date} to chat". Writing open on the page is saved first, so what is staged is what the file holds.
-**An entry is staged as the `block` chips of its writing**, one for each block, in order (`entryChips`,
-`src/view/chips.ts`): `resolve` answers one block or whole days, never an entry, and each block's answer names its entry
-in `where`, so the heading itself is staged only for an entry with no writing. More blocks than one message resolves
-(`CHIP_LIMITS.perMessage`, 32) is said ("That is more than one message can carry.", `journal.view.chip.tooMuch`) and none
-is staged. **A day is staged as one `days` chip** for that day alone (`daysChip`); a day `resolve` would refuse as too
+**An entry is staged as one `entry` chip** (`entryChips`, `src/view/chips.ts`), which names it by its id (the
+heading's `data-entry`, from the `id` its block was sent with: `setRange`, `src/view/days.ts`), so `resolve` sends the
+entry as it is when the message goes, heading and writing, whatever was changed in it since (§ Resolve). Its label is the
+day and the entry's heading, its detail the entry's first words. An entry longer than `resolve` takes
+(`CHIP_TEXT_CHARS`, counted as the file holds it, so never under) is said ("That is more than one message can carry.",
+`journal.view.chip.tooMuch`) and nothing is staged. A page sent no id for the entry (an engine that sends none) stages
+what such a page can: the `block` chips of the entry's writing, in order, or its heading alone when it has none; more of
+them than one message resolves (`CHIP_LIMITS.perMessage`, 32) is said the same way. **A day is staged as one `days` chip** for that day alone (`daysChip`); a day `resolve` would refuse as too
 long is said the same way. The marks are drawn on every page and shown only where the host's chat can take a chip: the
 root wears `data-chat` when `host.chat.add` is there (`canStage`), and the stylesheet draws none on a root without it.
-Proven by `tests/view/adding.test.ts`: "an entry’s mark stages its writing, a block chip for each block in order, and
-resolve answers each with that block’s text under the entry’s name; an entry with no writing is its heading", "writing
-open on the page is saved before its entry is staged, so the chip names the block as the file now holds it", "an entry of
-more blocks than one message resolves is said, and none of it is staged", "the mark by a day’s date stages that day as one
+Proven by `tests/view/adding.test.ts`: "an entry’s mark stages the entry as one chip, named by its id, and resolve
+answers it with the whole entry; an entry with no writing is its heading", "writing open on the page is saved before its
+entry is staged, and the chip names the entry by the id the file then holds", "an entry of many blocks is still one chip;
+one longer than resolve takes is said, and none of it is staged", "a page sent no entry id stages the entry as the block
+chips of its writing, in order, or its heading alone; more than one message resolves is said", "the mark by a day’s date stages that day as one
 days chip, named for the day; a day too long to send is said", "the marks are offered only where the host’s chat can take
 a chip: the root says so, and says nothing once unmounted", and, as a rule of the stylesheet, "Add to chat is not drawn on
 a root that does not say the host’s chat can take a chip".
@@ -826,7 +865,8 @@ it and the journal does not close up round it; a refused `clear` leaves the day 
 brings it back", "a clear the engine refuses leaves the day as it was, with the reason said", and `tests/view/days.test.ts`
 "a day with writing offers to remove it; one emptied becomes a day with no page".
 
-**Removing an entry** names it by its id and sends a `remove` (`headingSpec`, `src/view/specs.ts`): Delete on an entry's
+**Removing an entry** names it as it is seen, by its heading's key and the keys of its blocks, and sends a `remove`
+(`removeSeen`, `headingSpec`, `src/view/specs.ts`; § Routes): Delete on an entry's
 heading takes the whole entry, and so does emptying the only writing of an entry that has a time and no title, a time alone
 being no entry, where the cursor lands on where its heading was (`emptiedEntry`, `bodySpec`). Proven by
 `tests/view/remove.test.ts` "Delete on an entry’s heading removes the entry by its id, writing and all", "emptying the only
@@ -912,7 +952,7 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 |---|---|
 | `api` | `days?from=…&to=…` (GET, followed by `next` until the range is read), `pages?before=…&limit=…` (GET, one batch at a time) and `edit` (POST, the eight edits of § Routes: the view sends `replace`, `insert`, `entry`, `range` (an undo, and an entry put between two others, above), `move`, `remove`, `clear` and `join` (Backspace's, below), `content-type: application/json`), paths with no leading `/`; a reply with status 400 or more is a problem (§ Routes) |
 | `events` | `{ date }` of a day shown reads that day again; of an older day the running journal reaches but does not show, draws its new page in; `{}` reads every day shown again, after a draw under way (one before the first draw lands reads nothing: "an event of {} that comes before the first draw settles (the host says one as its stream opens) throws nothing and reads nothing twice"); any other ref is ignored |
-| `chat` | `add(chip)` for a block's Add to chat in the writing bar (a `block` chip), for an entry's own mark (a `block` chip for each block of its writing) and for the mark by a day's date (a `days` chip); the marks are offered only when `add` is there (`canStage`); nothing is staged by `attach`; no `send` |
+| `chat` | `add(chip)` for a block's Add to chat in the writing bar (a `block` chip), for an entry's own mark (one `entry` chip; the `block` chips of its writing on a page sent no entry id) and for the mark by a day's date (a `days` chip); the marks are offered only when `add` is there (`canStage`); nothing is staged by `attach`; no `send` |
 | `settings` | Nothing |
 | `notify` | A refused save or tick (`error`), and a reveal it cannot show. A refused save that is a clash stays in the writing bar with its two choices instead |
 | `confirm` | From `leave()`, when writing could not be saved, and from Remove this day, before a whole day goes (above) |
@@ -929,11 +969,12 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `unsaved()` | True while a block open for writing holds text other than what was saved |
 | `leave()` | Nothing unsaved: true at once. Else saves it: saved, true. Refused, or not answered within half the contract's `VIEW_ANSWER_MS` (`LEAVE_SAVE_MS = VIEW_ANSWER_MS / 2`, from the contract copy, never a number of its own): asks through `confirm` ("Your writing wasn't saved", the reason, "Discard it"), true when discarded, false to keep writing, focus back in the block. So it always answers, or opens the pane's confirm, within the host's wait. A call while one is asking gets the same answer. If the host gave up and closed it anyway, nothing after `unmount` acts |
 | `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days"; for one day, "Sat 7 Nov" and "1 day" (`daysChip`, § Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused. Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
-| `reveal(ref)` | `{ date }` or `{ date, key }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key` (opening its entry, under compact days), or the day when the key is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves |
+| `reveal(ref)` | (`readReveal`, `src/view/reveal.ts`) `{ date }` or `{ date, key }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key` (opening its entry, under compact days), or the day when the key is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves: an `entry` chip's `{ date, entry }` is such a ref today (§ Not covered) |
 
-A chip is `{ kind: 'block', ref: { date, key }, label: "Sat 7 Nov · 21:30 · Walk", detail: <the block's first 72
-characters, flattened> }`, inside the contract's `CHIP_LIMITS`; an entry's Add to chat stages one for each block of its
-writing, and a day's a `days` chip for that day (Add to chat, on an entry and by a date, above). A block not yet saved
+A block's chip is `{ kind: 'block', ref: { date, key }, label: "Sat 7 Nov · 21:30 · Walk", detail: <the block's first 72
+characters, flattened> }`, inside the contract's `CHIP_LIMITS`; an entry's Add to chat stages one `entry` chip,
+`{ kind: 'entry', ref: { date, entry }, … }`, with the same label and the entry's first words as its detail, and a
+day's a `days` chip for that day (Add to chat, on an entry and by a date, above). A block not yet saved
 cannot go to the chat (the view says so).
 
 **Keys.** A key the view acts on is `preventDefault`ed inside `root`; it uses no capture-phase listener on the window or the
@@ -958,7 +999,8 @@ of { date } reads a day shown again, draws a new older page in, and ignores the 
 `tests/view/dates.test.ts` "the recent days are the last seven, ending on today, across a month and a year"; JR_04 "a block's
 Add to chat calls chat.add with a chip inside CHIP_LIMITS", "a days chip is null for a range longer than CHIP_DAYS, so the
 header never offers one resolve would refuse", "pageChip counts only the days of its range: an older page shown below does
-not make it too long", "a reveal of each ref shape the Journal has made is understood, and any other is said through notify",
+not make it too long", "a reveal of each ref shape the Journal has made is understood, and any other is said through notify"
+(the shapes `readReveal` reads; an `entry` chip's ref is not among them, § Not covered),
 "leave saves, and asks nothing when the save lands", "a refused save asks through confirm: keep writing answers false and the words stay", "a save slower than LEAVE_SAVE_MS asks, inside the host’s wait; a second call gets the same answer", "an event of {}
 reads every day shown again, in place". In a real browser, by nclite's smoke rows for the Journal (INT_01): opens on the
 running journal, writes in place, two bots' Journals open at once without sharing, closing with unsaved writing saves it; and
@@ -968,9 +1010,10 @@ by hand in `npm run dev` (README).
 
 `view/journal.css`, built from `src/view/journal.css`, which is an index of `@import`s of the partials in `src/view/css/`
 (the index lists them, by concern: the root's tokens, the sheet, writing in place, the bar, drag, the phone layout, print) that the build
-bundles into the one stylesheet (`readStylesheet`, `tests/view/css.ts`, reads the index with its partials for the tests that hold the CSS). The built stylesheet has: every selector under `.journal` (a class `.journal` or `.journal-…`), custom properties `--journal-*`, no
+bundles into the one stylesheet (`readStylesheet`, `tests/view/css.ts`, reads the index with its partials for the tests that hold the CSS). The view's own rules have: every selector under `.journal` (a class `.journal` or `.journal-…`), custom properties `--journal-*`, no
 `@import`, no `url()` but `data:`, no `@font-face`, no `@page`: nclite refuses a stylesheet that breaks this (`docs/plugins.md` § A guest in
-the app's page). The view reads the contract's `HOST_PROPERTIES` and nothing else of the page, and keeps the proof's warm
+the app's page). The one thing the folder's sheet holds beside them is the `@font-face` rule of each face it ships, which the
+folder build puts at its top, each with a `url()` to its file in `view/fonts/` (`shipFonts`, `bin/build-plugin.ts`; Type, below), as nclite takes a plugin's faces. The view reads the contract's `HOST_PROPERTIES` and nothing else of the page, and keeps the proof's warm
 paper as its own colours when the host sets none.
 
 - **Mode**: `.journal { color-scheme: var(--host-color-scheme, light dark) }`. Every colour of the Journal's own is a
@@ -1092,14 +1135,14 @@ a value filled in. Nothing the person or the bot reads is written in the code. T
 
 | Keys | What | Read by |
 |---|---|---|
-| `journal.plugin.name`, `journal.plugin.chips.block`, `journal.plugin.chips.days` | "Journal", and what each chip kind is | nclite (the manifest) |
+| `journal.plugin.name`, `journal.plugin.chips.block`, `journal.plugin.chips.entry`, `journal.plugin.chips.days` | "Journal", and what each chip kind is | nclite (the manifest) |
 | `journal.tool.<tool>`, `journal.tool.<tool>.<field>`, `journal.tool.field.<name>`, `journal.tool.instructions` | Each tool's description, each input field's (one key for a field several tools share), and the instructions | The bot |
-| `journal.read.*`, `journal.saved` | The lines of a read (a day and its version, no page yet, where to read on) and of a saved write | The bot |
+| `journal.read.*`, `journal.saved`, `journal.saved.removed` | The lines of a read (a day and its version, its entries each with its id, no page yet, where to read on) and of a saved write (the entry's id and its blocks, or that the entry is gone) | The bot |
 | `journal.refusal.<code>` | Each refusal (§ Tools), e.g. `journal.refusal.stale` "This day changed since you read it. Read it again with read_days, then make your change against what is there now." | The bot |
-| `journal.change.entry`, `.replace`, `.delete`, `.insert` | "Added an entry to {subject}", "Changed writing on {subject}", "Removed writing from {subject}", "Added writing to {subject}" | nclite's change line |
-| `journal.chip.*` | A chip's `where` ("Journal, {title}, {entry}"; "Journal, {from} to {to}") and each refusal's reason | The bot; the person, under a refused chip |
+| `journal.change.entry`, `.replace`, `.delete`, `.insert`, `.remove` | "Added an entry to {subject}", "Changed writing on {subject}", "Removed writing from {subject}", "Added writing to {subject}", "Removed an entry from {subject}" | nclite's change line |
+| `journal.chip.*` | A chip's `where` ("Journal, {title}, {entry}"; "Journal, {title}"; "Journal, {from} to {to}") and each refusal's reason (`gone`, `too-long`, and `entry-too-long` for an entry) | The bot; the person, under a refused chip |
 | `journal.problem.*` | Each rule a day breaks (`checkDay`), each route problem | The person, the bot |
-| `journal.view.*` | The toolbar (the views, the day, Add a page), the gap markers and Earlier pages, the writing bar, Undo and its toast, a block's and the range's chip labels, the leave question, a reveal it cannot show, a page that breaks the rules | The person |
+| `journal.view.*` | The toolbar (the views, the day, Add a page, Save as PDF and its panel, the Journal's own options and their panel), the line under a day (Entry, an entry timed now, Add a page) and Earlier pages, an entry's and a day's marks (a plus before an entry, a time for it, Add to chat, Remove this day, the handle to move it), the writing bar, Undo and its toast, a block's and the range's chip labels, the leave question, a reveal it cannot show, a page that breaks the rules | The person |
 
 `words/words.ts` is the one home of `WORDS` and `fill`; the engine's `word()` and the view's `say()` both read it. The engine
 bundles `words.json` at build, the view bundle carries the whole file, and the folder ships the same file, so they cannot
@@ -1121,12 +1164,16 @@ export declare function mount(root: HTMLElement, host: PluginHost): PluginView;
 export declare function createEngine(options: PluginEngineOptions): PluginEngine;
 export interface BlockRef { date: string; key: string }
 export interface DaysRef { from: string; to: string }
+export interface EntryChipRef { date: string; entry: string }
 export interface Day { /* § Routes */ }
 export interface Block { /* § Routes */ }
 export type Edit = /* § Routes */;
-export interface ReadResult { /* § Tools, what a read gives */ }
-export interface WriteResult { date: string; version: string; entry: string; key?: string }
+export interface ReadResult { /* § Tools, what a read gives */ }   // days: ReadDay[]
+export interface WriteResult { date: string; version: string; entry: string; blocks: string[]; key?: string }
 ```
+
+and the answers' own shapes, each as its section gives it: `RangeEdit`, `DaysAnswer`, `EditAnswer`, `RouteProblem`
+(§ Routes) and `ReadDay` (§ Tools).
 
 `src/engine/engine.ts` and `src/view/view.ts` are typed by these, so the build fails when the code and the types part.
 nclite compiles its host against this file (`docs/plugins.md` § The seam number): that, with the seam its row pins, is
@@ -1147,11 +1194,19 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
 - `> ` carrying a quote on (`convert`, `src/view/editor-keys.ts`): `tests/view/dom-tree.test.ts` holds that `> ` is a marker,
   nothing holds what it does under a quote.
 - How the page measures on a real screen: the four faces reading at one size, a to-do's box on its line, a time on its
-  title's baseline or centred on a first line, the date in the margin staying in sight, the gap marker on the line under
-  a day, and a closed entry's two lines under compact days. `tests/view/type.test.ts` and `tests/view/touch.test.ts` hold
+  title's baseline or centred on a first line, the date in the margin staying in sight, Add a page at the end of the line
+  under a day, and a closed entry's two lines under compact days. `tests/view/type.test.ts` and `tests/view/touch.test.ts` hold
   the rules as written; no test lays them out. Checked by hand on the dev page (`npm run dev`) beside the mock-up
   (`docs/design/mockup/journal-layout.html`).
-- Compact days for a reader of the page: nothing says that an entry is closed, or that Enter opens it.
+- Compact days for a reader of the page: nothing says that an entry is closed, or that Enter opens it. To the eye, an
+  entry whose first block fits in two lines shows no sign of the blocks put away under it (the rule cuts a first block
+  to two lines and gives the rest no height: `&[data-days='compact']`, `src/view/css/sheet.css`).
+- A sent `entry` chip's ref (`{ date, entry }`, § References) given to `reveal`: `readReveal` (`src/view/reveal.ts`) does
+  not read it, so the view says it cannot show it (`journal.view.reveal.unknown`) where a `block` chip's ref is shown. No
+  test holds an entry chip's reveal.
+- The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and
+  shown as text by a renderer that has raw HTML turned off, and in any editor of the source. Nothing in this repo holds
+  how another app shows a day file.
 - A saved PDF's pages: `tests/view/pdf.test.ts` holds what is handed to `host.savePdf`; how the host lays it on pages is the
   host's (`docs/specification/plugin-patterns.md`).
 - Moving the notes out of the workspace, a lock, and a journal for more than one person (nclite PLAN, Out of Scope).

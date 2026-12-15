@@ -9,11 +9,11 @@ There are no runtime dependencies; Vite, TypeScript and `@types/node` are exact-
 ## Commands
 
 - `npm run build:plugin [-- --out <dir>]` writes the plugin folder (default `dist/plugin/journal`): `manifest.json`,
-  `view/journal.js` and `view/journal.css`, `engine/engine.js`, `words.json`, `skill.md` and `plugin.d.ts`. The same
-  input gives the same bytes.
+  `view/journal.js`, `view/journal.css` and the faces it declares in `view/fonts/` (each family's licence beside them),
+  `engine/engine.js`, `words.json`, `skill.md`, `plugin.d.ts` and `vendored.json`. The same input gives the same bytes.
 - `npm run dev` runs the Journal on its own at http://127.0.0.1:5193/: the real view and engine over `dev/data/`
   (gitignored, filled from the sample days on the first start; delete it to start again), with switches for its own
-  colours or a bot's, light or dark, the page's serif (the faces a Mac has), and a wide or narrow pane (`dev/server.ts`, `dev/host.ts`). Never shipped.
+  colours or a bot's, light or dark, a Mac's serif in place of Literata (it shows only while Literata is the font chosen in the Journal's own settings), and a wide pane, a 420px one or a 400px one (`dev/server.ts`, `dev/host.ts`, `dev/index.html`). Never shipped.
 - `npm test` and `npm run check` (`tsc --noEmit`).
 - `npm run sync:nclite -- <nclite checkout>` copies nclite's markdown parser and plugin contract into `src/vendor/`,
   byte for byte, with a `SHA256.json` beside each copy (`bin/sync-nclite.ts`).

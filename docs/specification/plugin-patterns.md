@@ -90,9 +90,13 @@ host can provide it once. It is not code to copy. Paths are in this repo; `docs/
 ## Fonts
 
 1. **The need.** A plugin's page, and its PDFs, read the same on every device, in the plugin's own type.
-2. **What we built.** Literata (OFL), roman and italic, in `src/view/fonts/` with its licence; the `@font-face` rules in
-   `src/view/fonts.css`, put at the top of the built sheet by `shipFonts` (`bin/build-plugin.ts`); `view.fonts` in the
-   manifest (`FONTS`, `src/manifest.ts`); the face first in `--journal-serif`. Test: `tests/build.test.ts`.
+2. **What we built.** Three families, all OFL, in `src/view/fonts/`, each with its licence text: Figtree, Bricolage
+   Grotesque, and Literata (roman and italic). The `@font-face` rules are in `src/view/fonts.css`, put at the top of the
+   built sheet by `shipFonts` (`bin/build-plugin.ts`), which also copies the files and the licences to `view/fonts/`;
+   `view.fonts` in the manifest is `FONTS`, the licences `FONT_LICENCES` (`src/manifest.ts`). The person chooses the
+   face (`FACES`, `src/view/options.ts`), and each choice puts its family first in the page's stacks
+   (`src/view/css/root.css`, by the root's `data-face`); one of the four choices is the host's own font. Tests:
+   `tests/build.test.ts`, `tests/view/type.test.ts`.
 3. **What the host should provide.** What nclite now does: `view.fonts` in the manifest, each face served from the
    plugin's folder, checked (`wOF2`, `FONT_BYTES`), and loaded before a PDF is made. The host's `--host-font` is only a
    suggestion for a plugin with no faces.
