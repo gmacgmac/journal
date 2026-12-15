@@ -150,6 +150,7 @@ docs:
     - { path: "dev/overlay-scroll/**", kind: not-docs }  # nclite's scrollbar, copied unchanged for the dev page
     - { path: "tests/fixtures/**", kind: not-docs }      # sample day files
     - { path: "dist/**", kind: generated }               # build output
+    - { path: "docs/handover/**", kind: history }        # notes handed to nclite: true as of their date
     - { path: "node_modules/**", kind: not-docs }
   # Before changing a file that matches `path`, read each of `read` (a file, or a file § heading).
   read-first: []

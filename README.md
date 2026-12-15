@@ -15,8 +15,8 @@ There are no runtime dependencies; Vite, TypeScript and `@types/node` are exact-
   (gitignored, filled from the sample days on the first start; delete it to start again), with switches for its own
   colours or a bot's, light or dark, the page's serif (the faces a Mac has), and a wide or narrow pane (`dev/server.ts`, `dev/host.ts`). Never shipped.
 - `npm test` and `npm run check` (`tsc --noEmit`).
-- `npm run sync:markdown -- <path to nclite's shared/markdown>` copies nclite's markdown parser into
-  `src/vendor/markdown/`, byte for byte, with a `SHA256.json` that nclite's test compares against its own copy.
+- `npm run sync:nclite -- <nclite checkout>` copies nclite's markdown parser and plugin contract into `src/vendor/`,
+  byte for byte, with a `SHA256.json` beside each copy (`bin/sync-nclite.ts`).
 
 ## Layout
 
