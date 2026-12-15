@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { buildPlugin } from '../bin/build-plugin.ts';
+import { FONTS, FONT_LICENCES } from '../src/manifest.ts';
 import { FONT_BYTES } from '../src/vendor/plugin-host/plugin-host.ts';
 import ts from 'typescript';
 import { COPIES, MANIFEST, sha256, vendoredOf } from '../bin/sync-nclite.ts';
@@ -11,7 +12,8 @@ import { COPIES, MANIFEST, sha256, vendoredOf } from '../bin/sync-nclite.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PARTS = [
 	'engine/engine.js', 'manifest.json', 'plugin.d.ts', 'skill.md', 'vendored.json',
-	'view/fonts/OFL-literata.txt', 'view/fonts/bricolage-grotesque-latin-wght-normal.woff2', 'view/fonts/figtree-variable.woff2',
+	'view/fonts/OFL-bricolage-grotesque.txt', 'view/fonts/OFL-figtree.txt', 'view/fonts/OFL-literata.txt',
+	'view/fonts/bricolage-grotesque-latin-wght-normal.woff2', 'view/fonts/figtree-variable.woff2',
 	'view/fonts/literata-latin-wght-italic.woff2', 'view/fonts/literata-latin-wght-normal.woff2',
 	'view/journal.css', 'view/journal.js', 'words.json',
 ];
@@ -97,7 +99,18 @@ describe('the plugin folder', () => {
 				assert.ok(['font-family', 'src', 'font-weight', 'font-style', 'font-display', 'unicode-range'].includes(d), d);
 			}
 		}
-		assert.ok(fs.existsSync(path.join(a, 'view/fonts/OFL-literata.txt')), 'the licence beside its faces');
+	});
+
+	it('ships the licence text of every family it ships, beside the faces: the OFL asks that it goes wherever they go', () => {
+		assert.ok(FONT_LICENCES.length > 0);
+		for (const name of FONT_LICENCES) {
+			const shipped = fs.readFileSync(path.join(a, 'view/fonts', name));
+			assert.ok(shipped.equals(fs.readFileSync(path.join(ROOT, 'src/view/fonts', name))), `${name}, byte for byte`);
+			assert.match(shipped.toString('utf8'), /SIL OPEN FONT LICENSE/i, name);
+		}
+		// Each face the manifest lists has its family's licence in the folder: a family is the first word of both names.
+		const families = (names: readonly string[], cut: (n: string) => string) => [...new Set(names.map((n) => cut(n).split('-')[0]!))].sort();
+		assert.deepEqual(families(FONT_LICENCES, (n) => n.replace(/^OFL-|\.txt$/g, '')), families(FONTS, (n) => n));
 	});
 
 	it('the manifest names the files the folder holds', () => {

@@ -5,33 +5,10 @@
 // same two measures the day's columns use.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { readStylesheet, withoutComments } from './css.ts';
+import { inside, readStylesheet, valuesOf, withoutComments } from './css.ts';
 
 const CSS = withoutComments(readStylesheet());
 const NARROW = '@container journal (max-width: 559px)';
-
-/** The text inside the braces that open at `at`. */
-function inside(css: string, at: number): string {
-	const open = css.indexOf('{', at);
-	let depth = 0;
-	for (let i = open; i < css.length; i += 1) {
-		if (css[i] === '{') depth += 1;
-		else if (css[i] === '}' && --depth === 0) return css.slice(open + 1, i);
-	}
-	throw new Error('unclosed block');
-}
-
-/** Each rule of a block without nested blocks: its selectors and its declarations. */
-function rules(block: string): { selectors: string[]; decls: Map<string, string> }[] {
-	return [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-		selectors: m[1]!.split(',').map((s) => s.trim().replace(/\s+/g, ' ')),
-		decls: new Map(m[2]!.split(';').map((d) => d.split(':')).filter((d) => d.length >= 2).map(([k, ...v]) => [k!.trim(), v.join(':').trim()])),
-	}));
-}
-
-/** Every value `selector` is given `property` in `block`. */
-const valuesOf = (block: string, selector: string, property: string) =>
-	rules(block).filter((r) => r.selectors.includes(selector) && r.decls.has(property)).map((r) => r.decls.get(property)!);
 
 const narrow = inside(CSS, CSS.indexOf(NARROW));
 const wide = CSS.replace(narrow, '');

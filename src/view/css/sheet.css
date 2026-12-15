@@ -1,4 +1,9 @@
 .journal {
+	/* The options' control in the toolbar (`createToolbar`, toolbar.ts) is its cog alone, centred in the button and in
+	   the muted ink, as the mock-up draws it. */
+	.toolbar .options { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; color: var(--journal-app-muted); }
+	.toolbar .options:hover { color: var(--journal-app-ink); }
+
 	/* ─── The page ──────────────────────────────────────────────────────────────
 	   The pane is the page (GM, 2026-12-15): the scroll area is the page's ground and the writing one centred column on
 	   it. Past the last day only `--journal-end`, and the room the writing bar needs while it is up (161: a fixed room
@@ -27,27 +32,32 @@
 	.day-num { font-size: calc(26px * var(--journal-scale)); font-weight: 600; line-height: 0.95; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--journal-date-ink); }
 	.day-wd { margin-right: -0.08em; font-size: calc(11px * var(--journal-scale)); font-weight: 600; line-height: 1.45; letter-spacing: 0.08em; text-transform: uppercase; color: var(--journal-ink-soft); }
 	.today .day-wd { color: var(--journal-second); }
-	/* Remove this day: at the end of the date line, quiet until the day is pointed at; it takes no room, so nothing moves. */
-	.day-remove {
-		position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px;
-		padding: 4px 8px; font: calc(0.8 * var(--journal-rem))/1 var(--journal-font); color: var(--journal-chrome-soft);
-		background: var(--journal-page); border: 0; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 120ms, color 120ms;
+	/* By the date (`.day-marks`, days.ts): Add this day to chat, then Remove this day, at the end of the date line, quiet
+	   until the date is pointed at; they take no room, so nothing moves. */
+	.day-marks { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 2px; }
+	.day-marks > button {
+		display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font: calc(0.8 * var(--journal-rem))/1 var(--journal-font);
+		color: var(--journal-chrome-soft); background: var(--journal-page); border: 0; border-radius: 6px; cursor: pointer; opacity: 0;
+		transition: opacity 120ms, color 120ms;
 	}
-	.day-remove .icon { display: block; }
-	/* Only on the date, and quiet there: it comes up fully only when pointed at itself. */
-	.day > header:hover .day-remove { opacity: var(--journal-hint); }
-	.day-remove:hover, .day-remove:focus-visible { opacity: 1; }
-	.day-remove:hover { color: var(--journal-warn); background: var(--journal-hover); }
-	.day-remove:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
-	/* With no hover (a phone, a tablet), a tap on the date shows it (`revealed`, journal.ts), and a tap there again, or
-	   on another day's, puts it away: on every day at once it was too much (GM, 2026-11-19). A finger's sticky :hover must
-	   not show it either. */
+	.day-marks .icon { display: block; }
+	/* Only on the date, and quiet there: each comes up fully only when pointed at itself. */
+	.day > header:hover .day-marks > button { opacity: var(--journal-hint); }
+	.day > header .day-marks > button:is(:hover, :focus-visible) { opacity: 1; }
+	.day-marks > button:hover { color: var(--journal-chrome-ink); background: var(--journal-hover); }
+	.day-marks > .day-remove:hover { color: var(--journal-warn); }
+	.day-marks > button:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
+	/* With no hover (a phone, a tablet), a tap on the date shows them (`revealed`, journal.ts), and a tap there again, or
+	   on another day's, puts them away: on every day at once it was too much (GM, 2026-11-19). A finger's sticky :hover
+	   must not show them either. */
 	@media (hover: none) {
-		.day > header .day-remove, .day > header:hover .day-remove { opacity: 0; pointer-events: none; }
-		/* Shown when revealed, and whenever a keyboard has focused it: a destructive control is never focused unseen. */
-		.day.revealed > header .day-remove, .day > header .day-remove:focus-visible { opacity: 1; pointer-events: auto; }
+		.day > header .day-marks > button, .day > header:hover .day-marks > button { opacity: 0; pointer-events: none; }
+		/* Shown when revealed, and whenever a keyboard has focused one: a control is never focused unseen. */
+		.day.revealed > header .day-marks > button, .day > header .day-marks > button:focus-visible { opacity: 1; pointer-events: auto; }
 		.day-remove span { display: none; }
 	}
+	/* Add to chat, on an entry and by a date, is offered only where the host's chat can take it (`canStage`, chips.ts). */
+	&:not([data-chat]) .to-chat { display: none; }
 
 	/* THE DATE IN THE MARGIN (`data-dates`, options.ts): the day is two columns, the date in the first and everything
 	   else following the second by itself. A pane under 560px has no room for a margin and keeps the line, whatever is
@@ -60,12 +70,13 @@
 			.day.broken > header { grid-row: span 2; }
 			.day-line { display: none; }
 			.day-rail { display: flex; }
-			/* Under the weekday, as its icon alone: the margin has no room for its words. */
-			.day-remove { right: auto; left: 50%; top: 100%; margin-top: 4px; transform: translateX(-50%); padding: 4px; }
+			/* Under the weekday, side by side, each its icon alone: the margin has no room for words. */
+			.day-marks { right: auto; left: 50%; top: 100%; margin-top: 4px; transform: translateX(-50%); }
+			.day-marks > button { padding: 4px; }
 			.day-remove span { display: none; }
 			/* A day with no page is still one line: the way to start it stands where its writing will. */
 			.day.gap:not(.drafting) > header { position: static; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
-			.day.gap .add-entry { justify-self: start; margin-left: -8px; }
+			.day.gap > header .add-entry { justify-self: start; margin-left: -8px; }
 			.add-zone { left: calc(var(--journal-rail) + var(--journal-rail-gap) - 8px); }
 		}
 	}
@@ -73,41 +84,17 @@
 	/* A day with no page is one line: the date, quiet, and the way to start it at the end of the line. */
 	.day.gap > header { margin-bottom: 0; }
 	.day.gap :is(.day-line, .day-num) { color: var(--journal-ink-soft); }
-	.day.gap .add-entry { margin: 0 0 0 auto; opacity: 0; }
+	.day.gap > header .add-entry { margin: 0 0 0 auto; opacity: 0; }
 	.sheet[data-view='day']:has(> .day.gap:not(.drafting)) { cursor: text; }
 	/* Today, a day alone in Day, or one being started: its date in the date ink, as a day with a page wears it. */
 	:is(.day.gap.today, .sheet[data-view='day'] .day.gap, .day.gap.drafting) :is(.day-line, .day-num) { color: var(--journal-date-ink); }
 	/* Start today's page: unseen until the day's place is pointed at, then faint, full only when pointed at itself, as
 	   every control that shows on hover is. Alone in Day, the page is the place, so it is always faintly there. */
-	.day.gap:hover .add-entry, .day.gap:focus-within .add-entry, .sheet[data-view='day'] .day.gap .add-entry { opacity: var(--journal-faint); }
-	.day.gap .add-entry:hover, .day.gap .add-entry:focus-visible { opacity: 1; }
-	@media (hover: none) { .day.gap .add-entry { opacity: var(--journal-hint); } }
-	.day.gap.drafting .add-entry { display: none; }
+	.day.gap:hover > header .add-entry, .day.gap:focus-within > header .add-entry, .sheet[data-view='day'] .day.gap > header .add-entry { opacity: var(--journal-faint); }
+	.day.gap > header .add-entry:hover, .day.gap > header .add-entry:focus-visible { opacity: 1; }
+	@media (hover: none) { .day.gap > header .add-entry { opacity: var(--journal-hint); } }
+	.day.gap.drafting > header .add-entry { display: none; }
 	.day.gap.drafting > header { margin-bottom: 12px; }
-
-	/* Between two days that are not next to each other: a page to add in them. It sits on the line under the day above
-	   and takes no room. Quiet until pointed at (GM, 2026-11-19): a faint plus; its words fade in on hover, already in
-	   their place, so nothing moves. Its strengths are mixed into its colour, not set as opacity, so its ground stays
-	   whole: the line stops for what shows and runs on under what is unseen. Always shown for a keyboard or a finger. */
-	.gap-marker {
-		position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; height: 24px; margin: -12.5px 0 -11.5px;
-		font: calc(0.8 * var(--journal-rem))/1.3 var(--journal-font);
-	}
-	.gap-add {
-		display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer;
-		color: color-mix(in oklab, var(--journal-chrome-soft) calc(var(--journal-faint) * 100%), var(--journal-page)); transition: color 120ms;
-	}
-	.gap-add .icon { border-radius: 50%; background: var(--journal-page); box-shadow: 0 0 0 4px var(--journal-page); }
-	.gap-label { opacity: 0; transition: opacity 120ms; }
-	.gap-marker:hover .gap-add { color: color-mix(in oklab, var(--journal-chrome-soft) calc(var(--journal-hint) * 100%), var(--journal-page)); background: var(--journal-page); }
-	.gap-marker:hover .gap-label, .gap-add:focus-visible .gap-label { opacity: 1; }
-	.gap-add:focus-visible { color: var(--journal-chrome-ink); background: var(--journal-page); outline: 2px solid var(--journal-ring); outline-offset: 1px; }
-	.gap-marker .gap-add:hover { color: var(--journal-chrome-ink); background: var(--journal-hover); }
-	.gap-add:hover .icon { background: none; box-shadow: none; }
-	@media (hover: none) {
-		.gap-add { color: var(--journal-chrome-soft); background: var(--journal-page); }
-		.gap-label { opacity: 1; }
-	}
 
 	/* The foot of the running journal, while older pages are left to read. */
 	.feed-end { display: flex; justify-content: center; padding-top: 24px; }
@@ -130,7 +117,7 @@
 	   One left edge: an entry's title, then its writing. Blocks stay one flat list, so a live update never has to
 	   regroup them, and the rhythm is all margins: more room between entries (`--journal-entry-gap`) than inside one,
 	   and a title close over its writing. Each gap is less the 1px of padding the two blocks either side of it carry. */
-	.entries { display: flow-root; min-width: 0; font: var(--journal-size)/var(--journal-leading) var(--journal-face); }
+	.entries { position: relative; display: flow-root; min-width: 0; font: var(--journal-size)/var(--journal-leading) var(--journal-face); }
 	.block { margin: 0 -8px; padding: 1px 8px; border-radius: 4px; cursor: text; }
 	.block:hover { background: var(--journal-hover); }
 	.block:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
@@ -153,7 +140,7 @@
 	.title { flex: 1; min-width: 0; font-family: var(--journal-title-face); font-size: calc(var(--journal-title-scale) * 1em); font-weight: 600; color: var(--journal-ink); text-wrap: balance; }
 	/* A time is a note at the line's end: small, in the labels' face and the second colour. Weight 500 (GM, 2026-11-23):
 	   small coloured figures at 400 read thin on light paper. */
-	.time { order: 1; flex: none; font: 500 calc(12px * var(--journal-scale))/1.4 var(--journal-label); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--journal-second); }
+	.time { order: 2; flex: none; font: 500 calc(12px * var(--journal-scale))/1.4 var(--journal-label); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--journal-second); }
 	.time[hidden] { display: none; }
 	/* An entry with no title: its time floats at the end of its writing's first line and is centred on that line by the
 	   line's own height (`1lh`, and the block's 1px over and under), so the writing keeps the one left edge and runs

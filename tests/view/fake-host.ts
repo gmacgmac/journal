@@ -3,7 +3,7 @@
 // first, problems with a status), with real keys and offsets from `src/format/`, and a store held in a map. Every call is
 // recorded, and each answer can be changed.
 import { word } from '../../src/engine/words.ts';
-import { dateTitle, daysBetween, keyedBlocks, localToday } from '../../src/format/index.ts';
+import { dateHeading, dateTitle, daysBetween, keyedBlocks, localToday } from '../../src/format/index.ts';
 import type { Day, Edit } from '../../src/seam-types.ts';
 import { plan, undoOf, version } from '../../src/store/index.ts';
 import type { Chip, ConfirmAsk, PluginEvent, PluginHost, Ref } from '../../src/vendor/plugin-host/plugin-host.ts';
@@ -50,12 +50,12 @@ export function fakeHost() {
 
 	/** Saves an edit by the engine's own rules (`plan`), so the view meets the answers and refusals the real one gives. */
 	function save(e: Edit): Response {
-		if (e.op === 'entry') return json({ title: 'not in this fake', status: 400, code: 'unreadable' }, 400);
 		const text = files.get(e.date) ?? null;
 		const done = plan(e.date, text, e);
 		if (!done.ok) return json({ title: word(done.say, done.vars), status: done.status, code: done.code, day: dayOf(e.date) }, done.status);
 		files.set(e.date, done.text);
-		return json({ day: dayOf(e.date), undo: undoOf(e.date, text ?? '', done.text) });
+		// A page this edit made is undone back to a bare page, as the store undoes it (`planEdit`).
+		return json({ day: dayOf(e.date), undo: undoOf(e.date, text ?? `${dateHeading(e.date)}\n`, done.text) });
 	}
 
 	const host: PluginHost = {

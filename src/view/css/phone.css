@@ -5,12 +5,14 @@
 		   margin is drawn only from 560px (sheet.css), so the writing has the pane's whole width. */
 		.paper { --journal-edge: 18px; --journal-end: 24px; }
 		.journal-tools { padding: 8px 12px; }
-		/* A finger needs the whole control: Add an entry's room starts under the last entry and runs on past the line
-		   under the day, into the next day's own room, never up over the writing. */
-		.add-zone { height: var(--journal-tap); bottom: calc(var(--journal-day-pad) - var(--journal-tap)); }
-		/* The handle to move an entry, at the end of its title's line: there is no margin to hold it, and an entry that
-		   has one has no time there. */
-		.drag-handle, .has-title .drag-handle { left: auto; right: -6px; top: 1px; height: calc(var(--journal-title-scale) * var(--journal-line)); }
+		/* A finger needs the whole control: the line under a day takes a press as high as a control is, half over the
+		   line and half under, and never more than the room a day keeps either side of it. */
+		.add-zone { height: min(var(--journal-tap), calc(2 * var(--journal-day-pad))); }
+		/* The handle to move an entry ends its title's line, after + time: there is no margin to hold it. It is in the
+		   line's flow there, so it takes its own room and covers nothing. */
+		.drag-handle, .has-title .drag-handle { position: static; order: 3; align-self: flex-start; height: calc(var(--journal-title-scale) * var(--journal-line)); margin: 0 -6px 0 -10px; }
+		/* The plus between two entries, in the page's side room, which is all the room there is. */
+		.entry-head > .entry-insert { left: -18px; width: 16px; }
 		/* A finger's reach: every control of the two bars, and Add an entry, at least --journal-tap high. */
 		.toolbar button, .toolbar input, .bar button, .bar-link input, .add-entry, .gap-add, .feed-more { min-height: var(--journal-tap); }
 		/* A narrow pane: the toggle keeps both views, closer set (GM, 2026-11-20: one name alone read as a broken toggle), and
@@ -22,7 +24,7 @@
 		.view-opt { min-width: 0; padding: 3px 9px; }
 		.add-words { display: none; }
 		.add-page { min-width: var(--journal-tap); justify-content: center; padding: 4px; }
-		.toolbar .pdf { min-width: var(--journal-tap); justify-content: center; padding: 4px; }
+		.toolbar .pdf, .toolbar .options { min-width: var(--journal-tap); justify-content: center; padding: 4px; }
 		.day-nav [data-nav='prev'], .day-nav [data-nav='next'] { min-width: 36px; }
 		.toolbar .day-pick { width: 6.8em; }
 		.bar button { min-width: var(--journal-tap); }

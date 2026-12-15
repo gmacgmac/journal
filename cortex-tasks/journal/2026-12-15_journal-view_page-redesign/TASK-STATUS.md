@@ -43,7 +43,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | # | ID | Wave | Model | Own worktree | Persona | Task | Status | Notes |
 |---|-----|------|-------|--------------|---------|------|--------|-------|
 | 1 | FE_01 | 1 | strong | no | Editorial product designer who codes — the writing leads and the date is a signpost; nothing is a pixel off its line, in any face, size or mode. | [The page: layout, type and faces](./FE_01_page-layout-and-type.md) | Completed | Two requests block shipping: the two new licences in the build, and a cog for the options' control (it reads "Settings") |
-| 2 | FE_02 | 2 | strong | no | Interaction designer for writing tools — a control appears where the hand already is, takes no room when idle, and works the same from the keyboard and on a phone. | [Adding and editing in place](./FE_02_adding-and-editing-in-place.md) | Pending | |
+| 2 | FE_02 | 2 | strong | no | Interaction designer for writing tools — a control appears where the hand already is, takes no room when idle, and works the same from the keyboard and on a phone. | [Adding and editing in place](./FE_02_adding-and-editing-in-place.md) | Completed | FE_01-R1 to R4 handled. Two things for the owner: an entry goes to the chat as one chip for each block, and the contract has no sign of a chat with nowhere to stage |
 | 3 | FMT_03 | 3 | strong | no | File-format engineer — a person's file stays theirs: readable anywhere, valid without the app, and never rewritten behind their back. | [Stored entry ids](./FMT_03_stored-entry-ids.md) | Pending | |
 | 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Pending | |
 | 5 | FE_05 | 5 | strong | no | Plugin engineer on a host contract — use what the host gives, exactly as documented, and keep working on a host that gives less. | [The app's header and cog](./FE_05_app-header-and-cog.md) | Blocked | Waits on nclite's `2026-12-15_botvolt-app_plugin-pane-header-and-appearance` and a re-vendor |
@@ -83,10 +83,15 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 
 | Request | From | Need | Routed to | Status |
 |---------|------|------|-----------|--------|
-| FE_01-R1 | FE_01 | `bin/build-plugin.ts` (`shipFonts`), `tests/build.test.ts`, `docs/specification/plugin.md` § The look — ship the two new faces' OFL texts in the built folder; blocking | FE_02 (files granted by the planner) | Open |
-| FE_01-R2 | FE_01 | `src/view/icons.ts`, `src/view/toolbar.ts`, `words/words.json` — a cog icon for the options control in place of the word; blocking | FE_02 | Open |
-| FE_01-R3 | FE_01 | `src/view/css/drag.css` — seat the drag handle in the 22px gutter; the lifted copy in the chosen face | FE_02 | Open |
-| FE_01-R4 | FE_01 | `dev/index.html` — the Serif switch no longer fits; add a 400px width | FE_02 (file granted by the planner) | Open |
+| FE_01-R1 | FE_01 | `bin/build-plugin.ts` (`shipFonts`), `tests/build.test.ts`, `docs/specification/plugin.md` § The look — ship the two new faces' OFL texts in the built folder; blocking | FE_02 (files granted by the planner) | Done |
+| FE_01-R2 | FE_01 | `src/view/icons.ts`, `src/view/toolbar.ts`, `words/words.json` — a cog icon for the options control in place of the word; blocking | FE_02 | Done |
+| FE_01-R3 | FE_01 | `src/view/css/drag.css` — seat the drag handle in the 22px gutter; the lifted copy in the chosen face | FE_02 | Done |
+| FE_01-R4 | FE_01 | `dev/index.html` — the Serif switch no longer fits; add a 400px width | FE_02 (file granted by the planner) | Done |
+| FE_02-R1 | FE_02 | `src/view/css/root.css` — move the cog's two `.toolbar .options` rules there from the top of `sheet.css` | FE_05 | Open |
+| FE_02-R2 | FE_02 | `docs/specification/plugin.md` § References, § Routes, § Words, § Not covered — four claims stale (who makes block and days chips; `range` as an undo only; two mentions of the gap marker) | VERIFY_01 (doc audit) | Open |
+| FE_02-R3 | FE_02 | `src/view/specs.ts` (`timeSwitch`, `headingSpec`) or `src/view/editor.ts` (`act`) — the bar's Add time on a saved untimed entry shows a time that cannot be typed in | FMT_03 (`editor.ts` granted by the planner) | Open |
+| FE_02-R4 | FE_02 | `dev/host.ts` (`dress`), `dev/dev.css` — take the Serif switch out; hold the 400px width with the others | FE_05 (`dev/dev.css` granted by the planner) | Open |
+| FE_02-O1 | FE_02 | One chip for a whole entry: a `resolve` kind for an entry, named by its stored id, declared in the manifest; the page's entry mark stages that one chip in place of one per block | API_04 (`src/engine/resolve.ts`, `src/format/chips.ts`, `src/view/chips.ts`, `src/view/days.ts`, `tests/resolve.test.ts`, `tests/view/**` granted by the planner) | Open |
 | FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Open |
 | FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Open |
 
@@ -108,8 +113,13 @@ _Notes:_ Gates green (321 tests, `tsc`, the build). Seen on the dev page beside 
 ---
 
 ### FE_02: Adding and editing in place
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed  
+_Notes:_ Gates green (350 tests, `tsc`, the build). Each control tried on the dev page, by pointer, by keys and with no hover; what was not seen is listed in the task file. Full notes, requests and open items: the task file.
+- **The routed requests**: FE_01-R1 (the three licences ship; a test holds it), R2 (a cog, the word gone), R3 (the handle inside the gutter; the lifted copy in the chosen face) and R4 (the dev page's switch relabelled, a 400px width) are done. R4's switch can only be taken out with `dev/host.ts`.
+- **No engine file changed.** An entry between two others is one `range` edit (exact bytes in front of the next entry's heading), so one undo; `entry` then `move` would have been two. An entry's Add to chat is the `block` chips of its writing, since `resolve` answers no entry.
+- **For FMT_03 and API_04**: an entry put between two others is written with no id marker (a `range` carries the view's bytes), which D16 allows; the view finds it again by where it starts (`entryDraft`'s `landing`). A stored id would let one chip name a whole entry: open item 1 in the task file.
+- **For FE_05**: the Journal's own toolbar now ends in a cog (`[data-options]`); `canStage` (`src/view/chips.ts`) is where a host with no chat is told apart; a day's and an entry's Add to chat are on the page, so the header needs none.
+- **For VERIFY_01**: four claims outside § The view want the doc audit (the task file's Requests, 2); the bar's Add time leaves a time that cannot be typed in on an entry that already exists (Requests, 3).
 
 ---
 

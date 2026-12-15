@@ -5,6 +5,8 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Journal (dev)</title>
 	<link rel="stylesheet" href="./dev.css">
+	<!-- A third pane width beside dev.css's two: 400px, the narrowest the page is checked at. -->
+	<style>.dev-pane[data-width='400'] { flex: 0 0 400px; }</style>
 </head>
 <body>
 	<header class="dev-bar">
@@ -27,10 +29,11 @@
 			<label><input type="radio" name="mode" value="dark"> Dark</label>
 		</fieldset>
 		<fieldset>
-			<legend>Serif</legend>
-			<select name="serif" aria-label="The page's serif">
-				<option value="">Literata (now)</option>
-				<option value="'Iowan Old Style', serif">Iowan Old Style (before)</option>
+			<!-- Shows only while the font chosen in the Journal's own settings (the cog) is Literata: it stands in for that face alone. -->
+			<legend>In place of Literata</legend>
+			<select name="serif" aria-label="A serif in place of Literata, while Literata is the font chosen">
+				<option value="">Literata itself</option>
+				<option value="'Iowan Old Style', serif">Iowan Old Style</option>
 				<option value="Charter, 'Bitstream Charter', serif">Charter</option>
 				<option value="ui-serif, 'New York', serif">New York (Safari and the desktop app only)</option>
 				<option value="Palatino, 'Palatino Linotype', serif">Palatino</option>
@@ -43,6 +46,7 @@
 			<legend>Width</legend>
 			<label><input type="radio" name="width" value="wide" checked> Wide</label>
 			<label><input type="radio" name="width" value="narrow"> Narrow (420px pane)</label>
+			<label><input type="radio" name="width" value="400"> 400px pane</label>
 		</fieldset>
 	</header>
 	<main class="dev-stage">

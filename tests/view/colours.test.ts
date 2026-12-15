@@ -115,7 +115,9 @@ describe('the Journal’s colours (worked out from the stylesheet source, as a b
 		const own = (p: string) => p.startsWith('--journal-') || p.startsWith('--dp-');
 		const strangers = reads.filter((p) => !own(p) && !host.has(p));
 		assert.deepEqual(strangers, []);
-		const unset = reads.filter((p) => p.startsWith('--journal-') && !TOKENS.has(p) && p !== '--journal-bar-h');
+		// A token is declared on the root; a control's own state (how strongly it shows) is declared on the control.
+		const set = new Set([...CSS.matchAll(/[\s;{](--journal-[\w-]+)\s*:/g)].map((m) => m[1]!));
+		const unset = reads.filter((p) => p.startsWith('--journal-') && !TOKENS.has(p) && !set.has(p) && p !== '--journal-bar-h');
 		assert.deepEqual(unset, [], 'every own property it reads is one it declares (the bar height is set by the view)');
 		const declaresHost = [...TOKENS.keys()].filter((p) => !own(p));
 		assert.deepEqual(declaresHost, [], 'it declares no host property');

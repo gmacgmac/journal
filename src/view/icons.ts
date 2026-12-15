@@ -15,6 +15,11 @@ const ICONS = {
 	// A page with its corner turned and an arrow down: a document saved.
 	pdf: ['M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z', 'M14 3v5h5', 'M12 11v6', 'M9 14l3 3 3-3'],
 	trash: ['M4 7h16', 'M9 7V4.5h6V7', 'M6 7l1 13h10l1-13', 'M10 11v5.5', 'M14 11v5.5'],
+	// A cog: eight square teeth round a wheel (its outline, from a rim of 6.4 units to tips at 9.4), and its hub.
+	cog: [
+		'M10.61 5.75L10.77 2.68L13.23 2.68L13.39 5.75A6.4 6.4 0 0 1 15.44 6.6L17.72 4.54L19.46 6.28L17.4 8.56A6.4 6.4 0 0 1 18.25 10.61L21.32 10.77L21.32 13.23L18.25 13.39A6.4 6.4 0 0 1 17.4 15.44L19.46 17.72L17.72 19.46L15.44 17.4A6.4 6.4 0 0 1 13.39 18.25L13.23 21.32L10.77 21.32L10.61 18.25A6.4 6.4 0 0 1 8.56 17.4L6.28 19.46L4.54 17.72L6.6 15.44A6.4 6.4 0 0 1 5.75 13.39L2.68 13.23L2.68 10.77L5.75 10.61A6.4 6.4 0 0 1 6.6 8.56L4.54 6.28L6.28 4.54L8.56 6.6A6.4 6.4 0 0 1 10.61 5.75z',
+		'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
+	],
 } as const;
 
 export type IconName = keyof typeof ICONS;

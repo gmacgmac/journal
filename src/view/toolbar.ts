@@ -1,7 +1,7 @@
 // The bar over the page, one row at every width: which view (one toggle, the view shown filled in the accent; a press
 // switches to the other, and on a wide bar a press on the other's name goes there); in Day, the day shown, the days either
 // side and the way back to today; Add a page (a plus and "Page"), which asks which day; Save as PDF…, when the host can
-// save one; and the Journal's own options (`options.ts`). Drawn once per mount; `show` brings it in line with the
+// save one; and the Journal's own options (`options.ts`), a cog. Drawn once per mount; `show` brings it in line with the
 // place. It says what the person asked for through `actions` and decides nothing itself.
 import { shortDate } from './dates.ts';
 import { icon } from './icons.ts';
@@ -52,7 +52,7 @@ export function createToolbar(actions: ToolbarActions): Toolbar {
 	const pdf = actions.pdf === undefined ? null : el('button', [icon('pdf'), el('span', [say('journal.view.pdf.short')], { class: 'add-words' })], {
 		type: 'button', 'data-pdf': '', class: 'pdf', 'aria-label': say('journal.view.pdf.button'), title: say('journal.view.pdf.button'), 'aria-haspopup': 'dialog',
 	});
-	const options = el('button', [say('journal.view.options.short')], {
+	const options = el('button', [icon('cog')], {
 		type: 'button', 'data-options': '', class: 'options', 'aria-label': say('journal.view.options.button'), title: say('journal.view.options.button'), 'aria-haspopup': 'dialog',
 	});
 	const bar = el('nav', pdf === null ? [views, dayNav, add, options] : [views, dayNav, add, pdf, options], {

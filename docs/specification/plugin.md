@@ -535,13 +535,13 @@ module-level variable holds a day, a session, a listener or a timer, so two moun
 - **Journal**, the running journal, newest first: today, always, then only the days that have a page (GM, 2026-11-09: no
   row per empty day). The recent days, today and the six before it (`RECENT_DAYS`, `recentDays`), are read at once; older
   pages `PAGE_BATCH` (10) at a time from `GET pages`, read on as the person nears the foot, or with Earlier pages
-  (`src/view/feed.ts`). Today with no page is one line: its date, named Today, and Start today's page, unseen until that line is pointed at (`.day.gap .add-entry`). A page left with only its date line (its last entry deleted, or the day removed) is that line too: it has no page (`hasPage`). Between two days
-  that are not next to each other, a gap marker offers only Add a page (a plus and its
-  words; no count of the days, GM 2026-11-09): one day between, that day at once; more, a strip of those days, newest
+  (`src/view/feed.ts`). Today with no page is one line: its date, named Today, and Start today's page, unseen until that line is pointed at (`.day.gap > header .add-entry`); the line under it offers what every day's does (The line under a day, below). A page left with only its date line (its last entry deleted, or the day removed) is that line too: it has no page (`hasPage`). Where the next
+  day down is not the day before, the line under a day ends in Add a page (`gapAdd`, `layout`; a plus and "Page", no
+  count of the days, GM 2026-11-09): one day skipped, that day at once, and the control is named for it; more, a strip of those days, newest
   first, `STRIP_DAYS` (7) at most, then Other day… for the calendar held to the gap. A day not shown that gains a page, from anyone, is drawn in.
   Over the first day, and over each day in another month than the day above it, a line names the month and, only there,
-  the year (`monthLine`, `layout`, `src/view/feed.ts`); a line that is still right is kept through a relayout, as a gap
-  marker is.
+  the year (`monthLine`, `layout`, `src/view/feed.ts`); a line that is still right is kept through a relayout, as an
+  Add a page is.
 - **Day**, one day alone under its month's line (`drawDay`, `src/view/views.ts`), for a long day: `‹` and `›` step a day,
   the date opens the calendar, and Today comes back.
 
@@ -566,10 +566,12 @@ own".
 They are kept per bot on this device through `store`, under `options` (`readOptions`, `keepOptions`); a value that is
 missing, lost or not one on offer answers its default, each by itself. The root wears them as `data-face`, `data-dates`
 and `data-days` (`wearOptions`), which is all the stylesheet reads, so a choice shows at once and nothing is drawn again.
-The toolbar's control (`[data-options]`, named "Journal settings", `journal.view.options.button`; it reads "Settings",
-`journal.view.options.short`) opens them in the panel Save as PDF's choices use (`createOptions`, `DayPicker.panel`):
+The toolbar's control (`[data-options]`) is a cog (`cog`, `src/view/icons.ts`) with no word on it, named "Journal
+settings" for a reader of the page and as its hint (`journal.view.options.button`); it opens them in the panel Save as
+PDF's choices use (`createOptions`, `DayPicker.panel`):
 Font, Date and Days, each a radio group whose arrows move the choice. The panel stays open after a choice, to try
-another; a second press on the control closes it. Proven by `tests/view/options.test.ts`: "the first time: Figtree with
+another; a second press on the control closes it. Proven by `tests/view/options.test.ts`: "the toolbar’s control for
+them is a cog, with no word on it, named for a reader of the page", "the first time: Figtree with
 titles in Bricolage, the date in the margin, days open", "come back as they were kept", "a value that is missing or not
 one on offer answers its default, each by itself; a store that throws is ignored", "the root wears them from the first
 draw; a choice in the panel shows at once, is kept, and is worn by the next mount", "each option is a radio group: an
@@ -603,9 +605,9 @@ newest first".
 press switches to the other view, and a press on the other view's name goes there), both names always shown and never
 wrapped (`.toolbar .views`, laid out in full so a host's button rules cannot stack them); in Day, the day's controls; Add a
 page, a flat plus (`src/view/icons.ts`) and "Page"; Save as PDF, its icon and "PDF"; and the Journal's own options,
-"Settings" (above). One row on a wide pane. On a narrow
+a cog (above). One row on a wide pane. On a narrow
 one (`src/view/css/phone.css`) Add a page and Save as PDF show their icons alone (named "Add a page" and "Save as PDF…"
-either way), and in Day the day's controls take a second row, centred under the first. CSS only, held by no test (§ Not
+either way), each as wide as a finger needs, as the cog is, and in Day the day's controls take a second row, centred under the first. CSS only, held by no test (§ Not
 covered).
 
 **The writing bar is one row at every width** (`src/view/draw.ts`, GM 2026-11-09): B, I, Link, To-do (icons), Add title, No
@@ -626,19 +628,89 @@ title sits. Nothing written, not even a title, saves nothing, with a time or wit
 off and opens the title, Add time puts it back" and "an entry with no time keeps the time’s place empty and hidden, and
 its title where every title sits".
 
-**The foot of a day** (`addZone`, `src/view/days.ts`): in the room under a day's last entry, over the line under the day and
-taking none of its own (`.add-zone`, `src/view/css/writing.css`), a faint + while the day is pointed at, and, once
-the pointer is in that room, **+ Entry** (`journal.view.add.entry`, no time; its title holds it) and **+ Entry with time**
-(`journal.view.add.timed`, the time now), each full only when pointed at itself and both at one faint strength until then. It
-is hidden while an entry is being written at the foot (the day is `drafting`, read from the page, so a save that patches the
-day brings it back). A day's page is made by Add a page and Start this page (and a press anywhere on a day with no page in
-Day), each opening an entry with no time (`entryDraft(…, false)`). Proven by the mount test above, and `tests/view/days.test.ts`
-"Add an entry comes back once a new entry is saved: the day is no longer drafting"; `tests/view/touch.test.ts` "Add an entry
-starts its words where an entry’s writing starts: at the left edge, and past the date’s margin where there is one" holds
-its place, as a rule of the stylesheet.
+**The line under a day** (`addZone`, `src/view/days.ts`; GM, 2026-12-15): what can be added to a day stands on the line
+under it and takes no room (`.add-zone`, `src/view/css/writing.css`). At rest it shows one faint plus at the writing's left
+edge, which is the first control's own. Pointing at the line, or focusing into it, shows **+ Entry**
+(`journal.view.add.entry`, no time; its title holds it), **an entry timed now**, whose label is the time itself and which
+gives the time it says (`tellTime`: told again each time the line is pointed at or focused; named "Add an entry at {time}",
+`journal.view.day.addTimed`), and, where days were skipped under the day, **+ Page** at the line's end (above). Each is
+full only when pointed at itself. The line is hidden while a new entry is being written in the day (`drafting`, read from
+the page, so a save that patches the day brings it back). A day with no page has the line too, under Start this page; a
+page that breaks the rules keeps it for Add a page alone. A day's page is made by Add a page and Start this page (and a
+press anywhere on a day with no page in Day), each opening an entry with no time (`entryDraft` with `time` `null`).
+Proven by `tests/view/adding.test.ts` "holds Entry and an entry timed now, named for the time it gives; Add a page ends it
+where the next day down is not the day before", "a page that breaks the rules keeps the line for Add a page alone: nothing
+is added to it", "the timed way in gives the time its label says, told again each time the line is pointed at or focused";
+`tests/view/days.test.ts` "Add an entry comes back once a new entry is saved: the day is no longer drafting"; and, as
+rules of the stylesheet, `tests/view/adding.test.ts` "the line under a day takes no room and sits on the line; at rest only
+its first control shows, the rest once it is pointed at or focused into" and `tests/view/touch.test.ts` "Add an entry
+starts its words where an entry’s writing starts: at the left edge, and past the date’s margin where there is one".
 
-**Remove this day** (`removeDay`, `src/view/journal.ts`): by a day's date (at the end of its line; under its weekday, as its
-icon alone, where the date is in the margin), shown only while the date is pointed at, taking no room. It asks through `host.confirm` ("Remove {date}?", how many entries go, "Remove the day"); on yes it
+**An entry between two others** (`entryDraft`'s `before`, `src/view/drafts.ts`; GM, 2026-12-15): every entry but a day's
+first has a plus in the gutter, midway between it and the entry above, shown faintly while the day is pointed at and named
+"Add an entry before {entry}" (`journal.view.add.before`). A press opens a new entry with no time there, drawn where it
+will land. An entry with no time may stand anywhere (`placesFor`, § The data), so every such place is offered. **It is
+saved as one edit, so one Undo takes it back.** The engine's `entry` adds an entry with no time only at the end of the day,
+so the view sends a `range` that puts the entry's Markdown in front of the next entry's heading and names that heading as
+it stands on the page (its `before`); the engine checks the day's rules on it as on any edit. When that heading is no
+longer at those bytes (the page changed above it), the engine refuses the `range` (`409`), the view says "The page changed
+round this while you were writing." (`journal.view.clash.around`; `between`, `src/view/drafts.ts`), the page is patched
+with the refusal's day, and saving again lands in the place as it now is. Given a time before it is saved (the bar's Add
+time), it is sent as an `entry`, and its place is its time's. Proven by `tests/view/adding.test.ts`: "the plus on an entry
+adds one with no time in front of it, drawn where it will land: one edit, and one Undo takes it back", "with a title and no
+writing it is saved all the same, in its place", "given a time, it is saved as any timed entry is: its place is its
+time’s", "when the page has moved under it, the refusal says so in the page’s own words, and saving again lands in the
+place as it now is".
+
+**A time for an entry that has none** (`giveTime`, `src/view/journal.ts`; GM, 2026-12-15): pointing at an entry with no
+time shows **+ time** where a time would stand (`journal.view.add.time`, named "Give {entry} a time"). A press opens the
+entry's heading for writing with the time now in the time's place and the caret in it, so it can be put right before it
+is saved. It is saved as any change to a heading is (a `replace`); the entry then stands in time order (§ Routes) and has
+no handle, a timed entry's place being its time. Proven by `tests/view/adding.test.ts` "+ time opens the entry’s heading
+with the time now in its place, ready to be typed over; saved, the entry has its time and no handle".
+
+**Nothing empty is left behind** (GM, 2026-12-15; `entryDraft`'s `read` and `restore`): a new entry or page is on the page
+only, until it has words. Closed with none, by Esc, by Done or by focus leaving it, it saves nothing and is taken off
+again, and a day put on the journal only to write in goes with it. Closed from inside (Esc, or Done), focus goes to the
+writing just above, or to the day's way to start, so a keyboard keeps its place; focus that had already gone elsewhere
+stays where it went. Proven by `tests/view/adding.test.ts`, one test
+for each way in: "Entry, on the line under a day: left with no words, it goes away by Esc, by Done and when focus leaves
+it, and nothing is saved", and the same sentence for "the entry timed now, on the line under a day", "the plus between two
+entries", "Add a page, at the end of the line" and "Start today’s page, on a day with no page"; and "left by the keys,
+focus goes back to the writing just above, or to the day’s way to start: a keyboard keeps its place; focus that went
+elsewhere stays there".
+
+**Add to chat, on an entry and by a date** (`stage`, `src/view/journal.ts`; GM, 2026-12-15): a small mark, the writing
+bar's own Add to chat icon (`send`), at the end of an entry's line before its time, and by a day's date beside Remove this
+day (`.day-marks`), each shown while its place is pointed at or it is focused. An entry's is named "Add the entry {entry}
+to chat", a day's "Add {date} to chat". Writing open on the page is saved first, so what is staged is what the file holds.
+**An entry is staged as the `block` chips of its writing**, one for each block, in order (`entryChips`,
+`src/view/chips.ts`): `resolve` answers one block or whole days, never an entry, and each block's answer names its entry
+in `where`, so the heading itself is staged only for an entry with no writing. More blocks than one message resolves
+(`CHIP_LIMITS.perMessage`, 32) is said ("That is more than one message can carry.", `journal.view.chip.tooMuch`) and none
+is staged. **A day is staged as one `days` chip** for that day alone (`daysChip`); a day `resolve` would refuse as too
+long is said the same way. The marks are drawn on every page and shown only where the host's chat can take a chip: the
+root wears `data-chat` when `host.chat.add` is there (`canStage`), and the stylesheet draws none on a root without it.
+Proven by `tests/view/adding.test.ts`: "an entry’s mark stages its writing, a block chip for each block in order, and
+resolve answers each with that block’s text under the entry’s name; an entry with no writing is its heading", "writing
+open on the page is saved before its entry is staged, so the chip names the block as the file now holds it", "an entry of
+more blocks than one message resolves is said, and none of it is staged", "the mark by a day’s date stages that day as one
+days chip, named for the day; a day too long to send is said", "the marks are offered only where the host’s chat can take
+a chip: the root says so, and says nothing once unmounted", and, as a rule of the stylesheet, "Add to chat is not drawn on
+a root that does not say the host’s chat can take a chip".
+
+**Reaching the controls.** Each control above is a button with a spoken name from the words file, in the Tab order, and
+wears the page's focus ring under a keyboard's focus; one unseen at rest shows in full once focused, so none is focused
+unseen. An entry's marks show while the pointer is on any block of the entry: its heading wears `pointed`
+(`src/view/journal.ts`). Proven by `tests/view/adding.test.ts` "every control of the line, on an entry and by a date is a
+button with a spoken name, every placeholder filled", "pointing at any block of an entry marks its heading, so its marks
+show while the pointer is anywhere on the entry", and, as a rule of the stylesheet, "an entry’s marks are unseen until its
+heading is pointed (or the day, for the plus between entries), full when pointed at or focused themselves, with the page’s
+focus ring; none stands over a day’s first entry".
+
+**Remove this day** (`removeDay`, `src/view/journal.ts`): by a day's date, beside Add this day to chat (`.day-marks`: at the
+end of the date's line; under its weekday, each its icon alone, where the date is in the margin), shown only while the date
+is pointed at, taking no room. It asks through `host.confirm` ("Remove {date}?", how many entries go, "Remove the day"); on yes it
 saves any writing open, then sends **one `clear`** naming the day's `version` the view last read, so one Undo puts the whole
 day back. The day stays on the sheet as a day with no page (`placed`) until the journal is drawn again, so Undo's patch finds
 it and the journal does not close up round it; a refused `clear` leaves the day as it was and says why. Proven by
@@ -654,7 +726,9 @@ writing of an entry with a time and no title removes the entry, by its id", "a h
 engine finds the bytes, not the view".
 
 **Drag to reorder** (`createDrag`, `src/view/drag.ts`): only an entry with no time has a handle (a button beside its title,
-`journal.view.move.handle`), since a timed entry's place is its time. The places offered are `placesFor`'s (§ The data), so
+`journal.view.move.handle`), since a timed entry's place is its time. The handle sits wholly inside the room between the
+date and the writing (`.drag-handle`, `src/view/css/drag.css`), and the copy that rides under the pointer is set in the
+face chosen; in a narrow pane, which has no such room, the handle ends its title's line (`src/view/css/phone.css`). The places offered are `placesFor`'s (§ The data), so
 the view and the engine agree on them. A press that moves 4px (`LIFT_PX`) lifts the entry; letting go sends one
 `move` naming the entry and the entry it now goes in front of (`before` is `null` past the last), built by `moveEditOf`
 (`src/view/move.ts`), one Undo; letting go where it began sends nothing. Escape, a cancelled or lost pointer, the window
@@ -666,7 +740,9 @@ still a click; past it, the entry lifts", "letting go lower down drops it there:
 nearest", "unmount mid-lift leaves no copy, no line and no listener, and saves nothing", and the rest) and
 `tests/view/move.test.ts` "names the entry and the one it goes in front of, by id", "a drop past the last entry is the end of
 the day", "nothing to send where the entry already is, or for a place that is not one"; `tests/view/days.test.ts` "only an
-entry with no time has one: a timed entry keeps its place by its time".
+entry with no time has one: a timed entry keeps its place by its time"; and, as a rule of the stylesheet,
+`tests/view/adding.test.ts` "the handle to move an entry sits wholly inside the room between the date and the writing, as
+the plus between entries does; the lifted copy is set in the face chosen".
 
 **Save as PDF…** (`createSavePdf`, `src/view/pdf.ts`) is drawn in the toolbar beside Add a page only when the host gives
 `savePdf` (`pdfSaverOf`): no disabled control and no hint otherwise. It opens a panel under the control: the colours first
@@ -693,13 +769,17 @@ control waits while saving; a PDF that cannot be saved is said, a cancelled one 
 keyframes), url() only to data:" (no `@page`).
 
 **Hover controls show at two strengths**: `--journal-faint` (0.3) where a control is offered and `--journal-hint` (0.55) once the
-pointer is in its place, and full only when pointed at itself (the drag handle, Remove this day, the gap's Add a page, the
-foot of a day, Start this page). With no hover (`@media (hover: none)`) each shows without it, in the
-strength its rule gives (the handle faint, Start this page at the hint strength, the rest in full), except Remove this day:
-it shows, without its words, only on the day whose date line was pressed (`revealed`, `src/view/journal.ts`; one day at a
-time, and a second press puts it away), or when a keyboard has focused it, so it is never focused unseen. `tests/view/remove.test.ts` "a press on a date line shows that day’s Remove this day
-where nothing hovers; again puts it away; one day at a time". The strengths themselves are CSS only and held by no test
-(§ Not covered).
+pointer is in its place, and full only when pointed at itself (the drag handle, the marks by a date, the line under a day
+and its controls, an entry's marks, Start this page). **With no hover** (`@media (hover: none)`) the handle shows faint
+and Start this page at the hint strength; everything else of a day shows only on the day whose date line, or the line
+under it, was pressed (`revealed`, `src/view/journal.ts`; one day at a time, a second press puts them away, and starting
+an entry from the line does too), in full, since nothing can be pointed at, or once a keyboard has focused one, so none is
+focused unseen. Until then a press on the line under a day is not a press on a control it does not show, and Remove this
+day is without its words. `tests/view/remove.test.ts` "a press on a date line shows that day’s Remove this day
+where nothing hovers; again puts it away; one day at a time"; `tests/view/adding.test.ts` "a press on the line under a day
+shows that day’s controls where nothing hovers, as a press on its date does; again puts them away; one day at a time",
+and, as a rule of the stylesheet, "where nothing hovers, a day’s controls show on the day revealed, or under a keyboard’s
+focus, and take no press until then". The strengths themselves are CSS only and held by no test (§ Not covered).
 
 **Writing in place, three details.** Typing `> ` straight under a quote carries that quote on, as one bar, and starts one
 otherwise (`convert`, `src/view/editor-keys.ts`). Quotes are set upright, marked by their bar, so an italic on the page is
@@ -722,9 +802,9 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 
 | Member | The Journal's use |
 |---|---|
-| `api` | `days?from=…&to=…` (GET, followed by `next` until the range is read), `pages?before=…&limit=…` (GET, one batch at a time) and `edit` (POST, the eight edits of § Routes: the view sends `replace`, `insert`, `entry`, `range` (an undo), `move`, `remove`, `clear` and `join` (Backspace's, below), `content-type: application/json`), paths with no leading `/`; a reply with status 400 or more is a problem (§ Routes) |
+| `api` | `days?from=…&to=…` (GET, followed by `next` until the range is read), `pages?before=…&limit=…` (GET, one batch at a time) and `edit` (POST, the eight edits of § Routes: the view sends `replace`, `insert`, `entry`, `range` (an undo, and an entry put between two others, above), `move`, `remove`, `clear` and `join` (Backspace's, below), `content-type: application/json`), paths with no leading `/`; a reply with status 400 or more is a problem (§ Routes) |
 | `events` | `{ date }` of a day shown reads that day again; of an older day the running journal reaches but does not show, draws its new page in; `{}` reads every day shown again, after a draw under way (one before the first draw lands reads nothing: "an event of {} that comes before the first draw settles (the host says one as its stream opens) throws nothing and reads nothing twice"); any other ref is ignored |
-| `chat` | `add(chip)` for a block's Add to chat in the writing bar (a `block` chip); nothing is staged by `attach`; no `send` |
+| `chat` | `add(chip)` for a block's Add to chat in the writing bar (a `block` chip), for an entry's own mark (a `block` chip for each block of its writing) and for the mark by a day's date (a `days` chip); the marks are offered only when `add` is there (`canStage`); nothing is staged by `attach`; no `send` |
 | `settings` | Nothing |
 | `notify` | A refused save or tick (`error`), and a reveal it cannot show. A refused save that is a clash stays in the writing bar with its two choices instead |
 | `confirm` | From `leave()`, when writing could not be saved, and from Remove this day, before a whole day goes (above) |
@@ -740,11 +820,13 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `unmount()` | Removes every listener and timer it added, empties `root` and takes its class off. Never asks and never saves: the host calls `leave()` first |
 | `unsaved()` | True while a block open for writing holds text other than what was saved |
 | `leave()` | Nothing unsaved: true at once. Else saves it: saved, true. Refused, or not answered within half the contract's `VIEW_ANSWER_MS` (`LEAVE_SAVE_MS = VIEW_ANSWER_MS / 2`, from the contract copy, never a number of its own): asks through `confirm` ("Your writing wasn't saved", the reason, "Discard it"), true when discarded, false to keep writing, focus back in the block. So it always answers, or opens the pane's confirm, within the host's wait. A call while one is asking gets the same answer. If the host gave up and closed it anyway, nothing after `unmount` acts |
-| `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days" (§ Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused. Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
+| `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days"; for one day, "Sat 7 Nov" and "1 day" (`daysChip`, § Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused. Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
 | `reveal(ref)` | `{ date }` or `{ date, key }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key` (opening its entry, under compact days), or the day when the key is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves |
 
 A chip is `{ kind: 'block', ref: { date, key }, label: "Sat 7 Nov · 21:30 · Walk", detail: <the block's first 72
-characters, flattened> }`, inside the contract's `CHIP_LIMITS`. A block not yet saved cannot go to the chat (the view says so).
+characters, flattened> }`, inside the contract's `CHIP_LIMITS`; an entry's Add to chat stages one for each block of its
+writing, and a day's a `days` chip for that day (Add to chat, on an entry and by a date, above). A block not yet saved
+cannot go to the chat (the view says so).
 
 **Keys.** A key the view acts on is `preventDefault`ed inside `root`; it uses no capture-phase listener on the window or the
 document. Undo is `Cmd/Ctrl+Z` only while focus is in `root`.
@@ -758,10 +840,10 @@ where typing goes (`trackFocusSource`, `src/view/focus.ts`: presses on `root`, T
 Proven by `tests/view/` (pure parts, and the whole mount on its fake DOM, `tests/view/fake-dom.ts`): JR_03
 `tests/view/mount.test.ts` (two journals in one page share nothing, and unmount leaves nothing behind); the views (GM,
 2026-11-09): "opens on the running journal: today, then only the days that have a page, newest first", "a recent day with no page is
-not drawn: today is one line that says so, and one gap marker stands for the rest", "a recent day that gains a page is drawn
+not drawn: today is one line that says so, and Add a page, at the end of the line under it, stands for the rest", "a recent day that gains a page is drawn
 in, from its event or from a catch-up, and the gap round it splits", "the writing bar is one row: its tools in a strip that
-scrolls, Done outside it, every icon named; Delete is a bin on the block", "before the recent days, only days with a page, a gap marker between two apart, and Earlier
-pages while more are left", "Day shows one day, steps a day at a time and comes back to today", "the place is kept per bot:
+scrolls, Done outside it, every icon named; Delete is a bin on the block", "before the recent days, only days with a page, Add a page under each day whose next is not the day before, and Earlier
+pages while more are left", "an Add a page that did not change is kept through a relayout, so focus on it stays (review 2026-11-09)", "Day shows one day, steps a day at a time and comes back to today", "the place is kept per bot:
 the next mount opens where the last one was, and on today once the date moves on", "Add a page asks which day and opens a new
 entry on it, in its place; left unwritten, the day goes again", "a gap of one day adds a page there at once; a longer gap offers its days, newest first", "an event
 of { date } reads a day shown again, draws a new older page in, and ignores the rest"; `tests/view/place.test.ts`;
@@ -817,12 +899,13 @@ paper as its own colours when the host sets none.
   weight axis 200 to 900, Latin only). Figtree has no italic here and Bricolage Grotesque has none at all: emphasis in
   them is the browser's own slant. The files are `FONTS` (`src/manifest.ts`), in `src/view/fonts/` with each family's
   licence (`FONT_LICENCES`), listed in `view.fonts`. Their `@font-face` rules (`src/view/fonts.css`) go at the top of the
-  built sheet, at top level and as written, and the files `FONTS` names go to `view/fonts/` with `OFL-literata.txt`
-  (`shipFonts`, `bin/build-plugin.ts`): one scoped name each (`journal-figtree`, `journal-bricolage`,
+  built sheet, at top level and as written, and the files `FONTS` names go to `view/fonts/` with every family's licence
+  text (`FONT_LICENCES`: the OFL asks that it goes wherever the faces go; `shipFonts`, `bin/build-plugin.ts`): one scoped name each (`journal-figtree`, `journal-bricolage`,
   `journal-literata`) and one listed woff2 per rule, as nclite's fonts handover asks (ADR-0382 on nclite's side). A
   browser fetches a face only once text is set in it. Proven by `tests/build.test.ts` "ships its own faces as
   nclite takes them: each listed face a real woff2 within FONT_BYTES, declared at the top of the sheet, scoped, one listed
-  source each"; `tests/manifest.test.ts` "lists every face the view ships; the faces and each family’s licence are the
+  source each" and "ships the licence text of every family it ships, beside the faces: the OFL asks that it goes wherever
+  they go"; `tests/manifest.test.ts` "lists every face the view ships; the faces and each family’s licence are the
   files in src/view/fonts, and nothing else is (a build rule: the files must exist)"; and, as rules of the stylesheet,
   `tests/view/type.test.ts` "every face on offer has its rule: the first is what a root wears with none, each other sets
   its face, its titles’ and its size", "every family the sheet names is one fonts.css declares, from a file the manifest

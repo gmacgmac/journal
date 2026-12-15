@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { FONTS, manifestOf } from '../src/manifest.ts';
+import { FONTS, FONT_LICENCES, manifestOf } from '../src/manifest.ts';
 import { engineBuild, viewBuild } from '../vite.config.ts';
 import { vendoredOf } from './sync-nclite.ts';
 import { pluginTypes } from './types.ts';
@@ -29,14 +29,15 @@ export function textFiles(): Record<string, string> {
 }
 
 /**
- * The view's own faces: each file `FONTS` names, and the licence, copied to `view/fonts/`, and the `@font-face` rules
- * (`src/view/fonts.css`) put at the top of the built sheet, at top level and as written (Vite would inline the files).
+ * The view's own faces: each file `FONTS` names, and every family's licence (`FONT_LICENCES`: the OFL asks that its text
+ * goes wherever the face goes), copied to `view/fonts/`, and the `@font-face` rules (`src/view/fonts.css`) put at the top
+ * of the built sheet, at top level and as written (Vite would inline the files).
  */
 function shipFonts(out: string): void {
 	const from = path.join(ROOT, 'src/view/fonts');
 	const to = path.join(out, 'view/fonts');
 	fs.mkdirSync(to, { recursive: true });
-	for (const name of [...FONTS, 'OFL-literata.txt']) fs.copyFileSync(path.join(from, name), path.join(to, name));
+	for (const name of [...FONTS, ...FONT_LICENCES]) fs.copyFileSync(path.join(from, name), path.join(to, name));
 	const sheet = path.join(out, 'view/journal.css');
 	fs.writeFileSync(sheet, `${read('src/view/fonts.css')}${fs.readFileSync(sheet, 'utf8')}`);
 }

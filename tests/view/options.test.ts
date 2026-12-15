@@ -38,6 +38,15 @@ describe('the Journal’s own options', () => {
 		assert.doesNotThrow(() => keepOptions(throwing, DEFAULT_OPTIONS));
 	});
 
+	it('the toolbar’s control for them is a cog, with no word on it, named for a reader of the page', async () => {
+		const m = await mounted();
+		const control = q(m.root, '[data-options]');
+		assert.ok(control.querySelector('svg.icon') !== null);
+		assert.equal(control.textContent, '');
+		assert.deepEqual([control.getAttribute('aria-label'), control.getAttribute('title')], [say('journal.view.options.button'), say('journal.view.options.button')]);
+		m.view.unmount();
+	});
+
 	it('the root wears them from the first draw; a choice in the panel shows at once, is kept, and is worn by the next mount', async () => {
 		const kept = new Map<string, string>();
 		const m = await mounted((h) => h.useStore(kept));

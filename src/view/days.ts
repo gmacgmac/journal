@@ -8,8 +8,10 @@ import { entryOf, hasWriting, localToday, WEEKDAYS } from '../format/index.ts';
 import type { Block, Day } from './wire.ts';
 import { shortDate } from './dates.ts';
 import { icon } from './icons.ts';
+import { entryName } from './move.ts';
 import { el, parseMarkdown, renderMarkdown } from './render.ts';
 import { entryHeadOf, isEditing, type BlockNode } from './session.ts';
+import { timeNow } from './specs.ts';
 import { say } from './words.ts';
 
 /** Whether a day's file breaks the rules, so the page shows it read only. */
@@ -33,6 +35,13 @@ export function setRange(node: BlockNode, date: string, b: Block): void {
 	node._text = b.text;
 }
 
+/**
+ * A small control on an entry or by a date: a button, named for a reader of the page and hinted for a pointer, never part
+ * of the writing round it. The stylesheet shows it only while its place is pointed at, or it is focused.
+ */
+const mark = (name: string, drawn: (Node | string)[], label: string): HTMLElement =>
+	el('button', drawn, { type: 'button', class: name, contenteditable: 'false', 'aria-label': label, title: label });
+
 /** One block, pointing at its mount's writing hint (`hintId`). */
 export function blockElement(date: string, b: Block, hintId: string): BlockNode {
 	const node: BlockNode = el('div', [], { class: 'block', tabindex: '0', 'aria-describedby': hintId });
@@ -40,6 +49,10 @@ export function blockElement(date: string, b: Block, hintId: string): BlockNode 
 	const entry = entryOf(b.text);
 	if (entry !== null) {
 		node.classList.add('entry-head');
+		const name = entryName(entry);
+		// In the gutter, between this entry and the one above it: a new entry there (`entryDraft`, drafts.ts). An entry with
+		// no time may stand anywhere (`placesFor`), so every such place is offered; the stylesheet draws none over a day's first.
+		node.append(mark('entry-insert', [icon('plus')], say('journal.view.add.before', { entry: name })));
 		// An entry with no time keeps the time's place, empty and hidden, so its title sits where every title sits.
 		const time = el('span', entry.time === null ? [] : [entry.time], { class: 'time' });
 		if (entry.time === null) {
@@ -57,6 +70,11 @@ export function blockElement(date: string, b: Block, hintId: string): BlockNode 
 		if (entry.title !== null) {
 			node.classList.add('has-title');
 			node.append(el('span', [...renderMarkdown(entry.title)[0]!.childNodes], { class: 'title' }));
+		}
+		// At the end of the entry's line: Add to chat, then, where the entry has no time, the way to give it one.
+		node.append(mark('to-chat', [icon('send')], say('journal.view.chat.entry', { entry: name })));
+		if (entry.time === null) {
+			node.append(mark('add-time', [icon('plus'), say('journal.view.add.time')], say('journal.view.add.timeLabel', { entry: name })));
 		}
 	} else {
 		node.dataset.kind = parseMarkdown(b.text)[0]?.kind ?? 'paragraph';
@@ -87,27 +105,31 @@ export function daySection(day: Day, hintId: string, today = localToday()): HTML
 	const head = el('header', [dayHeading(day, day.date === today)]);
 	const section = el('section', [head], { class: 'day', 'data-date': day.date });
 	if (day.date === today) section.classList.add('today');
-	const start = day.date === today ? 'journal.view.day.startToday' : 'journal.view.day.start';
-	const add = el('button', [say(start)], { type: 'button', class: 'add-entry', 'data-timed': 'false' });
 	if (isBroken(day)) {
 		section.classList.add('broken');
 		const problems = el('ul', day.problems.map((p) => el('li', [p])));
 		section.append(el('div', [el('p', [say('journal.view.day.broken')]), problems], { class: 'problems', role: 'note' }));
-		section.append(el('div', [], { class: 'entries' }));
+		section.append(el('div', [], { class: 'entries' }), addZone(false));
 		place(day, section, null, hintId);
 		return section;
 	}
 	if (!hasPage(day)) {
 		// A day with no page is one line: its date, and the way to start it.
 		section.classList.add('gap');
-		head.append(add);
+		const start = day.date === today ? 'journal.view.day.startToday' : 'journal.view.day.start';
+		head.append(el('button', [say(start)], { type: 'button', class: 'add-entry', 'data-timed': 'false' }));
+		section.append(addZone(true));
 		return section;
 	}
-	// Remove this day: by the date, shown only while the date is pointed at; it moves nothing (GM, 2026-11-19).
-	head.append(el('button', [icon('trash'), el('span', [say('journal.view.day.remove')])], {
-		type: 'button', class: 'day-remove', 'aria-label': say('journal.view.day.removeLabel', { date: day.title }),
-	}));
-	section.append(el('div', [], { class: 'entries' }), addZone());
+	// By the date, shown only while the date is pointed at, and moving nothing (GM, 2026-11-19): Add this day to chat, and
+	// Remove this day.
+	head.append(el('div', [
+		mark('to-chat', [icon('send')], say('journal.view.chat.day', { date: day.title })),
+		el('button', [icon('trash'), el('span', [say('journal.view.day.remove')])], {
+			type: 'button', class: 'day-remove', 'aria-label': say('journal.view.day.removeLabel', { date: day.title }),
+		}),
+	], { class: 'day-marks' }));
+	section.append(el('div', [], { class: 'entries' }), addZone(true));
 	// A first drawing is not a change, so nothing is marked.
 	place(day, section, null, hintId);
 	return section;
@@ -138,27 +160,43 @@ function markOpen(entries: Element): void {
 }
 
 /**
- * The foot of a day, the room under its last entry: a faint + while the day is pointed at, its two ways to add an entry
- * once the pointer is in this room, each full only when pointed at itself (GM, 2026-11-19). Nothing in it moves.
+ * The line under a day (GM, 2026-12-15): what can be added to the day stands on the line itself and takes no room. At
+ * rest the stylesheet shows one faint plus; pointing at the line, or focusing into it, shows Entry (no time: its title
+ * holds it) and an entry timed now, whose label is the time itself (`tellTime`). Add a page, for days skipped under this
+ * one, joins it at the line's end (`layout`, feed.ts). A day that takes no writing (`writable` false: its page breaks
+ * the rules) keeps the line for that alone.
  */
-function addZone(): HTMLElement {
+function addZone(writable: boolean): HTMLElement {
+	if (!writable) return el('div', [], { class: 'add-zone' });
 	const entry = el('button', [icon('plus'), el('span', [say('journal.view.add.entry')], { class: 'add-label' })], {
 		type: 'button', class: 'add-entry', 'data-timed': 'false', 'aria-label': say('journal.view.day.add'),
 	});
-	const timed = el('button', [icon('plus'), el('span', [say('journal.view.add.timed')], { class: 'add-label' })], {
-		type: 'button', class: 'add-entry', 'data-timed': 'true', 'aria-label': say('journal.view.day.addTimed'),
-	});
-	return el('div', [entry, timed], { class: 'add-zone' });
+	const timed = el('button', [icon('plus'), el('span', [], { class: 'add-label' })], { type: 'button', class: 'add-entry', 'data-timed': 'true' });
+	const zone = el('div', [entry, timed], { class: 'add-zone' });
+	tellTime(zone);
+	return zone;
 }
 
-/** A broken day's blocks: nothing to tab to or tick, and no hint to write. */
+/**
+ * The timed way to add says the time it gives, and gives the time it says (`data-time`). Told again each time the line
+ * is pointed at or focused (journal.ts), so the time is the minute the person looked at it, never the minute of the draw.
+ */
+export function tellTime(zone: Element, time = timeNow()): void {
+	const timed = zone.querySelector<HTMLElement>('.add-entry[data-timed="true"]');
+	if (timed === null || timed.dataset.time === time) return;
+	timed.dataset.time = time;
+	timed.querySelector('.add-label')!.textContent = time;
+	timed.setAttribute('aria-label', say('journal.view.day.addTimed', { time }));
+}
+
+/** A broken day's blocks: nothing to tab to or tick, no control on them, and no hint to write. */
 function readOnly(section: Element): void {
 	for (const node of section.querySelectorAll('.block')) {
 		node.removeAttribute('tabindex');
 		node.removeAttribute('aria-describedby');
 	}
 	for (const box of section.querySelectorAll<HTMLInputElement>('input.todo')) box.disabled = true;
-	for (const handle of section.querySelectorAll('.drag-handle')) handle.remove();
+	for (const control of section.querySelectorAll('.entries button')) control.remove();
 }
 
 /** Kept through a patch and skipped over when placing: a draft, or an editor whose block changed. */

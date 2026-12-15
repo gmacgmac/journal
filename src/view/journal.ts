@@ -4,7 +4,7 @@
 //   host.store      the place: the view, and the day in it (`place.ts`); the Journal's own options (`options.ts`)
 // and focus.ts marks focus a pointer gave, so the ring shows only for Tab.
 //   host.events     `{ date }` when a day file changes, from anyone; `{}` to read every day shown again
-//   host.chat.add   a block, as a chip, from the writing bar's Add to chat
+//   host.chat.add   a block, as a chip, from the writing bar's Add to chat; an entry or a day, from its own mark on the page
 //   host.notify     a refused save, tick or undo, and a reveal it cannot show
 //   host.confirm    from `leave()` (`leave.ts`), and before a whole day is removed
 //   host.savePdf    Save as PDF…, when the host can save one (`pdf.ts`)
@@ -24,10 +24,11 @@ import { blocksMarkdown } from '../vendor/markdown/index.ts';
 import type { PluginHost, PluginView } from '../vendor/plugin-host/plugin-host.ts';
 import { createBar } from './bar.ts';
 import { createDayPicker } from './day-picker.ts';
-import { blockChip, daysChip } from './chips.ts';
+import { placeCaret } from './caret.ts';
+import { blockChip, canStage, daysChip, entryChips } from './chips.ts';
 import { readBlocks } from './dom-tree.ts';
-import { draftAfter, entryDraft } from './drafts.ts';
-import { openEntry, writingOf } from './days.ts';
+import { draftAfter, entryDraft, type EntryPlace } from './drafts.ts';
+import { openEntry, tellTime, writingOf } from './days.ts';
 import { createDrag } from './drag.ts';
 import { createOptions } from './options.ts';
 import { createSavePdf, pdfSaverOf, type PdfSaver } from './pdf.ts';
@@ -36,8 +37,8 @@ import { trackFocusSource } from './focus.ts';
 import { isEditing, startSession } from './editor.ts';
 import { createLeave } from './leave.ts';
 import { readReveal } from './reveal.ts';
-import type { BlockNode, Page } from './session.ts';
-import { bodySpec, headingSpec } from './specs.ts';
+import { entryHeadOf, type BlockNode, type Page } from './session.ts';
+import { bodySpec, headingSpec, timeNow } from './specs.ts';
 import { createToolbar } from './toolbar.ts';
 import { createUndo } from './undo.ts';
 import { createViews } from './views.ts';
@@ -62,6 +63,9 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	const options = createOptions({ store: host.store, root, picker });
 	const live = { on: true };
 	const notify = (text: string, tone: 'info' | 'error' = 'error') => void (live.on && host.notify(text, tone));
+	// The marks that add an entry or a day to the chat are drawn on every page; the stylesheet shows them only on a root
+	// that wears this, so a host with nowhere to stage a chip offers none.
+	if (canStage(host)) root.setAttribute('data-chat', '');
 
 	const page: Page = {
 		edit: (e) => routes.edit(e),
@@ -186,25 +190,64 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		const section = await views.reach(date);
 		if (section === null || section.classList.contains('broken')) return;
 		section.scrollIntoView({ block: 'start', behavior: 'smooth' });
-		entryDraft(section, page, false);
+		entryDraft(section, page, { time: null });
+	}
+
+	/** A new entry in `day`, from one of the day's own ways to add; the day's controls, shown by a press, are put away. */
+	function addEntry(day: HTMLElement, place: EntryPlace): void {
+		day.classList.remove('revealed');
+		entryDraft(day, page, place);
+	}
+
+	/**
+	 * + time: the entry's heading opens for writing with the time now in the time's place, the caret in it, so it is
+	 * right at once or put right; it is saved as any change to a heading is. The time's place was hidden when the
+	 * session armed its fields, so it is armed here.
+	 */
+	function giveTime(head: BlockNode): void {
+		const session = page.open(head);
+		const time = head.querySelector<HTMLElement>('.time');
+		if (session === null || time === null) return;
+		session.act('addtime');
+		session.arm(time);
+		time.focus({ preventScroll: true });
+		placeCaret(time, 'end');
+	}
+
+	/**
+	 * Add to chat, from an entry's mark or a day's: writing open on the page is saved first, so what is staged is what
+	 * the file holds; then the entry's chips (`entryChips`), or the day's one, go to the host. More than a message
+	 * carries is said, never staged in part.
+	 */
+	async function stage(mark: HTMLElement): Promise<void> {
+		if (page.sessions.current !== null && (await page.sessions.current.finish({ then: 'stay' })) !== null) return;
+		if (!live.on || !mark.isConnected) return;
+		const head = mark.closest<BlockNode>('.entry-head');
+		const date = mark.closest<HTMLElement>('.day')!.dataset.date!;
+		const day = views.shown.get(date);
+		const chips = head !== null ? entryChips(head) : day === undefined ? [] : [daysChip({ from: date, to: date }, [day])];
+		if (chips === null || chips.includes(null)) return notify(say('journal.view.chip.tooMuch'), 'info');
+		for (const chip of chips) if (chip !== null) host.chat.add(chip);
 	}
 
 	sheet.addEventListener('click', (e) => {
 		const t = e.target as Element;
 		// The drag handle is the drag's alone (drag.ts): a press on it never opens the heading.
 		if (t.closest('.drag-handle') !== null) return;
-		const gap = t.closest<HTMLElement>('.gap-marker');
-		if (gap !== null && t.closest('.gap-add') !== null) {
+		const gap = t.closest<HTMLElement>('.gap-add');
+		if (gap !== null) {
 			const { from, to } = gap.dataset as { from: string; to: string };
-			// One day between: that is the day. More: the days between, to pick one.
+			gap.closest('.day')?.classList.remove('revealed');
+			// One day skipped: that is the day. More: the days skipped, to pick one.
 			if (from === to) return void addPage(from);
-			return picker.strip(t.closest<HTMLElement>('.gap-add')!, from, to, (date) => void addPage(date));
+			return picker.strip(gap, from, to, (date) => void addPage(date));
 		}
 		if (t.closest('.feed-more') !== null) return void views.readOlder();
-		// A press on a day's date line shows its Remove this day where nothing can hover (sheet.css); one day at a time.
-		const dateLine = t.closest<HTMLElement>('.day:not(.gap) > header');
-		if (dateLine !== null && t.closest('button') === null) {
-			const day = dateLine.parentElement!;
+		// WHERE NOTHING CAN HOVER, A PRESS SHOWS A DAY'S CONTROLS (`revealed`; sheet.css, writing.css): on its date line, or
+		// on the line under it. One day at a time, and a press there again puts them away.
+		const bare = t.closest('button') === null ? t.closest<HTMLElement>('.day:not(.gap) > header, .day > .add-zone') : null;
+		if (bare !== null) {
+			const day = bare.parentElement!;
 			const show = !day.classList.contains('revealed');
 			for (const other of sheet.querySelectorAll('.day.revealed')) other.classList.remove('revealed');
 			day.classList.toggle('revealed', show);
@@ -212,15 +255,22 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		}
 		const remove = t.closest<HTMLElement>('.day-remove');
 		if (remove !== null) return void removeDay(remove.closest<HTMLElement>('.day')!.dataset.date!);
+		const chat = t.closest<HTMLElement>('.to-chat');
+		if (chat !== null) return void stage(chat);
 		// In Day, a day with no page is a blank page: a press anywhere on it starts writing.
 		if (views.place.view === 'day' && t.closest('button, a, input') === null) {
 			const blank = sheet.querySelector<HTMLElement>('.day.gap:not(.drafting)');
-			if (blank !== null && (t === sheet || blank.contains(t))) return void entryDraft(blank, page, false);
+			if (blank !== null && (t === sheet || blank.contains(t))) return void entryDraft(blank, page, { time: null });
 		}
 		// A page that breaks the rules is read only: the engine would refuse every write to it.
 		if (t.closest('.day.broken') !== null) return;
+		// The line under a day: an entry with no time, or one at the time its label says (`tellTime`).
 		const add = t.closest<HTMLElement>('.add-entry');
-		if (add !== null) return void entryDraft(add.closest<HTMLElement>('.day')!, page, add.dataset.timed === 'true');
+		if (add !== null) return addEntry(add.closest<HTMLElement>('.day')!, { time: add.dataset.timed === 'true' ? add.dataset.time ?? timeNow() : null });
+		const insert = t.closest<HTMLElement>('.entry-insert');
+		if (insert !== null) return addEntry(insert.closest<HTMLElement>('.day')!, { time: null, before: insert.closest<BlockNode>('.entry-head') });
+		const addTime = t.closest<HTMLElement>('.add-time');
+		if (addTime !== null) return giveTime(addTime.closest<BlockNode>('.entry-head')!);
 		const node = t.closest<BlockNode>('.block');
 		if (node === null || isEditing(node) || t.closest('a') !== null) return;
 		if (t.matches('input.todo')) return void tick(t as HTMLInputElement);
@@ -239,6 +289,29 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		page.open(t);
 	});
 	sheet.addEventListener('animationend', (e) => (e.target as Element).classList.remove('fresh'));
+	/**
+	 * The entry the pointer is on: its heading wears `pointed` while the pointer is on any of its blocks, so its marks
+	 * show. The plus over an entry is not the entry: it stands between two.
+	 */
+	let pointed: BlockNode | null = null;
+	function point(to: BlockNode | null): void {
+		if (to === pointed) return;
+		pointed?.classList.remove('pointed');
+		to?.classList.add('pointed');
+		pointed = to;
+	}
+	sheet.addEventListener('pointerover', (e) => {
+		const t = e.target as Element;
+		const block = t.closest('.entry-insert') === null ? t.closest<BlockNode>('.block') : null;
+		point(block === null ? null : entryHeadOf(block));
+		const zone = t.closest('.add-zone');
+		if (zone !== null) tellTime(zone);
+	});
+	sheet.addEventListener('pointerleave', () => point(null));
+	sheet.addEventListener('focusin', (e) => {
+		const zone = (e.target as Element).closest('.add-zone');
+		if (zone !== null) tellTime(zone);
+	});
 	const onScroll = () => views.scrolled();
 	paper.addEventListener('scroll', onScroll, { passive: true });
 
@@ -284,6 +357,7 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 			paper.removeEventListener('scroll', onScroll);
 			root.replaceChildren();
 			root.classList.remove('journal');
+			root.removeAttribute('data-chat');
 		},
 		unsaved,
 		leave,

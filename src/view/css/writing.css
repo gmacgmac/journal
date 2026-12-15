@@ -56,25 +56,95 @@
 	input.todo:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 2px; }
 	li.task:has(> input.todo:checked) { color: var(--journal-ink-soft); }
 
-	/* Add an entry, at the foot of a day (`addZone`, days.ts): the room under the last entry, down to the line under the
-	   day, and no room of its own. A faint + while the day is pointed at; + Entry and Timed entry once the pointer is in
-	   that room, both equally faint; each full only when pointed at itself. Its words start where an entry's writing
-	   starts: at the left edge here, and past the date's margin where there is one (sheet.css). */
-	.add-zone { position: absolute; left: -8px; right: 0; bottom: 0; height: var(--journal-day-pad); display: flex; align-items: center; gap: 2px; }
-	.add-entry {
-		display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
-		font: calc(0.85 * var(--journal-rem))/1.2 var(--journal-font); color: var(--journal-chrome-soft); background: none; border: 0; border-radius: 6px; cursor: pointer;
-		transition: opacity 120ms, color 120ms;
+	/* THE LINE UNDER A DAY (`addZone`, days.ts; GM, 2026-12-15): what can be added to a day stands on the hairline under
+	   it and takes no room. At rest, one faint plus at the writing's left edge: it is the first control's own, so a
+	   press or a Tab finds a control where the plus is. Pointing at the line, or focusing into it, shows the rest:
+	   + Entry, an entry timed now (its label is the time) and, at the line's end, + Page where days were skipped
+	   (`layout`, feed.ts). Everything is in its place from the start and only its strength changes, so nothing moves
+	   and the page keeps its height. Strengths are mixed into the ink, not set as opacity, so a control's ground stays
+	   whole: the line stops for what shows and runs on under what does not. `--journal-add-on` is 1 while the line
+	   shows its controls, and `--journal-add-ink` is their strength. Its words start where an entry's writing starts:
+	   at the left edge here, and past the date's margin where there is one (sheet.css). */
+	.add-zone {
+		--journal-add-on: 0; --journal-add-ink: var(--journal-faint);
+		position: absolute; z-index: 1; left: -8px; right: 0; bottom: 0; height: 24px; transform: translateY(50%); display: flex; align-items: center; gap: 2px;
 	}
-	.add-entry .icon { display: block; }
-	.add-zone .add-entry { opacity: 0; }
-	.add-zone .add-label { opacity: 0; transition: opacity 120ms; }
-	/* Both at one faint strength, in the day and in the foot alike; only the one pointed at comes up (GM, 2026-11-19). */
-	.day:hover .add-zone [data-timed='false'], .add-zone:hover .add-entry, .add-zone:focus-within .add-entry { opacity: var(--journal-faint); }
-	.add-zone:hover .add-label, .add-zone:focus-within .add-label { opacity: 1; }
-	.add-zone .add-entry[data-timed]:hover, .add-zone .add-entry[data-timed]:focus-visible { opacity: 1; }
-	.add-entry:hover { color: var(--journal-chrome-ink); background: var(--journal-hover); }
-	.add-entry:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
+	.add-zone:is(:hover, :focus-within) { --journal-add-on: 1; --journal-add-ink: var(--journal-hint); }
+	.add-entry, .gap-add {
+		display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+		font: calc(0.85 * var(--journal-rem))/1.2 var(--journal-font); font-variant-numeric: tabular-nums; color: var(--journal-chrome-soft); background: none; border: 0; border-radius: 6px; cursor: pointer;
+		transition: opacity 120ms, color 120ms, background-color 120ms;
+	}
+	:is(.add-entry, .gap-add) .icon { display: block; }
+	.add-zone > button {
+		opacity: var(--journal-add-on);
+		color: color-mix(in oklab, var(--journal-chrome-soft) calc(var(--journal-add-ink) * 100%), var(--journal-page));
+		background: color-mix(in oklab, var(--journal-page) calc(var(--journal-add-on) * 100%), transparent);
+	}
+	.add-zone > button:first-child { opacity: 1; }
+	/* The plus at rest keeps a little ground of its own, so the line stops for it. */
+	.add-zone > button:first-child .icon { border-radius: 50%; background: var(--journal-page); box-shadow: 0 0 0 4px var(--journal-page); }
+	.add-zone .add-label { opacity: var(--journal-add-on); transition: opacity 120ms; }
+	.add-zone > .gap-add { margin-left: auto; }
+	:is(.add-entry, .gap-add):is(:hover, :focus-visible) { color: var(--journal-chrome-ink); background: var(--journal-hover); }
+	.add-zone > button:is(:hover, :focus-visible) .icon { background: none; box-shadow: none; }
+	:is(.add-entry, .gap-add):focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
 	.day.drafting .add-zone { visibility: hidden; }
-	@media (hover: none) { .add-zone .add-entry, .add-zone .add-label { opacity: 1; } }
+
+	/* MARKS ON AN ENTRY (`blockElement`, days.ts): small controls on its heading, unseen until the entry is pointed at
+	   (`pointed`, journal.ts) or one of them is focused, and full only when pointed at themselves. Each keeps its room
+	   from the start, so nothing on the line moves when they come up. `--journal-mark` is how strongly one shows.
+	     .to-chat       Add to chat, before what ends the entry's line
+	     .add-time      + time, where the time of an entry that has none would stand, on the title's baseline as a time is
+	     .entry-insert  a plus in the gutter, midway between this entry and the one above: a new entry there */
+	.entry-head > :is(.to-chat, .add-time, .entry-insert) {
+		position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; padding: 0 4px;
+		color: var(--journal-chrome-soft); background: none; border: 0; border-radius: 6px; cursor: pointer;
+		opacity: var(--journal-mark, 0); transition: opacity 120ms, color 120ms, background-color 120ms;
+	}
+	.entry-head > :is(.to-chat, .add-time, .entry-insert) .icon { display: block; }
+	.entry-head > :is(.to-chat, .add-time, .entry-insert):is(:hover, :focus-visible) { opacity: 1; color: var(--journal-chrome-ink); background: var(--journal-hover); }
+	.entry-head > :is(.to-chat, .add-time, .entry-insert):focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
+	.entry-head.pointed > :is(.to-chat, .add-time) { --journal-mark: var(--journal-hint); }
+	.day:hover .entry-insert { --journal-mark: var(--journal-faint); }
+	/* While the heading is written in they keep their room and are not there to press; + time gives way to the time. */
+	.entry-head.editing > :is(.to-chat, .add-time, .entry-insert), .dragging .entry-head > :is(.to-chat, .add-time, .entry-insert) { visibility: hidden; }
+	.entry-head:not(.no-time) > .add-time { display: none; }
+	/* Add to chat: 2px from what ends the line (the title keeps 16px from it), as tall as the title's first line, or
+	   as the one line of an entry with no title, and centred on it. */
+	.entry-head > .to-chat { order: 1; margin-right: 2px; font: calc(13px * var(--journal-scale))/1 var(--journal-font); min-height: 20px; }
+	.entry-head.has-title > .to-chat { align-self: flex-start; height: calc(var(--journal-title-scale) * var(--journal-line)); margin-right: -14px; }
+	/* + time is set as a time is, and ends where one would: its own padding is taken back at the line's end. */
+	.entry-head > .add-time {
+		order: 2; align-items: baseline; gap: 2px; margin-right: -6px; padding: 0 6px;
+		font: 500 calc(12px * var(--journal-scale))/1.4 var(--journal-label); letter-spacing: 0.02em;
+	}
+	.entry-head > .add-time .icon { align-self: center; width: 1em; height: 1em; }
+	/* The plus between two entries: in the room between the date and the writing (the page's side room where the date
+	   is over the day), centred on the middle of the room between the two entries. It has no `top`, so it starts from
+	   where it would stand in its heading, at the heading's own top: true for a title's line and for the floated time
+	   of an entry with no title alike (which is why that heading is no containing block: `.entries` is). Its font is
+	   the writing's, so `--journal-entry-gap`, an `em`, is the room the entries keep. None over a day's first entry. */
+	.entry-head > .entry-insert {
+		position: absolute; left: -22px; align-self: flex-start; width: 18px; height: 18px; margin-top: calc(-0.5 * var(--journal-entry-gap) - 9px); padding: 0;
+		font-size: var(--journal-size);
+	}
+	.entry-head > .entry-insert .icon { width: 14px; height: 14px; }
+	/* It stands in its heading but is not the heading: pointing at it does not light the heading's field. */
+	.entry-head:has(> .entry-insert:hover), .entry-head.has-title:has(> .entry-insert:hover)::before { background: none; }
+	.entries > .entry-head:first-child > .entry-insert { display: none; }
+
+	/* WHERE NOTHING CAN HOVER (a phone, a tablet), a day's controls show on the day whose date, or the line under it,
+	   was pressed (`revealed`, journal.ts: one day at a time, and a press there again puts them away), as Remove this
+	   day does (sheet.css), and whenever a keyboard has focused one, so none is focused unseen. Until then a press on
+	   the line is not a press on a control it does not show, and a finger's sticky :hover shows nothing. Shown, they
+	   are at full strength, since nothing can be pointed at, and a mark's press reaches a little past its drawing. */
+	@media (hover: none) {
+		.day:not(.revealed) > .add-zone:not(:focus-within) { --journal-add-on: 0; --journal-add-ink: var(--journal-faint); }
+		.day:not(.revealed) > .add-zone:not(:focus-within) > button { pointer-events: none; }
+		.day.revealed > .add-zone { --journal-add-on: 1; --journal-add-ink: 1; }
+		.entry-head > :is(.to-chat, .add-time, .entry-insert):not(:focus-visible) { --journal-mark: 0; pointer-events: none; }
+		.day.revealed .entry-head > :is(.to-chat, .add-time, .entry-insert) { --journal-mark: 1; pointer-events: auto; }
+		.day.revealed .entry-head > :is(.to-chat, .add-time, .entry-insert)::after { content: ''; position: absolute; inset: -8px; }
+	}
 }

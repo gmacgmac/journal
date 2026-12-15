@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { addDays, localToday } from '../../src/format/index.ts';
+import { dayMonth } from '../../src/view/dates.ts';
 import { PAGE_BATCH } from '../../src/view/feed.ts';
 import { say } from '../../src/view/words.ts';
 import { FakeEvent, fire, installDom, newRoot, settle, type FakeElement } from './fake-dom.ts';
@@ -32,7 +33,7 @@ describe('mount', () => {
 		m.view.unmount();
 	});
 
-	it('a recent day with no page is not drawn: today is one line that says so, and one gap marker stands for the rest', async () => {
+	it('a recent day with no page is not drawn: today is one line that says so, and Add a page, at the end of the line under it, stands for the rest', async () => {
 		const { from, to } = recent();
 		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 08:00', 'Morning.')));
 		assert.deepEqual(dates(m.root), [to, from]);
@@ -40,21 +41,24 @@ describe('mount', () => {
 		assert.equal(empty.length, 1, 'today alone');
 		assert.ok(empty[0]!.querySelector('header')!.querySelector('.add-entry'), 'the way to start it sits on the date’s line');
 		assert.equal(empty[0]!.querySelector('.entries'), null);
-		const markers = [...m.root.querySelectorAll('.gap-marker')];
+		const markers = [...m.root.querySelectorAll('.gap-add')];
 		assert.deepEqual(markers.map((g) => [g.getAttribute('data-from'), g.getAttribute('data-to')]), [[addDays(from, 1), addDays(to, -1)]]);
 		const today = q(m.root, `.day[data-date="${to}"]`);
+		assert.equal(markers[0]!.parentElement, today.querySelector('.add-zone'), 'on the line under the day above the days skipped');
+		assert.equal(markers[0]!.textContent, say('journal.view.add.short'));
+		assert.equal(m.root.querySelector(`.day[data-date="${from}"]`)!.querySelector('.gap-add'), null, 'none under the last day');
 		assert.ok(today.classList.contains('today'));
 		assert.ok(today.querySelector('.today-mark'));
 		assert.equal(m.root.querySelectorAll('.today-mark').length, 1);
 		m.view.unmount();
 	});
 
-	it('before the recent days, only days with a page, a gap marker between two apart, and Earlier pages while more are left', async () => {
+	it('before the recent days, only days with a page, Add a page under each day whose next is not the day before, and Earlier pages while more are left', async () => {
 		const { from, to } = recent();
 		const older = Array.from({ length: PAGE_BATCH + 2 }, (_, i) => addDays(from, -1 - 3 * i));
 		const m = await mounted((h) => { for (const d of older) h.files.set(d, fileOf(d, '## 08:00', 'Then.')); });
 		assert.deepEqual(dates(m.root), [to, ...older.slice(0, PAGE_BATCH)]);
-		const markers = [...m.root.querySelectorAll('.gap-marker')];
+		const markers = [...m.root.querySelectorAll('.gap-add')];
 		assert.equal(markers.length, PAGE_BATCH, 'one between today and the first page, and one between every two older pages');
 		assert.deepEqual([markers[1]!.getAttribute('data-from'), markers[1]!.getAttribute('data-to')], [addDays(older[1]!, 1), addDays(older[0]!, -1)]);
 		fire(q(m.root, '.feed-more'), 'click');
@@ -70,7 +74,7 @@ describe('mount', () => {
 		// Pages far enough back to be in two or three other months, and two of them in one.
 		const older = [addDays(to, -40), addDays(to, -41), addDays(to, -80)];
 		const m = await mounted((h) => { for (const d of older) h.files.set(d, fileOf(d, '## 08:00', 'Then.')); });
-		const laid = () => [...q(m.root, '.sheet').children].filter((c) => !c.classList.contains('gap-marker'))
+		const laid = () => [...q(m.root, '.sheet').children]
 			.map((c) => (c.classList.contains('month-line') ? `month ${c.getAttribute('data-month')}` : `day ${c.getAttribute('data-date')}`));
 		const expected: string[] = [];
 		for (const [i, d] of [to, ...older].entries()) {
@@ -190,24 +194,24 @@ describe('mount', () => {
 		const day = q(m.root, `.day[data-date="${far}"]`);
 		assert.ok(day.classList.contains('placed'));
 		assert.ok(day.querySelector('.entry-draft'), 'a new entry, open for writing');
-		assert.equal(m.root.querySelectorAll('.gap-marker').length, 2);
+		assert.equal(m.root.querySelectorAll('.gap-add').length, 2);
 		fire(q(m.root, '[data-act="done"]'), 'click');
 		await settle();
 		assert.deepEqual(dates(m.root).slice(1), [addDays(from, -40)], 'left unwritten, the day goes again');
-		assert.equal(m.root.querySelectorAll('.gap-marker').length, 1);
+		assert.equal(m.root.querySelectorAll('.gap-add').length, 1);
 		assert.equal(m.calls.edits.length, 0);
 		m.view.unmount();
 	});
 
-	it('a gap marker that did not change is kept through a relayout, so focus on it stays (review 2026-11-09)', async () => {
+	it('an Add a page that did not change is kept through a relayout, so focus on it stays (review 2026-11-09)', async () => {
 		const { from } = recent();
 		const far = addDays(from, -9);
 		const m = await mounted((h) => h.files.set(far, fileOf(far, '## 08:00', 'Then.')));
-		const marker = q(m.root, '.gap-marker');
+		const marker = q(m.root, '.gap-add');
 		m.files.set(far, fileOf(far, '## 08:00', 'Then, and more.'));
 		m.emit({ date: far });
 		await settle();
-		assert.equal(q(m.root, '.gap-marker'), marker, 'the same element');
+		assert.equal(q(m.root, '.gap-add'), marker, 'the same element');
 		m.view.unmount();
 	});
 
@@ -216,12 +220,14 @@ describe('mount', () => {
 		const m = await mounted((h) => {
 			for (const d of [addDays(from, -2), addDays(from, -4), addDays(from, -9)]) h.files.set(d, fileOf(d, '## 08:00', 'Then.'));
 		});
-		const marker = (first: string) => q(m.root, `.gap-marker[data-from="${first}"]`);
-		fire(marker(addDays(from, -3)).querySelector('.gap-add'), 'click');
+		const marker = (first: string) => q(m.root, `.gap-add[data-from="${first}"]`);
+		assert.equal(marker(addDays(from, -3)).getAttribute('aria-label'), say('journal.view.gap.addOne', { date: dayMonth(addDays(from, -3)) }), 'one day skipped is named');
+		fire(marker(addDays(from, -3)), 'click');
 		await settle();
 		assert.ok(q(m.root, `.day[data-date="${addDays(from, -3)}"]`).querySelector('.entry-draft'));
 		const four = marker(addDays(from, -8));
-		fire(four.querySelector('.gap-add'), 'click');
+		assert.equal(four.getAttribute('aria-label'), say('journal.view.gap.add', { from: dayMonth(addDays(from, -8)), to: dayMonth(addDays(from, -5)) }));
+		fire(four, 'click');
 		const chips = [...m.root.querySelectorAll('.dp-chip')].map((c) => c.getAttribute('data-date'));
 		assert.deepEqual(chips, [-5, -6, -7, -8].map((n) => addDays(from, n)), 'the days between, newest first');
 		assert.equal(m.root.querySelector('.dp-more'), null, 'no other day for a gap of a week or less');
@@ -269,7 +275,7 @@ describe('mount', () => {
 		m.emit({});
 		await settle();
 		assert.deepEqual(dates(m.root), [to, yesterday, twoBack]);
-		assert.deepEqual([...m.root.querySelectorAll('.gap-marker')].map((g) => [g.getAttribute('data-from'), g.getAttribute('data-to')]), [[addDays(to, -2), addDays(to, -2)]], 'the one day between them');
+		assert.deepEqual([...m.root.querySelectorAll('.gap-add')].map((g) => [g.getAttribute('data-from'), g.getAttribute('data-to')]), [[addDays(to, -2), addDays(to, -2)]], 'the one day between them');
 		m.view.unmount();
 	});
 
