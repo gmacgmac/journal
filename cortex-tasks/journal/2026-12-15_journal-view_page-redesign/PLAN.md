@@ -1,0 +1,115 @@
+# Page Redesign, Header Controls And Stored Entry Ids - Plan
+
+> **Status Doc**: [TASK-STATUS.md](./TASK-STATUS.md)  
+> **Created**: 2026-12-15
+>
+> One page, not counting Decisions. Rules by reference, never copied in.
+
+---
+
+## Problem
+
+In nclite's pane the Journal reads at book scale: a 25.6px date in the accent on every day, about 125px between days,
+a 62px column kept for times most entries lack, a sheet on a desk that costs 152px of width, and Literata semibold
+headings GM does not like (`src/view/css/root.css`, `sheet.css`). The Journal's toolbar is a second bar under the
+app's header. A bot that edits through the tools holds entry ids that change on every heading edit, because an id is
+the hash of the heading's text (`keyedBlocks`, `src/format/blocks.ts`; `entriesOf`, `src/format/entries.ts`), and it
+has no way to replace or delete a whole entry.
+
+The target page is the mock-up `docs/design/mockup/journal-layout.html` (choose "Proposed"; its dials are the
+mock-up's own, not the product's).
+
+---
+
+## Solution
+
+1. **The page** (FE_01): the pane is the page (no sheet on a desk); the date in the margin or over the day; month
+   lines; one left edge; times at the line's end; smaller type; a choice of four faces, shipped as local font files.
+2. **Adding and editing in place** (FE_02): one line under each day holds the add controls and takes no room; a plus
+   between entries; a time offered on an untimed entry; Add to chat on an entry and on a day.
+3. **Stored entry ids** (FMT_03): one id per entry, kept in the day file on the entry's heading line, so it survives
+   any edit. An entry written with no id gets one.
+4. **Entry-level tools** (API_04): replace and delete a whole entry; every write answers with what it wrote; the
+   skill says how blocks work.
+5. **The app's header** (FE_05): once nclite gives `host.header`, the Journal hands it its controls and its own
+   options, and stops drawing its own toolbar there. Waits on nclite's task
+   `2026-12-15_botvolt-app_plugin-pane-header-and-appearance`.
+
+---
+
+## Decisions
+
+GM's rulings, 2026-12-14 and 2026-12-15, quoted.
+
+**The page**
+- D1. Settled settings, the defaults: "face Figtree, titles in Bricolage Grotesque, date in the margin, days open, text
+  15px, gap between days 64px".
+- D2. Faces on offer, in this order: "bricolage & figtree / bricolage / literata / App's font".
+- D3. "We should not load our [fonts] from Google. Just load them from the app or locally."
+- D4. "for the date, there's the in the margin and over the day option. I think they should be options in the settings,
+  in the cog". Compact days is an option there too.
+- D5. The weekday under the day number: "every day should be center aligned".
+- D6. "we're leaving a gap for the paper, and I don't think that we need to be doing that."
+- D7. To-dos: "the checkboxes and the text that follows on that row, they're not aligned. So that's very, very, very
+  critical is that these things are aligned."
+
+**Adding**
+- D8. "when we are not hovering that line down below, we shouldn't be able to see the plus entry plus. We'll just see
+  the plus, and then when you hover the plus, you'll see the options". The options: Entry, an entry timed now (shown
+  as the time, GM found "Entry with time" too long), and Page where a day was skipped.
+- D9. A new entry left empty goes away on Esc: "when I escape and I haven't entered anything, it doesn't delete. And
+  so it should".
+- D10. Add to chat moves off the header: "it's better that we go the plus. Cover an item that we can add to chat like
+  that."
+
+**The header and the cog**
+- D11. "the app should draw header controls from the list the plugin gives". A plugin may still have its own header.
+- D12. Journal and Day are one control: "It should toggle between journal and day"; in Day, "day on the left with a
+  drop down on the right for which day".
+- D13. Short of room, the date stacks, both lines "the same size text and the same style", "center align[ed]"; the
+  row never wraps.
+- D14. Colours and light or dark are the app's, per pane: "for the cog, I would like that to work for every plugin. So
+  that would be a host-based feature". The Journal builds none of it; it already follows `--host-*`.
+
+**Ids and the bot's tools**
+- D15. "The ID should remain unless that item is removed completely". "it needs to be within the markdown". One stored
+  id per entry, not per block (GM: "YES").
+- D16. "We should be able to support the addition of other entries directly in the markdown by an agent... it won't
+  necessarily have any identification numbers yet."
+
+**Planner's proposals, not ruled.** Follow them unless there is a reason not to; a change that alters what a person or
+a bot sees goes to GM first.
+- P1. The id is a hidden comment at the end of the heading line (`## 09:30 · Title <!-- id -->`): every Markdown
+  viewer hides it and it moves with the heading. This is the one exception to "no IDs, no HTML" in `src/format/day.ts`.
+- P2. An entry with no stored id answers a derived id (today's hash); the next save of that day writes that same id
+  into the file, so an id a bot has seen stays true. The tool makes ids; a bot never chooses one.
+- P3. Until the app's header exists, the Journal's own toolbar carries a cog for its three options (font, date, days).
+- P4. A saved PDF uses the chosen face; nothing else about printing changes.
+
+---
+
+## Dependencies
+
+- FE_02 builds on FE_01's markup and tokens. API_04 builds on FMT_03's ids. FE_05 needs nclite's header task landed
+  and `npm run sync:nclite` run; until then its row stays `Blocked`.
+- The two font files are staged in this folder's `fonts/` (see `fonts/PROVENANCE.md`); FE_01 moves them into
+  `src/view/fonts/`. Nothing is downloaded by a task.
+- Shared code: see TASK-STATUS.md § Shared Foundations.
+
+---
+
+## House Rules
+
+- **Orchestrator-only files**: `package.json`, `src/vendor/**` (changed only by `npm run sync:nclite`), `AGENTS.md`.
+- **Project checks**: `npm test`, `npm run check`, `npm run build:plugin`, each clean before a task is reported done.
+- The project's Cortex kernel was mid-update when this set was written (`AGENTS.md` § Categories is not filled yet).
+  The categories used here are the project's existing ones (`journal-view`, `journal-format`, `journal-engine`,
+  `journal-contract`, `journal-build`).
+
+---
+
+## Out of Scope
+
+- nclite's side: the header list, the cog, per-pane colours and mode (its own task, in its repo).
+- Ids on single paragraphs. A batch call for several edits. A scheduler or settings drawn by the app from the manifest.
+- Any change to the day file beyond the id marker.
