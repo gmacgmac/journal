@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
-	KEY_RE, blocksOf, checkDay, dateHeading, dateOfPath, dateTitle, datesBetween, dayPath, entriesOf, entryHeading, entryOf, entrySpans, hasWriting, hash, isDate,
-	keyedBlocks, placesFor, rangeParts,
+	ID_RE, KEY_RE, blocksOf, checkDay, dateHeading, dateOfPath, dateTitle, datesBetween, dayPath, entriesOf, entryHeading, entryOf, entrySpans, entrySpansOf,
+	hasWriting, hash, isDate, keyedBlocks, placesFor, rangeParts, readId, withIds, withoutIds, writeId,
 } from '../src/format/index.ts';
 import { parseMarkdown } from '../src/vendor/markdown/index.ts';
 import { sampleDays } from './fixtures/days.ts';
@@ -50,17 +50,17 @@ describe('the day file', () => {
 	});
 
 	it('an entry heading is a time from 00:00 to 23:59, then an optional title', () => {
-		assert.deepEqual(entryOf('## 21:30 · Walk'), { time: '21:30', title: 'Walk' });
-		assert.deepEqual(entryOf('## 00:00'), { time: '00:00', title: null });
+		assert.deepEqual(entryOf('## 21:30 · Walk'), { time: '21:30', title: 'Walk', id: null });
+		assert.deepEqual(entryOf('## 00:00'), { time: '00:00', title: null, id: null });
 		for (const t of ['## 24:00', '## 9:00', '## 09:60', '# 09:00', '## 09:00 Walk']) assert.equal(entryOf(t), null, t);
 	});
 
 	it('an entry may have no time: a title alone, one that does not start like a time (GM, 2026-11-09)', () => {
-		assert.deepEqual(entryOf('## Morning walk'), { time: null, title: 'Morning walk' });
-		assert.deepEqual(entryOf('## 21 sheep on the road'), { time: null, title: '21 sheep on the road' });
+		assert.deepEqual(entryOf('## Morning walk'), { time: null, title: 'Morning walk', id: null });
+		assert.deepEqual(entryOf('## 21 sheep on the road'), { time: null, title: '21 sheep on the road', id: null });
 		for (const t of ['## 9:30 tea', '## 09:30tea'.replace('tea', ' tea'), '##', '## ']) assert.equal(entryOf(t), null, t);
 		for (const [time, title] of [['21:30', 'Walk'], ['21:30', null], [null, 'Walk']] as const) {
-			assert.deepEqual(entryOf(entryHeading(time, title)), { time, title }, 'a heading reads back as itself');
+			assert.deepEqual(entryOf(entryHeading(time, title)), { time, title, id: null }, 'a heading reads back as itself');
 		}
 		const day = `${dateHeading('2026-11-09')}\n\n## Morning walk\n\nCold.\n\n## 10:40 · Sheep\n\nMany.\n\n## Evening\n\nQuiet.\n`;
 		assert.deepEqual(checkDay('2026-11-09', day), [], 'a day of entries with and without times keeps the rules');
@@ -131,5 +131,121 @@ describe('the entry rules', () => {
 		assert.equal(hasWriting(keyedBlocks('')), false);
 		assert.equal(hasWriting(keyedBlocks(TEXT)), true);
 		assert.equal(hasWriting(keyedBlocks('Some writing, and no date line.\n')), true);
+	});
+});
+
+describe('stored entry ids (GM, 2026-12-15)', () => {
+	const DATE = '2026-11-08';
+	const day = (...parts: string[]) => `${dateHeading(DATE)}\n\n${parts.join('\n\n')}\n`;
+	const ID = '0a1b2c3d-0';
+	const idsOf = (text: string) => entriesOf(text).map((e) => e.id);
+
+	it('the marker has one written form, a comment that ends the heading line, and reads back as the id it holds', () => {
+		assert.equal(writeId('## 09:30 · Title', ID), `## 09:30 · Title <!-- id:${ID} -->`);
+		assert.deepEqual(readId(`## 09:30 · Title <!-- id:${ID} -->`), { text: '## 09:30 · Title', id: ID });
+		assert.equal(writeId(`## Title <!-- id:${ID} -->`, 'ffffffff-12'), '## Title <!-- id:ffffffff-12 -->', 'one marker to a line: a new one takes the old one’s place');
+		assert.ok(ID_RE.test(ID) && !ID_RE.test('My-Id') && !ID_RE.test(''), 'an id is short: lowercase letters, digits and a hyphen');
+	});
+
+	it('a marker spaced by hand is still read; any other comment, or an id of another shape, is the line’s own text', () => {
+		for (const line of [`## Title<!--id:${ID}-->`, `## Title \t<!--  id: ${ID}  -->  `]) assert.deepEqual(readId(line), { text: '## Title', id: ID }, line);
+		for (const line of ['## Title <!-- todo -->', '## Title <!-- id:My-Id -->', `## <!-- id:${ID} --> Title`, `## Title <!-- ${ID} -->`]) {
+			assert.deepEqual(readId(line), { text: line, id: null }, line);
+		}
+	});
+
+	it('entryOf gives an entry’s time and title without the marker, and the id it stores', () => {
+		assert.deepEqual(entryOf(`## 21:30 · Walk <!-- id:${ID} -->`), { time: '21:30', title: 'Walk', id: ID });
+		assert.deepEqual(entryOf(`## 21:30 <!-- id:${ID} -->`), { time: '21:30', title: null, id: ID });
+		assert.deepEqual(entryOf(`## Morning walk <!-- id:${ID} -->`), { time: null, title: 'Morning walk', id: ID });
+		assert.equal(entryOf(`## <!-- id:${ID} -->`), null, 'a marker is no title');
+	});
+
+	it('a heading’s block is its words: the marker is inside its place in the file, and in neither its text nor its key', () => {
+		const plain = day('## 09:30 · Title', 'Words.');
+		const marked = day(`## 09:30 · Title <!-- id:${ID} -->`, 'Words.');
+		const [, heading, words] = blocksOf(marked);
+		assert.equal(heading!.text, '## 09:30 · Title');
+		assert.equal(marked.slice(heading!.start, heading!.end), `## 09:30 · Title <!-- id:${ID} -->`);
+		assert.equal(marked.slice(words!.start, words!.end), 'Words.');
+		assert.deepEqual(keyedBlocks(marked).map((b) => [b.key, b.text]), keyedBlocks(plain).map((b) => [b.key, b.text]));
+	});
+
+	it('a comment anywhere but the end of an entry’s heading is treated as it was: the line’s text, and a problem where it was one', () => {
+		const marker = `<!-- id:${ID} -->`;
+		assert.equal(blocksOf(day('## 09:00', `Words. ${marker}`))[2]!.text, `Words. ${marker}`);
+		assert.equal(blocksOf(day(`### Deeper ${marker}`))[1]!.text, `### Deeper ${marker}`);
+		assert.deepEqual(checkDay(DATE, `${dateHeading(DATE)} ${marker}\n\n## 09:00\n\nWords.\n`).map((p) => p.code), ['date-line']);
+		assert.deepEqual(checkDay(DATE, day(`### Deeper ${marker}`)).map((p) => p.code), ['entry-heading']);
+		assert.deepEqual(checkDay(DATE, day('## 09:00', 'Words. <b>bold</b>')).map((p) => p.code), ['html'], 'HTML is still refused');
+	});
+
+	it('a day with markers and the same day without both keep the rules, and read as the same entries', () => {
+		for (const [date, text] of sampleDays()) {
+			const marked = withIds(text);
+			assert.equal(marked === text, entriesOf(text).length === 0, date);
+			assert.deepEqual([checkDay(date, text), checkDay(date, marked)], [[], []], date);
+			assert.deepEqual(entriesOf(marked).map(({ id, time, title }) => [id, time, title]), entriesOf(text).map(({ id, time, title }) => [id, time, title]), date);
+			assert.deepEqual(keyedBlocks(marked).map((b) => [b.key, b.text]), keyedBlocks(text).map((b) => [b.key, b.text]), date);
+			assert.equal(withoutIds(marked), text, `${date}: nothing but the markers differs`);
+		}
+	});
+
+	it('an entry with no marker answers to its heading’s key, and withIds stores that same id: what a reader was told stays true', () => {
+		const text = day('## Weekend', 'Leaving early.', '## 16:40 · Tea', 'Tea.', '## Weekend', 'Again.');
+		const heads = keyedBlocks(text).filter((b) => entryOf(b.text) !== null);
+		assert.deepEqual(idsOf(text), heads.map((b) => b.key));
+		assert.equal(withIds(text), day(`## Weekend <!-- id:${heads[0]!.key} -->`, 'Leaving early.', `## 16:40 · Tea <!-- id:${heads[1]!.key} -->`, 'Tea.', `## Weekend <!-- id:${heads[2]!.key} -->`, 'Again.'));
+		assert.deepEqual(idsOf(withIds(text)), idsOf(text));
+		assert.equal(withIds(withIds(text)), withIds(text), 'a day whose entries all store their id comes back as it is');
+	});
+
+	it('a stored id is the entry’s whatever its heading then says, and wherever it then stands', () => {
+		const text = day(`## 09:30 · Was another title <!-- id:${ID} -->`, 'Words.', '## Notes', 'More.');
+		const [first, notes] = entriesOf(text);
+		assert.deepEqual([first!.id, first!.time, first!.title], [ID, '09:30', 'Was another title']);
+		assert.notEqual(first!.id, keyedBlocks(text)[1]!.key, 'not its heading’s key any more');
+		const moved = day('## Notes', 'More.', `## 09:30 · Was another title <!-- id:${ID} -->`, 'Words.');
+		assert.deepEqual(idsOf(moved), [notes!.id, ID]);
+		assert.deepEqual(entrySpansOf(text).map((e) => e.id), idsOf(text), 'the engine’s entries carry the same ids');
+	});
+
+	it('a copied marker is not trusted twice: the first entry keeps the id, the copy is read as storing none, and a save gives it its own', () => {
+		const text = day(`## Notes <!-- id:${ID} -->`, 'One.', `## Notes <!-- id:${ID} -->`, 'A copy, pasted by hand.');
+		const [first, copy] = idsOf(text);
+		assert.equal(first, ID);
+		assert.equal(copy, keyedBlocks(text).filter((b) => b.text === '## Notes')[1]!.key);
+		assert.equal(withIds(text), day(`## Notes <!-- id:${ID} -->`, 'One.', `## Notes <!-- id:${copy} -->`, 'A copy, pasted by hand.'));
+	});
+
+	it('an id worked out for an entry never equals one another entry stores', () => {
+		// The first entry was "## Notes" when it was given its id, and has been retitled since; a new "## Notes" has the key it had.
+		const key = keyedBlocks(day('## Notes'))[1]!.key;
+		const text = day(`## Retitled <!-- id:${key} -->`, 'One.', '## Notes', 'Two.', '## Notes', 'Three.');
+		const ids = idsOf(text);
+		assert.equal(keyedBlocks(text).find((b) => b.text === '## Notes')!.key, key, 'the new entry’s heading has that very key');
+		assert.equal(new Set(ids).size, 3);
+		assert.equal(ids[0], key);
+		assert.ok(ids.every((id) => ID_RE.test(id)));
+		assert.deepEqual(idsOf(withIds(text)), ids);
+	});
+
+	it('read from blocks alone, as the page reads a day, an entry is named by its heading’s key', () => {
+		const text = day(`## Retitled <!-- id:${ID} -->`, 'One.', '## Notes', 'Two.');
+		assert.deepEqual(entrySpans(keyedBlocks(text)).map((e) => e.id), keyedBlocks(text).filter((b) => entryOf(b.text) !== null).map((b) => b.key));
+	});
+
+	it('a marker deleted by hand leaves a valid day, whose entry answers to its heading’s key again', () => {
+		const text = day(`## 09:30 · Retitled since <!-- id:${ID} -->`, 'Words.');
+		const bare = text.replace(` <!-- id:${ID} -->`, '');
+		assert.deepEqual(checkDay(DATE, bare), []);
+		assert.deepEqual(idsOf(bare), [keyedBlocks(bare)[1]!.key]);
+	});
+
+	it('reading a marker stays quick on a line that is all spaces', () => {
+		const started = Date.now();
+		assert.equal(readId(`## ${' '.repeat(200000)}x`).id, null);
+		assert.equal(readId(`## Title${' '.repeat(200000)}<!-- id:${ID} -->`).text, '## Title');
+		assert.ok(Date.now() - started < 1000);
 	});
 });

@@ -86,8 +86,8 @@ export function bodySpec(node: BlockNode): Spec {
 }
 
 /**
- * The edit that removes the entry whose heading is `head`, naming it as the person sees it: its id and the keys of its
- * blocks on the page (drafts are not in the file), so the engine refuses it if the entry has changed since.
+ * The edit that removes the entry whose heading is `head`, naming it as the person sees it: its heading's key and the keys
+ * of its blocks on the page (drafts are not in the file), so the engine refuses it if the entry has changed since.
  */
 function removeSeen(head: BlockNode): Extract<Edit, { op: 'remove' }> {
 	const blocks = [head.dataset.key!];
@@ -144,7 +144,7 @@ export const timeNow = (now = new Date()): string => now.toTimeString().slice(0,
  * emptied and hidden, the entry is marked `no-time`, and the title is opened, since it now holds the entry; back on, the
  * time it had returns, or the time now.
  */
-export function timeSwitch(node: HTMLElement, time: HTMLElement, title: () => HTMLElement | null, addTitle: () => void) {
+export function timeSwitch(node: BlockNode, time: HTMLElement, title: () => HTMLElement | null, addTitle: () => void) {
 	let kept = (time.textContent ?? '').trim();
 	return {
 		timed: () => !time.hidden,
@@ -153,6 +153,8 @@ export function timeSwitch(node: HTMLElement, time: HTMLElement, title: () => HT
 				time.hidden = false;
 				time.textContent = kept === '' ? timeNow() : kept;
 				node.classList.remove('no-time');
+				// A time's place hidden when the writing opened (an entry saved with none) was not among its fields then.
+				node._editor?.arm(time);
 				return time.focus();
 			}
 			kept = (time.textContent ?? '').trim() || kept;

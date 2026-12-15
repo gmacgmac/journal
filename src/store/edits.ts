@@ -13,13 +13,19 @@
 //   join     two paragraphs, named by their keys, become the one paragraph given (Backspace at the start of the second)
 //
 // `move`, `remove`, `clear` and `join` name what the person saw and are refused when it is gone; the engine finds the bytes
-// itself, so a file spaced by hand is no obstacle.
+// itself, so a file spaced by hand is no obstacle. A `move` and a `remove` name an entry by its heading's key, which is
+// the entry as the page saw it; the id an entry stores is what the bot's tools name it by (`entriesOf`).
 //
 // A block open for writing survives a write earlier in the day (D29): when `start..end` no longer holds `before` but exactly
 // one top-level block of the day now equals it, a `replace` or an `insert` anchors to that block. A `range` never moves.
+//
+// EVERY SAVE LEAVES EVERY ENTRY ITS ID IN THE FILE (GM, 2026-12-15). The day is given its ids first (`withIds`) and the
+// edit is planned on that, so an entry keeps the id a reader was told before the save, wherever the edit puts it; what the
+// edit adds is given its id last (`checked`). A heading's block is its words alone (`blocksOf`), so the marker is never an
+// editor's to change: a new heading takes the place of the old one's words, and the line keeps the id it had.
 import {
 	MAX_DAY_BLOCKS, MAX_DAY_BYTES, TIME_RE, blocksOf, checkDay, dateHeading, entryHeading, entryOf, entrySpansOf, inOrder, keyedBlocks, kindsOf,
-	placesFor, timePlace, type EntrySpan, type KeyedBlock, type Problem, type SpanBlock,
+	placesFor, readId, timePlace, withIds, writeId, type EntrySpan, type KeyedBlock, type Problem, type SpanBlock,
 } from '../format/index.ts';
 import type { WordKey } from '../engine/words.ts';
 import type { Edit, RangeEdit } from '../seam-types.ts';
@@ -46,8 +52,9 @@ const refuse = (status: Refusal['status'], code: RefusalCode, say: WordKey, vars
 /** What a too-big sentence fills: a page's limits in KB and in blocks. */
 export const TOO_BIG_VARS: Readonly<Record<string, number>> = { max: MAX_DAY_BYTES / 1024, blocks: MAX_DAY_BLOCKS };
 
-/** The day after the edit, if it keeps the rules and fits (`dayFits`). */
-function checked(date: string, text: string): Plan {
+/** The day after the edit, each entry with its id, if it keeps the rules and fits (`dayFits`): a marker counts as any byte does. */
+function checked(date: string, edited: string): Plan {
+	const text = withIds(edited);
 	const blocks = blocksOf(text);
 	if (!dayFits(text, blocks)) return refuse(422, 'too-big', 'journal.problem.would-be-too-big', TOO_BIG_VARS);
 	const problems = checkDay(date, text, blocks);
@@ -83,11 +90,9 @@ function timesOf(blocks: SpanBlock[], skip = -1): string[] {
 	return times;
 }
 
-function planReplace(date: string, text: string, e: Extract<Edit, { op: 'replace' }>): Plan {
+function planReplace(date: string, text: string, index: number, e: Extract<Edit, { op: 'replace' }>): Plan {
 	const blocks = blocksOf(text);
-	const found = anchorOf(blocks, e);
-	if (found === null) return refuse(409, 'changed', 'journal.problem.changed');
-	const { block, index } = found;
+	const block = blocks[index]!;
 	if (index === 0) return refuse(422, 'date-heading', 'journal.problem.date-heading');
 	const after = tidy(e.after);
 	if (after === '') {
@@ -100,8 +105,11 @@ function planReplace(date: string, text: string, e: Extract<Edit, { op: 'replace
 		if (now.length !== 1 || entry === null) return refuse(422, 'heading', 'journal.problem.entry-heading-form');
 		if (entry.time !== null && timesOf(blocks, index).includes(entry.time)) return refuse(422, 'entry-exists', 'journal.problem.entry-exists', { time: entry.time });
 	} else if (now.includes('heading')) return refuse(422, 'heading', 'journal.problem.heading');
-	const replaced = text.slice(0, block.start) + after + text.slice(block.end);
-	return checked(date, block.kind === 'heading' ? inTimeOrder(replaced, index) : replaced);
+	if (block.kind !== 'heading') return checked(date, text.slice(0, block.start) + after + text.slice(block.end));
+	// The line keeps its id whatever the new heading says: a marker sent with it is not the writer's to choose.
+	const id = readId(text.slice(block.start, block.end)).id;
+	const heading = id === null ? readId(after).text : writeId(after, id);
+	return checked(date, inTimeOrder(text.slice(0, block.start) + heading + text.slice(block.end), index));
 }
 
 /**
@@ -123,13 +131,11 @@ function inTimeOrder(text: string, index: number): string {
 	return rebuilt(text, rest);
 }
 
-function planInsert(date: string, text: string, e: Extract<Edit, { op: 'insert' }>): Plan {
-	const found = anchorOf(blocksOf(text), e);
-	if (found === null) return refuse(409, 'changed', 'journal.problem.changed');
+function planInsert(date: string, text: string, index: number, e: Extract<Edit, { op: 'insert' }>): Plan {
 	const add = tidy(e.text);
 	if (add === '') return refuse(400, 'unreadable', 'journal.problem.empty');
 	if (kindsOf(add).includes('heading')) return refuse(422, 'heading', 'journal.problem.heading');
-	const at = found.block.end;
+	const at = blocksOf(text)[index]!.end;
 	return checked(date, `${text.slice(0, at)}\n\n${add}${text.slice(at)}`);
 }
 
@@ -138,7 +144,8 @@ function planInsert(date: string, text: string, e: Extract<Edit, { op: 'insert' 
  * with no time, a title alone, goes at the end of the day.
  */
 function planEntry(date: string, text: string | null, e: Extract<Edit, { op: 'entry' }>): Plan {
-	const title = e.title === null || e.title.trim() === '' ? null : e.title.trim();
+	// A title is words: a marker typed after them is no id of the writer's choosing, and goes.
+	const title = e.title === null ? null : readId(e.title.trim()).text.trim() || null;
 	const body = tidy(e.text);
 	if (title !== null && /[\r\n]/.test(title)) return refuse(400, 'unreadable', 'journal.problem.entry-time');
 	if (e.time !== null && !TIME_RE.test(e.time)) return refuse(400, 'unreadable', 'journal.problem.entry-time');
@@ -159,17 +166,43 @@ function planEntry(date: string, text: string | null, e: Extract<Edit, { op: 'en
 	return checked(date, `${text.trimEnd()}\n\n${entry}\n`);
 }
 
-function planRange(date: string, text: string, e: RangeEdit): Plan {
-	if (e.end > text.length || text.slice(e.start, e.end) !== e.before) return refuse(409, 'changed', 'journal.problem.undo-changed');
-	return checked(date, text.slice(0, e.start) + e.after + text.slice(e.end));
+/**
+ * Where the place `at` of `text` is in the same day with its ids (`withIds`): past the marker written on each heading
+ * line that ends before it. A line that ends exactly there counts when `on` is true.
+ */
+function withIdsAt(text: string, at: number, on: boolean): number {
+	let to = at;
+	for (const e of entrySpansOf(text)) {
+		const heading = e.blocks[0]!;
+		if (heading.end < at || (on && heading.end === at)) to += writeId(heading.text, e.id).length - (heading.end - heading.start);
+	}
+	return to;
 }
 
 /**
- * The entry `e` names, as the person saw it: its id, and exactly the blocks they saw under it. Null when it is gone, has
- * changed (writing added, changed or taken away since), or the id now names another entry with the same heading.
+ * A `range` names bytes of the file as it was read, and is held to them; it is then made in the day with its ids, its
+ * places moved to where they are there. It starts after the marker of a heading it follows, and ends before the marker of
+ * a heading it ends on, so a line whose words it changes keeps its id. The page names a heading without its marker, which
+ * it is never sent: a range that ends on those words ends before the marker too.
+ */
+function planRange(date: string, text: string, e: RangeEdit): Plan {
+	const there = text.slice(e.start, e.end);
+	if (e.end > text.length || (there !== e.before && readId(there).text !== e.before)) return refuse(409, 'changed', 'journal.problem.undo-changed');
+	const start = withIdsAt(text, e.start, true);
+	const end = Math.max(start, withIdsAt(text, e.start + e.before.length, false));
+	const day = withIds(text);
+	return checked(date, day.slice(0, start) + e.after + day.slice(end));
+}
+
+/** Where the entry whose heading has `key` is among `spans`: how the page names an entry. */
+const keyed = (spans: readonly EntrySpan<KeyedBlock>[], key: string): number => spans.findIndex((s) => s.blocks[0]!.key === key);
+
+/**
+ * The entry `e` names, as the person saw it: its heading's key, and exactly the blocks they saw under it. Null when it is
+ * gone, has changed (writing added, changed or taken away since), or the key now names another entry with the same heading.
  */
 function seenIndex(spans: readonly EntrySpan<KeyedBlock>[], e: { entry: string; blocks: readonly string[] }): number {
-	const at = spans.findIndex((s) => s.id === e.entry);
+	const at = keyed(spans, e.entry);
 	if (at < 0) return -1;
 	const keys = spans[at]!.blocks.map((b) => b.key);
 	return keys.length === e.blocks.length && keys.every((k, i) => k === e.blocks[i]) ? at : -1;
@@ -188,7 +221,7 @@ function rebuilt(text: string, spans: readonly { blocks: readonly { start: numbe
 function planMove(date: string, text: string, e: Extract<Edit, { op: 'move' }>): Plan {
 	const spans = entrySpansOf(text);
 	const from = seenIndex(spans, e);
-	const place = e.before === null ? spans.length : spans.findIndex((s) => s.id === e.before);
+	const place = e.before === null ? spans.length : keyed(spans, e.before);
 	if (from < 0 || place < 0) return refuse(409, 'changed', 'journal.problem.changed');
 	if (!placesFor(spans, from).includes(place)) return refuse(422, 'order', 'journal.problem.entry-order');
 	// Where it already is: nothing moves, and the file's own spacing is left alone.
@@ -232,15 +265,20 @@ function planClear(date: string, text: string, e: Extract<Edit, { op: 'clear' }>
  */
 export function plan(date: string, text: string | null, e: Edit): Plan {
 	if (text !== null && checkDay(date, text).length > 0) return refuse(422, 'malformed', 'journal.problem.malformed');
-	if (e.op === 'entry') return planEntry(date, text, e);
-	if (text === null) return refuse(409, 'changed', 'journal.problem.no-page');
-	if (e.op === 'replace') return planReplace(date, text, e);
-	if (e.op === 'insert') return planInsert(date, text, e);
-	if (e.op === 'move') return planMove(date, text, e);
-	if (e.op === 'remove') return planRemove(date, text, e);
+	if (text === null) return e.op === 'entry' ? planEntry(date, null, e) : refuse(409, 'changed', 'journal.problem.no-page');
+	// What names bytes or the whole file is held to the file as it was read.
+	if (e.op === 'range') return planRange(date, text, e);
 	if (e.op === 'clear') return planClear(date, text, e);
-	if (e.op === 'join') return planJoin(date, text, e);
-	return planRange(date, text, e);
+	const day = withIds(text);
+	if (e.op === 'entry') return planEntry(date, day, e);
+	if (e.op === 'move') return planMove(date, day, e);
+	if (e.op === 'remove') return planRemove(date, day, e);
+	if (e.op === 'join') return planJoin(date, day, e);
+	// The block is found in the file as its editor saw it, and changed in the day with its ids: a marker moves the blocks
+	// after it, never their order or their words.
+	const found = anchorOf(blocksOf(text), e);
+	if (found === null) return refuse(409, 'changed', 'journal.problem.changed');
+	return e.op === 'replace' ? planReplace(date, day, found.index, e) : planInsert(date, day, found.index, e);
 }
 
 /** The edit that puts `before` back, over exactly the bytes that changed. */

@@ -123,10 +123,65 @@ default `.<id>`). Inside, one file per day:
   `# Weekday D Month YYYY`, matching the file's date; each `## HH:MM` or `## HH:MM · Title` starts an entry, times `00:00`
   to `23:59`, and so does `## Title` alone, an entry with no time (GM, 2026-11-09; its title may not start like a time,
   `9:30`); an entry's body is paragraphs, lists (to-dos included) and quotes; no front matter, no HTML, lines end with a
-  plain `\n`. Dates are `YYYY-MM-DD` throughout, worked out in UTC so a time zone never moves a day.
-- **An entry's id** is its heading block's key (below; `entriesOf`, `src/format/entries.ts`): what the bot and the person's
-  edits name an entry by, apart from its time, so an entry with no time, or two at one time, are named all the same. A
-  changed heading is a new id.
+  plain `\n`. The file keeps one id and only one, an entry's own (below). Dates are `YYYY-MM-DD` throughout, worked out in
+  UTC so a time zone never moves a day.
+- **An entry's id is kept in its day file, and stays until the entry is removed** (GM, 2026-12-15). It is held by the
+  marker, a comment that ends the entry's heading line, which a Markdown viewer does not show:
+
+  ```
+  ## 09:30 · Title <!-- id:1f3a9c0e-0 -->
+  ```
+
+  The marker's form and the id's shape are declared once, in `src/format/blocks.ts`: `writeId` writes a heading line with
+  its marker, `readId` reads one (a marker spaced by hand is still read), and `ID_RE` is the id's shape, which is a block
+  key's (below). Only the end of an entry's heading holds a marker: a comment anywhere else, or an id of another shape, is
+  that line's own text, read and refused as it was before. `entryOf` gives an entry's time and title without the marker.
+  Proven by `tests/format.test.ts` "the marker has one written form, a comment that ends the heading line, and reads back as
+  the id it holds", "a marker spaced by hand is still read; any other comment, or an id of another shape, is the line’s own
+  text", "entryOf gives an entry’s time and title without the marker, and the id it stores", "a comment anywhere but the end
+  of an entry’s heading is treated as it was: the line’s text, and a problem where it was one".
+- **A day needs no marker to be valid.** An entry written with none, by hand or by a tool that knows nothing of ids, is a
+  whole entry: it answers to its heading's key or, where another entry already stores that value, to the next key free, so
+  an id worked out never equals a stored one (`entrySpans`, `src/format/entries.ts`). An id is one entry's: a second
+  heading that stores an id already met in the file (an entry copied by hand, marker and all) is read as storing none.
+  `entriesOf` gives each entry with its id: what the bot names an entry by, so an entry with no time, or two at one time,
+  are named all the same, and an entry whose heading was changed is still named as it was. Proven by `tests/format.test.ts`
+  "a day with markers and the same day without both keep the rules, and read as the same entries", "an entry with no marker
+  answers to its heading’s key, and withIds stores that same id: what a reader was told stays true", "a stored id is the
+  entry’s whatever its heading then says, and wherever it then stands", "a copied marker is not trusted twice: the first
+  entry keeps the id, the copy is read as storing none, and a save gives it its own", "an id worked out for an entry never
+  equals one another entry stores", "a marker deleted by hand leaves a valid day, whose entry answers to its heading’s key
+  again".
+- **Every save stores every entry's id; reading a day never writes it.** `plan` (`src/store/edits.ts`) gives the day its
+  ids first (`withIds`) and plans the edit on that, so each entry keeps the id a reader was told before the save, wherever
+  the edit puts it; what the edit adds is given its id last (`checked`). A new heading takes the place of the old one's
+  words and the line keeps its id (`planReplace`); a marker sent with a heading, or typed after a title, is not the
+  writer's to choose and is dropped. A `range` names bytes of the file as it was read and is held to them; it is then
+  made in the day with its ids, its places moved past the markers written before them (`withIdsAt`), so it starts after
+  the marker of a heading it follows and ends before the marker of a heading it ends on. One that names a heading as the
+  page shows it, without the marker, ends before the marker too (`planRange`). An undo is a `range`: it puts a day that
+  held its ids back to the byte, and a day that held none back with each entry's id stored. A marker is counted as any byte is (`dayFits`). Proven by `tests/store.test.ts` "reading a
+  day never writes it; the first save of any kind stores every entry’s id, the one a reader was told", "an id survives a
+  body edit, a retime, a retitle and a move: one marker to an entry, unchanged", "an entry written straight into the file
+  gets its id on the next save, and keeps the id a reader saw", "entries under one heading keep the ids they were read with
+  when one of them goes, moves or loses its heading", "a heading is saved with the id its line had, whatever marker is sent
+  with it; a new entry’s title carries none", "a range that names a heading as the page shows it leaves its marker; the
+  entry the range writes is given its id", "an undo puts a day that held no ids back with the ids its entries were read
+  with", "a marker is counted as any byte is: a day that fits only without its ids takes no save until there is room".
+- **A heading's block is its words.** `blocksOf` (`src/format/blocks.ts`) gives an entry heading's block without its
+  marker: its `text` and its key are the heading's words, and its `end` is the end of the line, marker included. So nothing
+  that shows, keys, edits or sends a block holds a marker (the page, a `block` chip, a saved PDF), and storing an entry's id
+  changes no block's key. The page names an entry by its heading's key when it moves or removes it, which is the entry as
+  the person saw it (`keyed`, `src/store/edits.ts`); read from blocks alone, `entrySpans` gives that key as the entry's id.
+  The engine's `entrySpansOf` reads the stored ids from the file's text. A day sent as its whole text is the file as it is,
+  markers included: `read_days`' `text` (`readDay`, `src/engine/tools/read.ts`) and a `days` chip's text (`days`,
+  `src/engine/resolve.ts`); `withoutIds` (`src/format/entries.ts`) is a day's text with none. Proven by `tests/format.test.ts` "a heading’s block
+  is its words: the marker is inside its place in the file, and in neither its text nor its key", "read from blocks alone,
+  as the page reads a day, an entry is named by its heading’s key", and `tests/view/ids.test.ts` "no marker is on the page:
+  not in what is shown, nor in what a block holds as its text", "a heading retimed and retitled in the editor is saved onto
+  its own line: the marker is not the editor’s to lose or to type over", "a move sent as the page names it (moveEditOf)
+  takes each entry’s id with it", "an entry staged for the chat names itself without its marker, and its block resolves to
+  words alone", "a saved PDF holds no marker".
 - **The entry rules have one home**, `src/format/entries.ts`, which the engine plans by and the view draws by, so neither
   restates them: `entrySpans` groups a day's blocks into entries (the date line belongs to none; `entrySpansOf` from a day's
   text), `placesFor` says where an entry may be moved to, `inOrder` and `timePlace` are time order, and `hasWriting` says
@@ -157,12 +212,14 @@ default `.<id>`). Inside, one file per day:
   `parseMarkdownSpans(text)` gives each top-level block `{ block, start, end }`. The Journal never re-scans the grammar.
 - **A block's key** is stable on screen and in a chip: the FNV-1a 32-bit hash of the block's text (offset basis
   `0x811c9dc5`, prime `0x01000193`, over UTF-16 code units), as 8 lowercase hex digits, then `-` and how many blocks with
-  the same text come before it in the file: `9c1f02ab-0`. Any change to a block's text changes its key.
+  the same text come before it in the file: `9c1f02ab-0`. Any change to a block's text changes its key. An entry heading's
+  text is its words, so the id its line stores is no part of its key.
 - **A day's version** is the first 16 hex digits of the sha256 of the whole file; a day with no file has version `null`.
 - **Writes are atomic**: a temporary file `.<random>.tmp` in the day's own folder, then a rename over the day's file.
   A day the Journal writes is always one that passes `checkDay`.
 - **Only what changed is written.** An untouched block's bytes are its slice of the file as it was (nclite's serializer cannot
-  round-trip every tree); only a block the person edited in place is written from the editor's tree (`blocksMarkdown`).
+  round-trip every tree); only a block the person edited in place is written from the editor's tree (`blocksMarkdown`). The
+  one thing a save adds beside its edit is the marker of each entry that stored no id.
 
 **A day that breaks the rules** (the bot or the person edited the file by hand) is read, never crashed on: its blocks are
 parsed as they are, and its `problems` list what is wrong, in the Journal's words. It is shown as it is, read only, with

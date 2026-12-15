@@ -4,7 +4,7 @@
 // writes it atomically (`writeDay`). A refusal writes nothing.
 import type { ChangeMeta, ToolResult } from '../../vendor/plugin-host/plugin-host.ts';
 import {
-	blocksOf, checkDay, dateHeading, dateTitle, dayPath, entriesOf, entryHeading, entryOf, isDate, keyedBlocks, type SpanBlock,
+	blocksOf, checkDay, dateHeading, dateTitle, dayPath, entriesOf, entryHeading, entryOf, isDate, keyedBlocks, withIds, type SpanBlock,
 } from '../../format/index.ts';
 import type { Edit, WriteResult } from '../../seam-types.ts';
 import { TOO_BIG_VARS, plan, readDayFile, version as versionOf, writeDay, type Refusal } from '../../store/index.ts';
@@ -141,7 +141,8 @@ export function changeBlock(dir: string, op: BlockOp, input: AnchorInput & { tex
 	if (late !== null) return late;
 	const day = opened(dir, input.date, input.version, true);
 	if ('content' in day) return day;
-	const before = day.text!;
+	// The day as the save writes it, each entry with its id: the block's place, found here, is its place in what is saved.
+	const before = withIds(day.text!);
 	const block = anchored(input.date, before, input);
 	if ('content' in block) return block;
 	const text = input.text ?? '';

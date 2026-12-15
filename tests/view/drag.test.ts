@@ -92,7 +92,7 @@ describe('drag to reorder', () => {
 			fire(weekend, 'keydown', { key: 'Enter' });
 			await settle();
 			assert.deepEqual(m.calls.edits, [{ op: 'move', date: m.from, entry: m.ids[0], blocks: m.seen(m.ids[0]!), before: m.ids[2] }]);
-			assert.equal(m.files.get(m.from), fileOf(m.from, '## 16:40', 'Tea.', '## Weekend', 'Leaving early.', '## Notes', 'A note.'));
+			assert.equal(m.written(m.from), fileOf(m.from, '## 16:40', 'Tea.', '## Weekend', 'Leaving early.', '## Notes', 'A note.'));
 			assert.equal(voice(m.root), say('journal.view.move.dropped', { entry: 'Weekend', n: 2, count: 3 }));
 			assert.equal((q(m.root, '.toast').querySelector('span') as unknown as FakeElement).textContent, say('journal.view.move.moved'));
 			assert.ok(!m.root.classList.contains('dragging'));
@@ -109,7 +109,7 @@ describe('drag to reorder', () => {
 			fire(weekend, 'keydown', { key: ' ' });
 			await settle();
 			assert.deepEqual(m.calls.edits, [{ op: 'move', date: m.from, entry: m.ids[0], blocks: m.seen(m.ids[0]!), before: null }]);
-			assert.equal(m.files.get(m.from), fileOf(m.from, '## 16:40', 'Tea.', '## Notes', 'A note.', '## Weekend', 'Leaving early.'));
+			assert.equal(m.written(m.from), fileOf(m.from, '## 16:40', 'Tea.', '## Notes', 'A note.', '## Weekend', 'Leaving early.'));
 			m.view.unmount();
 		});
 
@@ -133,7 +133,7 @@ describe('drag to reorder', () => {
 			await settle();
 			assert.equal(voice(m.root), say('journal.view.move.cancelled'));
 			assert.deepEqual(m.calls.edits, []);
-			assert.equal(m.files.get(m.from), fileOf(m.from, ...WEEK));
+			assert.equal(m.written(m.from), fileOf(m.from, ...WEEK));
 			assert.ok(!m.root.classList.contains('dragging'));
 			assert.equal(m.root.querySelector('.drop-line'), null);
 			assert.equal(all(m.root, '.drag-source').length, 0);

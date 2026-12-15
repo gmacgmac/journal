@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { createEngine } from '../src/engine/engine.ts';
 import { DAYS_MAX_CHARS, MAX_PAGES, MAX_RANGE_DAYS, PAGES_DEFAULT, dayOf, readDays, readPages } from '../src/engine/days.ts';
-import { MAX_DAY_BYTES, addDays, blocksOf, dateHeading, datesBetween, entrySpansOf, hasWriting, keyedBlocks } from '../src/format/index.ts';
+import { MAX_DAY_BYTES, addDays, blocksOf, dateHeading, datesBetween, entrySpansOf, hasWriting, keyedBlocks, withIds, withoutIds } from '../src/format/index.ts';
 import type { DaysAnswer, Edit, EditAnswer, RouteProblem } from '../src/seam-types.ts';
 import { dayFile, version, writeDay } from '../src/store/index.ts';
 import type { Caller, EngineReply } from '../src/vendor/plugin-host/plugin-host.ts';
@@ -154,7 +154,11 @@ describe('POST edit', () => {
 		assert.deepEqual(day.blocks, keyedBlocks(read()));
 		const back = await edit(undo);
 		assert.equal(back.status, 200);
-		assert.equal(read(), original);
+		// The bytes are back, and a save has stored each entry's id: on a day that held them already, nothing else is there.
+		assert.equal(read(), withIds(original));
+		const again = await edit(replaceAt(read(), 2, 'Rewritten again.'));
+		assert.equal((await edit((again.body as EditAnswer).undo)).status, 200);
+		assert.equal(read(), withIds(original), 'to the byte');
 	});
 
 	it('an edit anchored to bytes that moved is refused with the day as it is now', async (t) => {
@@ -177,7 +181,7 @@ describe('POST edit', () => {
 		assert.equal((await edit({ op: 'entry', date: DATE, time: '06:00', title: 'Early', text: 'The bot was first.' })).status, 200);
 		const r = await edit(open);
 		assert.equal(r.status, 200);
-		assert.ok(read().includes('## 06:00 · Early\n\nThe bot was first.'));
+		assert.ok(withoutIds(read()).includes('## 06:00 · Early\n\nThe bot was first.'));
 		assert.ok(read().includes('Saved where it now is.'));
 		assert.ok(!read().includes(open.before));
 		assert.ok((r.body as EditAnswer).day.blocks.some((b) => b.text === 'Saved where it now is.'));
@@ -231,9 +235,9 @@ describe('POST edit', () => {
 			assert.equal(day.version, version(read(date)));
 			assert.notEqual(read(date), text);
 			assert.equal((await post(undo)).status, 200);
-			assert.equal(read(date), text, e.op);
+			assert.equal(read(date), withIds(text), e.op);
+			writeDay(dir, date, text);
 		}
-		assert.equal(read(date), text);
 		// A cleared day is a file with its date line only.
 		await post({ op: 'clear', date, version: version(text) });
 		assert.equal(read(date), `${dateHeading(date)}\n`);
@@ -267,9 +271,9 @@ describe('POST edit', () => {
 		assert.deepEqual([paragraphs.status, (paragraphs.body as RouteProblem).code, (paragraphs.body as RouteProblem).day?.version], [422, 'join', version(pair)]);
 		const ok = await post({ op: 'join', date, first: a, second: b, text: 'First. More.' });
 		assert.equal(ok.status, 200);
-		assert.equal(read(date), `${dateHeading(date)}\n\n## One\n\nFirst. More.\n`);
+		assert.equal(withoutIds(read(date)), `${dateHeading(date)}\n\n## One\n\nFirst. More.\n`);
 		assert.equal((await post((ok.body as EditAnswer).undo)).status, 200);
-		assert.equal(read(date), pair);
+		assert.equal(read(date), withIds(pair));
 	});
 });
 

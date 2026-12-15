@@ -28,7 +28,7 @@ describe('Backspace joins two paragraphs', () => {
 		backspaceInto(m.root, from);
 		await settle();
 		assert.deepEqual(m.calls.edits, [{ op: 'join', date: from, first: one!.key, second: two!.key, text: 'One.Two.' }]);
-		assert.equal(m.files.get(from), fileOf(from, '## 08:00', 'One.Two.'));
+		assert.equal(m.written(from), fileOf(from, '## 08:00', 'One.Two.'));
 		m.view.unmount();
 	});
 
@@ -38,7 +38,7 @@ describe('Backspace joins two paragraphs', () => {
 		backspaceInto(m.root, from);
 		await settle();
 		assert.deepEqual(m.calls.notes, []);
-		assert.equal(m.files.get(from), fileOf(from, '## 08:00', 'One.Two.'));
+		assert.equal(m.written(from), fileOf(from, '## 08:00', 'One.Two.'));
 		m.view.unmount();
 	});
 });

@@ -82,6 +82,8 @@ export function startSession(node: BlockNode, host: Page, spec: Spec, at: Where 
 	return s;
 
 	function arm(e: HTMLElement): void {
+		// Once: a field shown later is armed by whoever shows it, and a second arming would hear every key twice.
+		if (e.getAttribute('contenteditable') === 'true') return;
 		markBlank(e);
 		e.contentEditable = 'true';
 		e.setAttribute('role', 'textbox');
@@ -169,11 +171,14 @@ export function startSession(node: BlockNode, host: Page, spec: Spec, at: Where 
 			// Discarded while it was on its way (`leave()`, `unmount()`): the answer is recorded, nothing reopens.
 			const open = node._editor === s;
 			if (res.ok) {
+				// The places this edit names are the page's as it stood: read where the save put them before the page is patched.
+				const moved = idShift(node.parentElement, res.day);
+				const placed = 'start' in edit ? { ...edit, start: moved(edit.start), end: moved(edit.end) } : edit;
 				if (open) close();
 				node.remove();
 				host.patch(res.day, false);
 				host.undo(res.undo, say(edit.op === 'remove' || ('after' in edit && edit.after === '') ? 'journal.view.deleted' : 'journal.view.saved'));
-				if (open) land(then, landing ?? spec.landing({ edit, res }));
+				if (open) land(then, landing === null ? spec.landing({ edit: placed, res }) : moved(landing));
 				return null;
 			}
 			if (res.day) host.patch(res.day);
@@ -232,3 +237,19 @@ export function startSession(node: BlockNode, host: Page, spec: Spec, at: Where 
 
 const blockAtStart = (day: Day | null, node: BlockNode): Block | null =>
 	day?.blocks.find((b) => b.start === Number(node.dataset.start)) ?? null;
+
+/**
+ * Where a save put the places of a day's file that the page was holding. A save stores the id of each entry that has
+ * none, at the end of its heading line, before it makes its change (`withIds`, format/entries.ts): each such line above a
+ * place moves it down by the marker written. The page is never sent a marker, so it is counted, not read: what a heading's
+ * line holds past its words. `entries` is the day's blocks as drawn before the save, `day` the save's answer.
+ */
+function idShift(entries: Element | null, day: Day): (offset: number) => number {
+	const marker = (b: Pick<Block, 'start' | 'end' | 'text'>) => b.end - b.start - b.text.length;
+	const now = new Map(day.blocks.map((b) => [b.key, marker(b)]));
+	const grown = ([...(entries?.children ?? [])] as BlockNode[]).filter((n) => n.classList.contains('entry-head') && n._text !== undefined).map((n) => {
+		const had = marker({ start: Number(n.dataset.start), end: Number(n.dataset.end), text: n._text! });
+		return { end: Number(n.dataset.end), by: (now.get(n.dataset.key!) ?? had) - had };
+	});
+	return (offset) => grown.reduce((at, g) => (g.end <= offset ? at + g.by : at), offset);
+}

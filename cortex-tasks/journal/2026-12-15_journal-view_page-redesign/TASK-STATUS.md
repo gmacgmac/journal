@@ -44,7 +44,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 |---|-----|------|-------|--------------|---------|------|--------|-------|
 | 1 | FE_01 | 1 | strong | no | Editorial product designer who codes — the writing leads and the date is a signpost; nothing is a pixel off its line, in any face, size or mode. | [The page: layout, type and faces](./FE_01_page-layout-and-type.md) | Completed | Two requests block shipping: the two new licences in the build, and a cog for the options' control (it reads "Settings") |
 | 2 | FE_02 | 2 | strong | no | Interaction designer for writing tools — a control appears where the hand already is, takes no room when idle, and works the same from the keyboard and on a phone. | [Adding and editing in place](./FE_02_adding-and-editing-in-place.md) | Completed | FE_01-R1 to R4 handled. Two things for the owner: an entry goes to the chat as one chip for each block, and the contract has no sign of a chat with nowhere to stage |
-| 3 | FMT_03 | 3 | strong | no | File-format engineer — a person's file stays theirs: readable anywhere, valid without the app, and never rewritten behind their back. | [Stored entry ids](./FMT_03_stored-entry-ids.md) | Pending | |
+| 3 | FMT_03 | 3 | strong | no | File-format engineer — a person's file stays theirs: readable anywhere, valid without the app, and never rewritten behind their back. | [Stored entry ids](./FMT_03_stored-entry-ids.md) | Blocked | Done and proven in its own files. `npm test` is red until `FMT_03_engine-tests.patch` (this folder) is applied to two test files it does not own; one request blocks the set (a `days` chip's text) |
 | 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Pending | |
 | 5 | FE_05 | 5 | strong | no | Plugin engineer on a host contract — use what the host gives, exactly as documented, and keep working on a host that gives less. | [The app's header and cog](./FE_05_app-header-and-cog.md) | Blocked | Waits on nclite's `2026-12-15_botvolt-app_plugin-pane-header-and-appearance` and a re-vendor |
 | 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Pending | |
@@ -89,9 +89,16 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 | FE_01-R4 | FE_01 | `dev/index.html` — the Serif switch no longer fits; add a 400px width | FE_02 (file granted by the planner) | Done |
 | FE_02-R1 | FE_02 | `src/view/css/root.css` — move the cog's two `.toolbar .options` rules there from the top of `sheet.css` | FE_05 | Open |
 | FE_02-R2 | FE_02 | `docs/specification/plugin.md` § References, § Routes, § Words, § Not covered — four claims stale (who makes block and days chips; `range` as an undo only; two mentions of the gap marker) | VERIFY_01 (doc audit) | Open |
-| FE_02-R3 | FE_02 | `src/view/specs.ts` (`timeSwitch`, `headingSpec`) or `src/view/editor.ts` (`act`) — the bar's Add time on a saved untimed entry shows a time that cannot be typed in | FMT_03 (`editor.ts` granted by the planner) | Open |
+| FE_02-R3 | FE_02 | `src/view/specs.ts` (`timeSwitch`, `headingSpec`) or `src/view/editor.ts` (`act`) — the bar's Add time on a saved untimed entry shows a time that cannot be typed in | FMT_03 (`editor.ts` granted by the planner) | Done |
 | FE_02-R4 | FE_02 | `dev/host.ts` (`dress`), `dev/dev.css` — take the Serif switch out; hold the 400px width with the others | FE_05 (`dev/dev.css` granted by the planner) | Open |
 | FE_02-O1 | FE_02 | One chip for a whole entry: a `resolve` kind for an entry, named by its stored id, declared in the manifest; the page's entry mark stages that one chip in place of one per block | API_04 (`src/engine/resolve.ts`, `src/format/chips.ts`, `src/view/chips.ts`, `src/view/days.ts`, `tests/resolve.test.ts`, `tests/view/**` granted by the planner) | Open |
+| FMT_03-R1 | FMT_03 | `tests/tools.test.ts`, `tests/routes.test.ts` — apply `FMT_03_engine-tests.patch` (byte expectations now set a save's stored ids aside); blocking | orchestrator (the task's own patch, applied as written) | Done |
+| FMT_03-R2 | FMT_03 | `src/engine/resolve.ts` (`days`) — a `days` chip's text holds no marker (`withoutIds`), with a test; blocking | API_04 | Open |
+| FMT_03-R3 | FMT_03 | `src/engine/tools/write.ts` (`anchored`) — a heading given as `block` with its marker, as `read_days` shows it, must match; blocking | API_04 | Open |
+| FMT_03-R4 | FMT_03 | `src/seam-types.ts` — three comments no longer true (`Block`, `WriteResult.entry`, `Edit`) | API_04 | Open |
+| FMT_03-R5 | FMT_03 | `src/view/drag.ts` (`ready`, `drop`) — compare the heading's key, not the entry id, once the page is sent stored ids | API_04 (with FE_02-O1; `src/view/drag.ts` granted by the planner) | Open |
+| FMT_03-R6 | FMT_03 | `skill/SKILL.md` — says "No HTML and no front matter" and nothing of the marker | API_04 | Open |
+| FMT_03-R7 | FMT_03 | `docs/specification/plugin.md` § Routes, § Tools, § The view — claims now untrue or loose (move/remove "by its id", a still move "to the byte", the undo claims) | VERIFY_01 (doc audit) | Open |
 | FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Open |
 | FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Open |
 
@@ -124,8 +131,21 @@ _Notes:_ Gates green (350 tests, `tsc`, the build). Each control tried on the de
 ---
 
 ### FMT_03: Stored entry ids
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Blocked (a patch to two test files this task does not own)  
+_Notes:_ `tsc` and the build clean. `npm test`: 370 of 380 in the tree as left; 380 with `FMT_03_engine-tests.patch` applied (`tests/tools.test.ts`, `tests/routes.test.ts`: file bytes expected with no marker). Seen on the dev page: an entry retitled and retimed twice kept one marker, unchanged. Full notes, requests and open items: the task file.
+- **The marker**: `## 09:30 · Title <!-- id:1f3a9c0e-0 -->`. `readId`, `writeId`, `ID_RE` (`src/format/blocks.ts`); an id has a block key's shape, so the tools' `entry` pattern is right as it stands.
+- **For API_04 (the foundation)**: `entriesOf(text)` gives each entry with its id: stored, or with none its heading's key (the next key free where a stored id has that value). `entrySpansOf(text)` gives the same ids with each entry's blocks. `withIds(text)` is the day as a save writes it; `withoutIds(text)` the day with no marker. All from `src/format/index.ts`.
+- **A heading's block has no marker** (`blocksOf`): its `text` and key are its words, its `end` the end of the line. So a heading's key does not change when its id is stored, and `b.end - b.start` can be more than `b.text.length`.
+- **Plan on `withIds(text)`** when a tool works out offsets itself, as `changeBlock` now does (`src/engine/tools/write.ts`, the one line changed there): `plan` gives the day its ids before it makes any edit, so offsets taken from the raw text are not where the answer's blocks are.
+- **The store's `move` and `remove` name an entry by its heading's key** (`e.blocks[0].key`, what the page sends), not by its id. To remove an entry by id: find it in `entrySpansOf(text)`, send its heading's key and its blocks' keys.
+- **Still wrong for a bot**: `read_days`' `text` shows markers, and a heading given as `block` with its marker is refused `no-block` (the task file's Requests, 2). A `days` chip's text shows them too (Requests, 1).
+- **The page is sent no stored id** (a `Block` has no field for one). O1's entry chip needs it: the task file's Open Items, 2.
+- **For VERIFY_01**: § The data is in line. § Routes, § Tools and § The view hold claims this made untrue or loose (Requests, 5); an undo on a day that held no ids now leaves them stored (Caught Beyond the Brief, 1: GM's to rule).
+- **FE_02-R3 handled** in `src/view/specs.ts` (`timeSwitch`) and `src/view/editor.ts` (`arm`), with a test.
+
+---
+
+_Planner's ruling on FMT_03's deviation (2026-12-15):_ accepted. The marker is cut off where blocks are read (`blocksOf`), so a heading's key does not change when its id is stored; `editor.ts` carries `idShift`; an undo on a day that held no ids leaves them stored. None changes what a person sees. `SEAM` stays 2: no type's shape changed. Two questions go to GM, neither blocking: whether a `Block` whose text is no longer its exact slice counts as a seam change, and the undo wording.
 
 ---
 

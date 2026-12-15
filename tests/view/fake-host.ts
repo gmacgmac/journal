@@ -3,7 +3,7 @@
 // first, problems with a status), with real keys and offsets from `src/format/`, and a store held in a map. Every call is
 // recorded, and each answer can be changed.
 import { word } from '../../src/engine/words.ts';
-import { dateHeading, dateTitle, daysBetween, keyedBlocks, localToday } from '../../src/format/index.ts';
+import { dateHeading, dateTitle, daysBetween, keyedBlocks, localToday, withoutIds } from '../../src/format/index.ts';
 import type { Day, Edit } from '../../src/seam-types.ts';
 import { plan, undoOf, version } from '../../src/store/index.ts';
 import type { Chip, ConfirmAsk, PluginEvent, PluginHost, Ref } from '../../src/vendor/plugin-host/plugin-host.ts';
@@ -101,7 +101,9 @@ export function fakeHost() {
 		pageChanged: () => void (calls.pageChanged += 1),
 	};
 	const emit = (ref: Ref) => { for (const fn of listeners) fn({ plugin: 'journal', ref }); };
-	return { host, files, problems, calls, listeners, knobs, emit, dayOf, useStore: (m: Map<string, string>) => void (store = m) };
+	/** A day file's writing, the ids a save stores set aside: what a test of the page's edits compares (the ids: ids.test.ts). */
+	const written = (date: string): string | undefined => (files.has(date) ? withoutIds(files.get(date)!) : undefined);
+	return { host, files, written, problems, calls, listeners, knobs, emit, dayOf, useStore: (m: Map<string, string>) => void (store = m) };
 }
 
 /** A journal mounted on a fake host, its first read drawn. */

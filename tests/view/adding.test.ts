@@ -117,13 +117,13 @@ describe('an entry between two others (GM, 2026-12-15)', () => {
 		write(m, 'Supper', 'Soup.');
 		await done(m);
 		assert.deepEqual(m.calls.edits.map((e) => e.op), ['range'], 'one edit');
-		assert.equal(m.files.get(from), fileOf(from, ...TEXTS.slice(0, 4), '## Supper', 'Soup.', ...TEXTS.slice(4)));
+		assert.equal(m.written(from), fileOf(from, ...TEXTS.slice(0, 4), '## Supper', 'Soup.', ...TEXTS.slice(4)));
 		assert.deepEqual(heads(m, from).map(textOf), ['## 08:00 · Walk', '## Notes', '## Supper', '## 21:00']);
 		assert.equal(toast(m), say('journal.view.saved'));
 		assert.equal(textOf(active()), 'Soup.', 'focus lands on what was written');
 		fire(q(q(m.root, '.toast'), 'button'), 'click');
 		await settle();
-		assert.equal(m.files.get(from), before, 'one Undo puts the day back, to the byte');
+		assert.equal(m.written(from), before, 'one Undo puts the day back, to the byte');
 		assert.deepEqual(m.calls.edits.map((e) => e.op), ['range', 'range']);
 		m.view.unmount();
 	});
@@ -134,7 +134,7 @@ describe('an entry between two others (GM, 2026-12-15)', () => {
 		fire(q(heads(m, from)[1]!, '.entry-insert'), 'click');
 		write(m, 'Between', null);
 		await done(m);
-		assert.equal(m.files.get(from), fileOf(from, ...TEXTS.slice(0, 2), '## Between', ...TEXTS.slice(2)));
+		assert.equal(m.written(from), fileOf(from, ...TEXTS.slice(0, 2), '## Between', ...TEXTS.slice(2)));
 		assert.equal(textOf(active()), '## Between');
 		m.view.unmount();
 	});
@@ -163,7 +163,7 @@ describe('an entry between two others (GM, 2026-12-15)', () => {
 		assert.deepEqual(m.calls.notes, [[say('journal.view.clash.around'), 'error']]);
 		assert.ok(q(m.root, '.entry-draft') !== null, 'the words stay');
 		await done(m);
-		assert.equal(m.files.get(from), fileOf(from, '## 06:00', 'Early.', ...TEXTS.slice(0, 4), '## Supper', 'Soup.', ...TEXTS.slice(4)));
+		assert.equal(m.written(from), fileOf(from, '## 06:00', 'Early.', ...TEXTS.slice(0, 4), '## Supper', 'Soup.', ...TEXTS.slice(4)));
 		assert.equal(m.root.querySelector('.entry-draft'), null);
 		m.view.unmount();
 	});
@@ -192,6 +192,30 @@ describe('a time for an entry that has none (GM, 2026-12-15)', () => {
 		assert.deepEqual(m.calls.edits, [{ op: 'replace', date: from, start, end, before: '## Notes', after: '## 06:15 · Notes' }]);
 		const timed = heads(m, from).find((h) => textOf(h) === '## 06:15 · Notes')!;
 		assert.ok(timed.querySelector('.drag-handle') === null && timed.querySelector('.add-time') === null, 'its place is its time now');
+		m.view.unmount();
+	});
+
+	it('the bar’s Add time, on a heading already open, shows the time as a field with the caret in it, and what is typed there is saved', async () => {
+		const { from } = recent();
+		const m = await mounted((h) => h.files.set(from, fileOf(from, '## Notes', 'Some.')));
+		const [notes] = heads(m, from);
+		const { start, end } = m.dayOf(from).blocks[1]!;
+		fire(notes!, 'keydown', { key: 'Enter' });
+		const time = q(notes, '.time');
+		assert.ok(notes!.classList.contains('editing') && time.hidden && time.getAttribute('contenteditable') !== 'true', 'open, its time’s place hidden');
+		fire(q(m.root, '[data-act="addtime"]'), 'click');
+		assert.ok(!time.hidden && !notes!.classList.contains('no-time'));
+		assert.match(time.textContent, TIME);
+		assert.equal(time.getAttribute('contenteditable'), 'true', 'a field, as any time open for writing is');
+		assert.equal(active(), time, 'and the caret is in it');
+		// A key in it is heard once: Enter goes on to the title, and saves nothing by itself.
+		fire(time, 'keydown', { key: 'Enter' });
+		assert.equal(active(), q(notes, '.title'));
+		assert.deepEqual(m.calls.edits, []);
+		time.replaceChildren('07:45');
+		await done(m);
+		assert.deepEqual(m.calls.edits, [{ op: 'replace', date: from, start, end, before: '## Notes', after: '## 07:45 · Notes' }]);
+		assert.equal(m.root.querySelector('[contenteditable="true"]'), null, 'closed, no field is left behind');
 		m.view.unmount();
 	});
 });

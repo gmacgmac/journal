@@ -46,7 +46,7 @@ describe('compact days', () => {
 		box.checked = true;
 		fire(box, 'click');
 		await settle();
-		assert.equal(m.files.get(to), fileOf(to, '## 08:00 · List', '- [x] water the plants'));
+		assert.equal(m.written(to), fileOf(to, '## 08:00 · List', '- [x] water the plants'));
 		assert.equal(m.root.querySelectorAll('.block.open').length, 0);
 		m.view.unmount();
 	});

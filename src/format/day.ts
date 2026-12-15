@@ -6,8 +6,10 @@
 //   - each `## HH:MM` (optionally ` · Title`) starts an entry, `00:00` to `23:59`, and so does `## Title` alone: an entry
 //     with no time (GM, 2026-11-09), whose title does not start like a time;
 //   - an entry's body is paragraphs, lists and quotes; nothing else.
-// No front matter, no IDs, no HTML, lines end with a plain `\n`.
-import { blocksOf, type SpanBlock } from './blocks.ts';
+// No front matter, no HTML, lines end with a plain `\n`. One id is kept, and only one: an entry's own, in a comment that
+// ends its heading line (GM, 2026-12-15; its form is `readId` and `writeId`, blocks.ts). A day needs none to be valid: an
+// entry written with no marker is a whole entry, and is given one the next time its day is saved (`withIds`, entries.ts).
+import { blocksOf, readId, type SpanBlock } from './blocks.ts';
 import { dateTitle } from './dates.ts';
 
 /** The most bytes a day file may hold; a larger one is not read, and no write may make one. */
@@ -43,14 +45,17 @@ export function entryHeading(time: string | null, title: string | null = null): 
 	return title === null ? `## ${time}` : `## ${time} · ${title}`;
 }
 
-/** An entry heading's parts, or null when `text` is not one. An entry with no time has a title. */
-export function entryOf(text: string): { time: string | null; title: string | null } | null {
+/**
+ * An entry heading's parts, or null when `line` is not one. An entry with no time has a title. Neither holds the line's id
+ * marker: `id` is the id it stores, null with none (the id the entry then answers to is worked out in its day: `entriesOf`).
+ */
+export function entryOf(line: string): { time: string | null; title: string | null; id: string | null } | null {
+	const { text, id } = readId(line);
 	const m = ENTRY_RE.exec(text);
-	if (m !== null) return { time: `${m[1]}:${m[2]}`, title: m[3] ?? null };
+	if (m !== null) return { time: `${m[1]}:${m[2]}`, title: m[3] ?? null, id };
 	const u = UNTIMED_RE.exec(text);
-	return u === null ? null : { time: null, title: u[1]! };
+	return u === null ? null : { time: null, title: u[1]!, id };
 }
-
 
 /** What is wrong with a day, by code; the engine words it (`src/engine/words.ts`). */
 export type Problem =
