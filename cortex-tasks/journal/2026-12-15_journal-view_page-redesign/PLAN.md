@@ -67,7 +67,8 @@ GM's rulings, 2026-12-14 and 2026-12-15, quoted.
 - D12. Journal and Day are one control: "It should toggle between journal and day"; in Day, "day on the left with a
   drop down on the right for which day".
 - D13. Short of room, the date stacks, both lines "the same size text and the same style", "center align[ed]"; the
-  row never wraps.
+  row never wraps, and the header and its controls keep one height in Journal and in Day ("the whole header kind of
+  gets taller... the journal button gets bigger as well": not wanted).
 - D14. Colours and light or dark are the app's, per pane: "for the cog, I would like that to work for every plugin. So
   that would be a host-based feature". The Journal builds none of it; it already follows `--host-*`.
 
@@ -102,9 +103,6 @@ a bot sees goes to GM first.
 
 - **Orchestrator-only files**: `package.json`, `src/vendor/**` (changed only by `npm run sync:nclite`), `AGENTS.md`.
 - **Project checks**: `npm test`, `npm run check`, `npm run build:plugin`, each clean before a task is reported done.
-- The project's Cortex kernel was mid-update when this set was written (`AGENTS.md` § Categories is not filled yet).
-  The categories used here are the project's existing ones (`journal-view`, `journal-format`, `journal-engine`,
-  `journal-contract`, `journal-build`).
 
 ---
 

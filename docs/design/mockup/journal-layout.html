@@ -235,14 +235,17 @@ h1 { margin: 0; font-size: 17px; font-weight: 650; text-wrap: balance; }
 
 /* Short of room, the header never wraps: words go first, then the date stacks, then the title's word goes. */
 .p-head .ttl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-view="new"] .p-head { flex-wrap: nowrap; }
+/* One height, whatever is on show: the header and each control keep theirs in Journal, in Day, wide and narrow. */
+[data-view="new"] .p-head { flex-wrap: nowrap; height: 56px; min-height: 0; padding-block: 0; }
+.pane #scope { align-items: center; height: 32px; box-sizing: border-box; }
+.pane #scope :is(.tgl, .which) { height: 26px; padding-block: 0; box-sizing: border-box; }
 .p-head .hd { flex: none; }
 #day-name { display: inline-flex; align-items: baseline; gap: 0.3em; }
 #day-name :is(b, i) { font: inherit; font-style: normal; }
 @container pane (max-width: 580px) {
 	[data-view="new"] .p-head { padding-inline: 14px; gap: 6px; }
 	[data-view="new"] #day-name { flex-direction: column; align-items: center; gap: 0; }
-	[data-view="new"] #day-name :is(b, i) { font-size: 11.5px; line-height: 1.15; }
+	[data-view="new"] #day-name :is(b, i) { font-size: 10.5px; line-height: 1.1; }
 	[data-view="new"] #scope :is(.tgl, .which) { padding-inline: 9px; }
 }
 @container pane (max-width: 430px) { [data-view="new"] .p-head .ttl { display: none; } }

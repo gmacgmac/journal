@@ -65,6 +65,8 @@ Colours and light or dark per pane are the app's (D14): the Journal already foll
 - [ ] `npm test`, `npm run check`, `npm run build:plugin` clean
 - [ ] On the dev page with the stand-in header, and in nclite itself: the toggle, the day, Page, PDF and the options
       all work from the app's header at 850px and at 400px, and the row never wraps
+- [ ] Going from Journal to Day and back changes no height: not the header's, not the toggle's (GM, 2026-12-15). The
+      same holds for the Journal's own toolbar
 - [ ] On the dev page with no header given: the Journal's own toolbar, as before
 - [ ] In nclite: choosing another palette and mode for the Journal's pane recolours the page with no Journal change
 
