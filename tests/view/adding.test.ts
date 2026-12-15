@@ -8,7 +8,8 @@ import path from 'node:path';
 import { before, describe, it } from 'node:test';
 import { createResolve } from '../../src/engine/resolve.ts';
 import { word } from '../../src/engine/words.ts';
-import { addDays, CHIP_TEXT_CHARS, dateTitle, dayPath } from '../../src/format/index.ts';
+import { addDays, CHIP_TEXT_CHARS, dateTitle, dayPath, entriesOf } from '../../src/format/index.ts';
+import { manifestOf } from '../../src/manifest.ts';
 import { CHIP_LIMITS } from '../../src/vendor/plugin-host/plugin-host.ts';
 import { dayMonth, shortDate, snippet } from '../../src/view/dates.ts';
 import { tellTime } from '../../src/view/days.ts';
@@ -284,33 +285,37 @@ describe('nothing empty is left behind (GM, 2026-12-15)', () => {
 describe('Add to chat, on an entry and by a date (GM, 2026-12-15)', () => {
 	before(() => installDom());
 
-	it('an entry’s mark stages its writing, a block chip for each block in order, and resolve answers each with that block’s text under the entry’s name; an entry with no writing is its heading', async (t) => {
+	it('an entry’s mark stages the entry as one chip, named by its id, and resolve answers it with the whole entry; an entry with no writing is its heading', async (t) => {
 		const { from } = recent();
 		const text = fileOf(from, '## 21:30 · Walk', 'To the river.', '- a\n- b', '## Alone');
 		const m = await mounted((h) => h.files.set(from, text));
 		const [walk, alone] = heads(m, from);
+		const [walkId, aloneId] = entriesOf(text).map((e) => e.id);
 		assert.equal(q(walk, '.to-chat').getAttribute('aria-label'), say('journal.view.chat.entry', { entry: 'Walk' }));
 		fire(q(walk, '.to-chat'), 'click');
 		await settle();
-		const label = `${shortDate(from)} · 21:30 · Walk`;
-		assert.deepEqual(m.calls.chips.map((c) => [c.kind, c.label, c.detail]), [['block', label, 'To the river.'], ['block', label, snippet('- a\n- b')]]);
+		assert.deepEqual(m.calls.chips, [{ plugin: 'journal', kind: 'entry', ref: { date: from, entry: walkId }, label: `${shortDate(from)} · 21:30 · Walk`, detail: 'To the river.' }]);
 		// The engine's own resolve, over the same day as a file.
 		const { dir, done: clear } = scratch(true);
 		t.after(clear);
 		fs.mkdirSync(path.dirname(path.join(dir, dayPath(from))), { recursive: true });
 		fs.writeFileSync(path.join(dir, dayPath(from)), text);
 		const resolve = createResolve(dir, () => {});
-		const where = word('journal.chip.where-block', { title: dateTitle(from), entry: '21:30 · Walk' });
-		assert.deepEqual(m.calls.chips.map((c) => resolve(c.kind, c.ref)), [{ where, text: 'To the river.' }, { where, text: '- a\n- b' }]);
+		const where = (entry: string) => word('journal.chip.where-block', { title: dateTitle(from), entry });
+		assert.deepEqual(resolve('entry', m.calls.chips[0]!.ref), { where: where('21:30 · Walk'), text: '## 21:30 · Walk\n\nTo the river.\n\n- a\n- b' });
 		fire(q(alone, '.to-chat'), 'click');
 		await settle();
-		assert.equal(m.calls.chips.length, 3);
-		assert.deepEqual(resolve('block', m.calls.chips[2]!.ref), { where: word('journal.chip.where-block', { title: dateTitle(from), entry: 'Alone' }), text: '## Alone' });
-		for (const chip of m.calls.chips) assert.ok(chip.label.length <= CHIP_LIMITS.labelChars && chip.detail.length <= CHIP_LIMITS.detailChars);
+		assert.deepEqual(m.calls.chips[1], { plugin: 'journal', kind: 'entry', ref: { date: from, entry: aloneId }, label: `${shortDate(from)} · Alone`, detail: 'Alone' });
+		assert.deepEqual(resolve('entry', m.calls.chips[1]!.ref), { where: where('Alone'), text: '## Alone' });
+		for (const chip of m.calls.chips) {
+			assert.ok(chip.kind.length <= CHIP_LIMITS.kindChars && chip.label.length <= CHIP_LIMITS.labelChars && chip.detail.length <= CHIP_LIMITS.detailChars);
+			assert.ok(JSON.stringify(chip.ref).length <= CHIP_LIMITS.refChars);
+			assert.ok(manifestOf('0.0.0').chips.some((c) => c.kind === chip.kind), 'a kind the manifest declares');
+		}
 		m.view.unmount();
 	});
 
-	it('writing open on the page is saved before its entry is staged, so the chip names the block as the file now holds it', async () => {
+	it('writing open on the page is saved before its entry is staged, and the chip names the entry by the id the file then holds', async () => {
 		const { from } = recent();
 		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 21:30 · Walk', 'To the river.')));
 		const block = q(m.root, '.block[data-kind="paragraph"]');
@@ -319,18 +324,48 @@ describe('Add to chat, on an entry and by a date (GM, 2026-12-15)', () => {
 		fire(q(heads(m, from)[0]!, '.to-chat'), 'click');
 		await settle();
 		assert.deepEqual(m.calls.edits.map((e) => e.op), ['replace']);
-		const saved = m.dayOf(from).blocks.find((b) => b.text === 'To the sea.')!;
-		assert.deepEqual(m.calls.chips.map((c) => c.ref), [{ date: from, key: saved.key }]);
+		assert.equal(m.written(from), fileOf(from, '## 21:30 · Walk', 'To the sea.'));
+		assert.deepEqual(m.calls.chips.map((c) => [c.kind, c.ref, c.detail]), [['entry', { date: from, entry: entriesOf(m.files.get(from)!)[0]!.id }, 'To the sea.']]);
 		m.view.unmount();
 	});
 
-	it('an entry of more blocks than one message resolves is said, and none of it is staged', async () => {
-		const { from } = recent();
+	it('an entry of many blocks is still one chip; one longer than resolve takes is said, and none of it is staged', async () => {
+		const { from, to } = recent();
 		const many = Array.from({ length: CHIP_LIMITS.perMessage + 1 }, (_, i) => `Paragraph ${i}.`);
-		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 08:00', ...many)));
+		const m = await mounted((h) => {
+			h.files.set(from, fileOf(from, '## 08:00', ...many));
+			h.files.set(to, fileOf(to, '## 08:00', 'x'.repeat(CHIP_TEXT_CHARS)));
+		});
 		fire(q(heads(m, from)[0]!, '.to-chat'), 'click');
 		await settle();
-		assert.deepEqual([m.calls.chips, m.calls.notes], [[], [[say('journal.view.chip.tooMuch'), 'info']]]);
+		assert.deepEqual([m.calls.chips.map((c) => c.kind), m.calls.notes], [['entry'], []]);
+		fire(q(heads(m, to)[0]!, '.to-chat'), 'click');
+		await settle();
+		assert.deepEqual([m.calls.chips.length, m.calls.notes], [1, [[say('journal.view.chip.tooMuch'), 'info']]]);
+		m.view.unmount();
+	});
+
+	it('a page sent no entry id stages the entry as the block chips of its writing, in order, or its heading alone; more than one message resolves is said', async () => {
+		const { from, to } = recent();
+		const many = Array.from({ length: CHIP_LIMITS.perMessage + 1 }, (_, i) => `Paragraph ${i}.`);
+		const m = await mounted((h) => {
+			h.knobs.ids = false;
+			h.files.set(from, fileOf(from, '## 21:30 · Walk', 'To the river.', '- a\n- b', '## Alone'));
+			h.files.set(to, fileOf(to, '## 08:00', ...many));
+		});
+		const [walk, alone] = heads(m, from);
+		fire(q(walk, '.to-chat'), 'click');
+		fire(q(alone, '.to-chat'), 'click');
+		await settle();
+		const label = `${shortDate(from)} · 21:30 · Walk`;
+		const keys = m.dayOf(from).blocks.slice(2).map((b) => b.key);
+		assert.deepEqual(m.calls.chips.map((c) => [c.kind, c.ref, c.label, c.detail]), [
+			['block', { date: from, key: keys[0] }, label, 'To the river.'], ['block', { date: from, key: keys[1] }, label, snippet('- a\n- b')],
+			['block', { date: from, key: keys[2] }, `${shortDate(from)} · Alone`, 'Alone'],
+		]);
+		fire(q(heads(m, to)[0]!, '.to-chat'), 'click');
+		await settle();
+		assert.deepEqual([m.calls.chips.length, m.calls.notes], [3, [[say('journal.view.chip.tooMuch'), 'info']]]);
 		m.view.unmount();
 	});
 

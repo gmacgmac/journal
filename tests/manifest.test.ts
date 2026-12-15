@@ -6,6 +6,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import { createEngine } from '../src/engine/engine.ts';
 import { READ_MAX_CHARS, READ_MAX_DAYS } from '../src/engine/tools/index.ts';
+import { dayPath, entriesOf, keyedBlocks } from '../src/format/index.ts';
 import { CHANGE_WORDS, FONTS, FONT_LICENCES, PLUGIN_ID, manifestOf } from '../src/manifest.ts';
 import { WORDS } from '../words/words.ts';
 import { scratch } from './fixtures/days.ts';
@@ -26,6 +27,20 @@ describe('the manifest', () => {
 			assert.equal(d.writes, l.annotations?.readOnlyHint === false, d.name);
 			assert.equal(d.words, `${PLUGIN_ID}.tool.${d.name}`);
 		}
+	});
+
+	it('every chip kind the manifest declares is one resolve answers, and a kind it does not declare is refused', async (t) => {
+		const { dir, done } = scratch();
+		t.after(done);
+		const engine = createEngine({ dir, name: () => 'A bot', warn: () => {}, flags: {} });
+		const date = '2026-10-01';
+		const text = fs.readFileSync(path.join(dir, dayPath(date)), 'utf8');
+		const refs: Record<string, unknown> = {
+			block: { date, key: keyedBlocks(text)[1]!.key }, entry: { date, entry: entriesOf(text)[0]!.id }, days: { from: date, to: date },
+		};
+		assert.deepEqual(manifest.chips.map((c) => c.kind).sort(), Object.keys(refs).sort());
+		for (const { kind } of manifest.chips) assert.ok('text' in await engine.resolve(kind, refs[kind]), kind);
+		assert.ok('refused' in await engine.resolve('page', { date }));
 	});
 
 	it('every words key the manifest names is in words.json', () => {

@@ -101,6 +101,27 @@ describe('drag to reorder', () => {
 			m.view.unmount();
 		});
 
+		it('on a day whose entries store their ids, a move still names each heading by its key, the ids go with their entries, and the handle keeps focus', async () => {
+			const { from } = recent();
+			const day = ['## Weekend <!-- id:0a1b2c3d-0 -->', 'Leaving early.', '## Notes <!-- id:4e5f6a7b-3 -->', 'A note.'];
+			const m = await mounted((h) => h.files.set(from, fileOf(from, ...day)));
+			const [weekendKey, leaving] = m.dayOf(from).blocks.slice(1).map((b) => b.key);
+			assert.deepEqual(all(m.root, '.entry-head').map((h) => h.getAttribute('data-entry')), ['0a1b2c3d-0', '4e5f6a7b-3'], 'the page holds each entry’s id');
+			assert.notEqual(weekendKey, '0a1b2c3d-0', 'which is not its heading’s key');
+			const weekend = all(m.root, '.drag-handle')[0]!;
+			weekend.focus();
+			fire(weekend, 'keydown', { key: ' ' });
+			fire(weekend, 'keydown', { key: 'ArrowDown' });
+			fire(weekend, 'keydown', { key: 'Enter' });
+			await settle();
+			assert.deepEqual(m.calls.edits, [{ op: 'move', date: from, entry: weekendKey, blocks: [weekendKey, leaving], before: null }]);
+			assert.equal(m.files.get(from), fileOf(from, day[2]!, day[3]!, day[0]!, day[1]!));
+			const handle = document.activeElement as unknown as FakeElement;
+			assert.ok(handle.classList.contains('drag-handle'), 'the handle of the entry that moved has focus');
+			assert.equal((handle.parentElement as unknown as FakeElement).getAttribute('data-entry'), '0a1b2c3d-0');
+			m.view.unmount();
+		});
+
 		it('Down past the last place drops at the end of the day: before is null', async () => {
 			const m = await week();
 			const weekend = m.handles()[0]!;

@@ -74,6 +74,44 @@ describe('the skill', () => {
 		assert.match(bullet, /list.*`replace_block`/s);
 		assert.match(WORDS['journal.tool.insert_after']!, /list.*replace_block/s);
 	});
+	// A bot's report of 2026-12-14: it sent three paragraphs as one block, and its entry's id as it was before a retime.
+	// Each thing the skill says of blocks and ids is run here; that the skill says it can only be read.
+	it('what the skill says of blocks, ids and whole entries is what the tools do', async (t) => {
+		const { dir, done } = scratch(true);
+		t.after(done);
+		const engine = createEngine({ dir, name: () => 'A bot', warn: () => {}, flags: {} });
+		const ctx = { caller: { by: 'agent' as const, agent: 'bot-0123456789abcdef' }, signal: new AbortController().signal };
+		type Wrote = { refused?: string; version: string; entry: string; blocks: string[]; key?: string };
+		const call = async (name: string, input: Record<string, unknown>) => (await engine.tools.call(name, { date: '2026-11-07', ...input }, ctx)).structuredContent as Wrote;
+		const blocks = skill.slice(skill.indexOf('## Blocks'), skill.indexOf('## A page'));
+		// "Each paragraph ... is one block": three paragraphs are a heading and three blocks, and all three as one match none.
+		let w = await call('add_entry', { time: '09:00', text: 'One.\n\nTwo.\n\nThree.', version: null });
+		const entry = w.entry;
+		assert.equal(w.blocks.length, 4);
+		assert.equal((await call('replace_block', { version: w.version, entry, block: 'One.\n\nTwo.\n\nThree.', text: 'x' })).refused, 'no-block');
+		assert.match(blocks, /Each paragraph, each list and each quote is one block/);
+		// "An entry keeps its id", through a new heading; "the key ... changes whenever its text does".
+		const one = w.blocks[1];
+		w = await call('replace_block', { version: w.version, entry, block: '## 09:00', text: '## 10:15 · Later' });
+		assert.equal(w.entry, entry);
+		w = await call('replace_block', { version: w.version, entry, block: 'One.', text: 'One, changed.' });
+		assert.deepEqual([w.entry, w.key === one, w.blocks.includes(one!)], [entry, false, false]);
+		assert.match(skill, /An\s+entry keeps its id/);
+		assert.match(blocks, /key .* changes whenever its text does/s);
+		// "use `replace_entry` once", then `delete_entry`: no read between, the version each write answered passed on.
+		w = await call('replace_entry', { version: w.version, entry, text: 'All of it, shorter.' });
+		assert.equal(w.blocks.length, 2);
+		assert.match(blocks, /`replace_entry`/);
+		w = await call('delete_entry', { version: w.version, entry });
+		assert.deepEqual(w.blocks, []);
+		assert.match(skill, /Every write answers with the day's new version and the entry's id/);
+		// The marker is the file's: a read shows none, and the skill says to leave it.
+		w = await call('add_entry', { time: '11:00', text: 'Kept.', version: w.version });
+		const read = (await engine.tools.call('read_days', { from: '2026-11-07' }, ctx)).content[0]!.text;
+		assert.match(fs.readFileSync(path.join(dir, '2026/11/2026-11-07.md'), 'utf8'), /<!-- id:/);
+		assert.doesNotMatch(read, /<!--/);
+		assert.match(skill, /`<!-- id:… -->`.*`read_days` leaves it out\. Never write one/s);
+	});
 	// The same run: told "the engineer is coming on Tuesday", the bot once wrote the note on Tuesday's page.
 	it('the skill says a note goes on today\'s page unless the person names the page', () => {
 		const bullet = skill.slice(skill.indexOf('- `add_entry`')).split(/\n- |\n\n/)[0]!;

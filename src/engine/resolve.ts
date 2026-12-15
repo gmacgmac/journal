@@ -2,9 +2,9 @@
 // § Resolve). Every ref shape the Journal has made is answered or refused; nothing here throws.
 import { CHIP_LIMITS, type ChipRefusal, type ResolveAnswer } from '../vendor/plugin-host/plugin-host.ts';
 import {
-	CHIP_DAYS, CHIP_TEXT_CHARS, KEY_RE, addDays, dateTitle, daysBetween, entryOf, isDate, keyedBlocks, rangeParts,
+	CHIP_DAYS, CHIP_TEXT_CHARS, ID_RE, KEY_RE, addDays, dateTitle, daysBetween, entryOf, entrySpansOf, isDate, keyedBlocks, rangeParts, withoutIds,
 } from '../format/index.ts';
-import type { BlockRef, DaysRef } from '../seam-types.ts';
+import type { BlockRef, DaysRef, EntryChipRef } from '../seam-types.ts';
 import { readDayFile } from '../store/index.ts';
 import { word } from './words.ts';
 
@@ -43,6 +43,24 @@ function block(dir: string, ref: unknown): ResolveAnswer {
 	return { where: word('journal.chip.where-day', { title }), text };
 }
 
+/**
+ * A whole entry, named by its id, which no change to the entry changes: a chip staged before the entry was retitled or
+ * written in still sends it, as it then is. Its text is the entry as `read_days` shows it: the heading, with no id marker,
+ * then the writing.
+ */
+function entry(dir: string, ref: unknown): ResolveAnswer {
+	const r = shaped<keyof EntryChipRef>(ref, ['date', 'entry']);
+	if (r === null || !isDate(r.date) || !ID_RE.test(r.entry)) return gone();
+	const file = readDayFile(dir, r.date);
+	if (file.state !== 'text') return gone();
+	const found = entrySpansOf(file.text).find((e) => e.id === r.entry);
+	if (found === undefined) return gone();
+	const head = found.blocks[0]!;
+	const text = head.text + file.text.slice(head.end, found.blocks.at(-1)!.end);
+	if (text.length > CHIP_TEXT_CHARS) return { refused: 'too-long', reason: word('journal.chip.entry-too-long') };
+	return { where: word('journal.chip.where-block', { title: dateTitle(r.date), entry: cut(head.text.slice(3), ENTRY_CHARS) }), text };
+}
+
 function days(dir: string, ref: unknown): ResolveAnswer {
 	const r = shaped<keyof DaysRef>(ref, ['from', 'to']);
 	if (r === null || !isDate(r.from) || !isDate(r.to)) return gone();
@@ -55,7 +73,8 @@ function days(dir: string, ref: unknown): ResolveAnswer {
 		const file = readDayFile(dir, date);
 		if (file.state === 'too-big') return tooLong();
 		if (file.state !== 'text') continue;
-		const text = file.text.trimEnd();
+		// The day's writing alone: an entry's id marker is the file's, and no part of what a message says.
+		const text = withoutIds(file.text).trimEnd();
 		chars += text.length + (texts.length > 0 ? 2 : 0);
 		if (chars > CHIP_TEXT_CHARS) return tooLong();
 		texts.push(text);
@@ -71,6 +90,7 @@ export function createResolve(dir: string, warn: (message: string) => void): (ki
 	return (kind, ref) => {
 		try {
 			if (kind === 'block') return block(dir, ref);
+			if (kind === 'entry') return entry(dir, ref);
 			if (kind === 'days') return days(dir, ref);
 			return gone();
 		} catch (e) {

@@ -1,5 +1,5 @@
 // The engine checks every tool input against its schema itself (nclite passes it through unread). Only the parts of JSON
-// Schema the five tools use: an object of known properties, required ones, and per property its type (`string`, `integer`,
+// Schema the tools use: an object of known properties, required ones, and per property its type (`string`, `integer`,
 // or a list of them with `null`), `pattern`, `minLength`, `maxLength` and `minimum`. Lengths count code points, as JSON
 // Schema does.
 

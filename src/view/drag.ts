@@ -125,8 +125,9 @@ export function createDrag(d: DragDeps) {
 		if (day === undefined) return null;
 		const entries = entrySpans(writingOf(day));
 		const groups = groupsOf(section);
-		// The page and the day it was drawn from must agree, entry for entry.
-		if (groups.length !== entries.length || groups.some((g, i) => g.nodes[0]!.dataset.key !== entries[i]!.id)) return null;
+		// The page and the day it was drawn from must agree, entry for entry: each heading by its key, which is what the page
+		// draws and a move names (an entry's id is another thing, and no element's key).
+		if (groups.length !== entries.length || groups.some((g, i) => g.nodes[0]!.dataset.key !== entries[i]!.blocks[0]!.key)) return null;
 		const from = groups.findIndex((g) => g.nodes[0] === head);
 		if (from < 0) return null;
 		return { date, section, entries, from, slots: placesFor(entries, from), source: groups[from]!.nodes };
@@ -232,7 +233,7 @@ export function createDrag(d: DragDeps) {
 		if (l.keys) tell(say('journal.view.move.dropped', { entry: entryName(l.entries[l.from]!), n: placeOf(l.from, l.slot) + 1, count: l.entries.length }));
 		settle(l.section, before);
 		// The handle keeps focus after a drop from the keys, so the next move is a key away.
-		if (l.keys) sheet.querySelector<HTMLElement>(`.block[data-date="${l.date}"][data-key="${l.entries[l.from]!.id}"] .drag-handle`)?.focus();
+		if (l.keys) sheet.querySelector<HTMLElement>(`.block[data-date="${l.date}"][data-key="${l.entries[l.from]!.blocks[0]!.key}"] .drag-handle`)?.focus();
 	}
 
 	/** Each block that moved glides from its old place to its new one (FLIP). */

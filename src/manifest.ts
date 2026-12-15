@@ -17,7 +17,7 @@ export const FONTS = [
 export const FONT_LICENCES = ['OFL-figtree.txt', 'OFL-bricolage-grotesque.txt', 'OFL-literata.txt'];
 
 /** The words of the change line each kind of write names (docs/specification/plugin.md § Tools, What a write gives). */
-export const CHANGE_WORDS = ['journal.change.entry', 'journal.change.replace', 'journal.change.delete', 'journal.change.insert'];
+export const CHANGE_WORDS = ['journal.change.entry', 'journal.change.replace', 'journal.change.delete', 'journal.change.insert', 'journal.change.remove'];
 
 export function manifestOf(version: string): PluginManifest {
 	return {
@@ -30,6 +30,7 @@ export function manifestOf(version: string): PluginManifest {
 		engine: { module: 'engine/engine.js', export: 'createEngine' },
 		chips: [
 			{ kind: 'block', words: 'journal.plugin.chips.block' },
+			{ kind: 'entry', words: 'journal.plugin.chips.entry' },
 			{ kind: 'days', words: 'journal.plugin.chips.days' },
 		],
 		tools: toolDecls(),

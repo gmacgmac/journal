@@ -2,13 +2,17 @@
 // engine's `resolve` takes (spec § The view, `pageChip()`; contract `CHIP_LIMITS`).
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
+import { createEngine } from '../../src/engine/engine.ts';
 import { addDays, CHIP_DAYS, CHIP_TEXT_CHARS } from '../../src/format/index.ts';
+import type { DaysAnswer } from '../../src/seam-types.ts';
+import { writeDay } from '../../src/store/index.ts';
 import { CHIP_LIMITS, type Chip } from '../../src/vendor/plugin-host/plugin-host.ts';
 import { daysChip } from '../../src/view/chips.ts';
 import { dayMonth, shortDate, snippet } from '../../src/view/dates.ts';
 import { say } from '../../src/view/words.ts';
 import { fire, installDom, settle, type FakeElement } from './fake-dom.ts';
-import { fileOf, mounted, recent } from './fake-host.ts';
+import { scratch } from '../fixtures/days.ts';
+import { fakeHost, fileOf, mounted, recent } from './fake-host.ts';
 
 const q = (root: HTMLElement, sel: string) => root.querySelector(sel) as unknown as FakeElement;
 
@@ -22,6 +26,20 @@ function assertInLimits(chip: Chip): void {
 
 describe('chips', () => {
 	before(() => installDom());
+
+	it('the day the fake host answers is the day the engine’s own route answers: its blocks, each entry’s heading with the entry’s id', async (t) => {
+		const { dir, done } = scratch(true);
+		t.after(done);
+		const date = '2026-11-07';
+		const text = fileOf(date, '## 21:30 · Walk <!-- id:0a1b2c3d-0 -->', 'To the river.', '## Alone', '## Alone');
+		const h = fakeHost();
+		h.files.set(date, text);
+		writeDay(dir, date, text);
+		const engine = createEngine({ dir, name: () => 'A bot', warn: () => {}, flags: {} });
+		const r = await engine.route({ method: 'GET', path: 'days', query: new URLSearchParams({ from: date, to: date }) }, { caller: { by: 'person' }, signal: new AbortController().signal });
+		assert.deepEqual(h.dayOf(date), (r!.body as DaysAnswer).days[0]);
+		assert.deepEqual(h.dayOf(date).blocks.flatMap((b) => b.id ?? []), ['0a1b2c3d-0', h.dayOf(date).blocks[3]!.key, h.dayOf(date).blocks[4]!.key]);
+	});
 
 	it('a block’s Add to chat calls chat.add with a chip inside CHIP_LIMITS', async () => {
 		const { from } = recent();

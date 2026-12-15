@@ -3,8 +3,8 @@
 // first, problems with a status), with real keys and offsets from `src/format/`, and a store held in a map. Every call is
 // recorded, and each answer can be changed.
 import { word } from '../../src/engine/words.ts';
-import { dateHeading, dateTitle, daysBetween, keyedBlocks, localToday, withoutIds } from '../../src/format/index.ts';
-import type { Day, Edit } from '../../src/seam-types.ts';
+import { dateHeading, dateTitle, daysBetween, entrySpansOf, keyedBlocks, localToday, withoutIds } from '../../src/format/index.ts';
+import type { Block, Day, Edit } from '../../src/seam-types.ts';
 import { plan, undoOf, version } from '../../src/store/index.ts';
 import type { Chip, ConfirmAsk, PluginEvent, PluginHost, Ref } from '../../src/vendor/plugin-host/plugin-host.ts';
 import { recentDays } from '../../src/view/dates.ts';
@@ -40,11 +40,14 @@ export function fakeHost() {
 		edit: (e: Edit): Response | null => save(e),
 		/** What `confirm` answers. */
 		confirm: async (_ask: ConfirmAsk) => false,
+		/** Each entry's heading is sent with the entry's id (`Block.id`). False: an engine that sends none. */
+		ids: true,
 	};
 
 	function dayOf(date: string): Day {
 		const text = files.get(date);
-		const blocks = text === undefined ? [] : keyedBlocks(text);
+		const ids = new Map(text === undefined || !knobs.ids ? [] : entrySpansOf(text).map((e) => [e.blocks[0]!.start, e.id] as const));
+		const blocks: Block[] = text === undefined ? [] : keyedBlocks(text).map((b) => (ids.has(b.start) ? { ...b, id: ids.get(b.start)! } : b));
 		return { date, title: dateTitle(date), exists: text !== undefined, version: text === undefined ? null : version(text), blocks, problems: problems.get(date) ?? [] };
 	}
 

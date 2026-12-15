@@ -21,12 +21,24 @@ export interface DaysRef {
 	to: string;
 }
 
-/** One top-level block of a day file: its key, its place in the file (UTF-16 offsets) and its source text. */
+/** An `entry` chip's ref: the entry with that id on that day, heading and writing. An id is one entry's in its day only. */
+export interface EntryChipRef {
+	date: string;
+	entry: string;
+}
+
+/**
+ * One top-level block of a day file: its key, its place in the file (UTF-16 offsets) and its text. The text is the block's
+ * source, but for an entry's heading, which is given without the id marker that ends its line: its `end` is still the
+ * line's, so `end - start` can be more than its text's length, and its key is its words' alone.
+ */
 export interface Block {
 	key: string;
 	start: number;
 	end: number;
 	text: string;
+	/** On an entry's heading only: the entry's id, which no change to the entry changes (what an `entry` chip names it by). */
+	id?: string;
 }
 
 /** One day as `GET days` answers it. */
@@ -46,15 +58,16 @@ export interface Day {
 
 /**
  * The edits `POST edit` takes. `replace`, `insert` and `range` are anchored to bytes the view saw (`range` is how an undo
- * is applied); `move`, `remove`, `clear` and `join` name an entry or a block by its id, or the day by its version, and the engine does the
- * bytes.
+ * is applied). The others name what the view saw and the engine does the bytes: `move` and `remove` an entry by its
+ * heading's key (a `Block`'s `key`, never its `id`) and the keys of its blocks, `join` two blocks by their keys, `clear`
+ * the day by its version.
  */
 export type Edit =
 	| { op: 'replace'; date: string; start: number; end: number; before: string; after: string }
 	| { op: 'insert'; date: string; start: number; end: number; before: string; text: string }
 	| { op: 'entry'; date: string; time: string | null; title: string | null; text: string }      // no time: a title
 	| { op: 'range'; date: string; start: number; end: number; before: string; after: string }
-	| { op: 'move'; date: string; entry: string; blocks: string[]; before: string | null }        // blocks: the entry's keys as seen; before: an entry id, null the end
+	| { op: 'move'; date: string; entry: string; blocks: string[]; before: string | null }        // entry, before: a heading's key (before null: the end); blocks: the entry's keys as seen
 	| { op: 'remove'; date: string; entry: string; blocks: string[] }                             // the entry as seen (its blocks' keys), writing and all
 	| { op: 'clear'; date: string; version: string }                                              // every entry; the date line stays
 	| { op: 'join'; date: string; first: string; second: string; text: string };                  // two paragraphs by key, as one: Backspace
@@ -82,12 +95,14 @@ export interface RouteProblem {
 	day?: Day;
 }
 
-/** One day as `read_days` gives it: its file's text as it is (`''` when there is none or it is not read). */
+/** One day as `read_days` gives it. */
 export interface ReadDay {
 	date: string;
 	title: string;
 	exists: boolean;
+	/** Of the file as it is, id markers included: not a hash of `text`. */
 	version: string | null;
+	/** The day's writing: its file's text with each entry's id marker set aside (`''` when there is none or it is not read). */
 	text: string;
 	problems: string[];
 	/** Each entry, in the file's order: its id (what a change names it by), its time and its title, either of which may be null. */
@@ -100,12 +115,17 @@ export interface ReadResult {
 	next?: string;
 }
 
-/** A write tool's `structuredContent`: the day, its new version, the entry's time, and the changed or new block's key. */
+/**
+ * A write tool's `structuredContent`: the day, its new version, the entry written in with the blocks it now holds, and the
+ * changed or new block's key. All a next change to the day needs, with no read between.
+ */
 export interface WriteResult {
 	date: string;
 	version: string;
-	/** The id of the entry written in, as the day reads now (its heading's key). */
+	/** The id of the entry written in or removed (`ReadDay.entries`): kept in the file, so no change to the entry changes it. */
 	entry: string;
-	/** Absent for a removal. */
+	/** The keys of the blocks that entry now holds, its heading first; empty once the entry is gone. */
+	blocks: string[];
+	/** Absent for a removal; for `replace_entry`, the entry's heading's. */
 	key?: string;
 }

@@ -445,7 +445,7 @@ another shape is refused, never thrown at", "a day it cannot read is refused gon
 
 ## Tools
 
-Five tools, in MCP's shapes (`tools.list()`, `tools.call()`), on nclite's wire as `mcp__nclite__journal_<name>`. Every input
+Seven tools (`TOOL_NAMES`, `src/engine/tools/schemas.ts`), in MCP's shapes (`tools.list()`, `tools.call()`), on nclite's wire as `mcp__nclite__journal_<name>`. Every input
 is checked against its schema by the engine itself (nclite passes it through unread); every write goes through `checkDay`
 and the atomic write the person's edits use; a refusal is a result with `isError: true` and
 `structuredContent: { refused: <code> }`, its text one sentence saying why and what to do, never a throw. A tool's
@@ -455,7 +455,10 @@ and the atomic write the person's edits use; a refusal is a result with `isError
 bot names the day, the entry (its id, as `read_days` lists it) and the block's whole text as `read_days` showed it, and passes the day's `version`
 from that read (required): a day that changed since is refused `stale`, an anchor that matches more than one block is refused
 `ambiguous` unless `nth` says which, and the offsets the anchor found are then checked against the bytes, as the person's
-edits are. The tools do not call the person's `applyEdit`: a write composes the store's pieces (`readDayFile`, the rules, the
+edits are. `replace_entry` and `delete_entry` name the day, the entry's id and the day's `version`, and no block.
+**An entry's id does not change while the entry exists** (§ The data: it is kept on the heading's line), so an id read
+once names its entry through every later change, a new time or title included; `no-entry` means the entry was removed.
+The tools do not call the person's `applyEdit`: a write composes the store's pieces (`readDayFile`, the rules, the
 version, the anchor, `plan`, `writeDay`) so the `version` the bot passed is checked against the very text that is planned on,
 and a write landing between the tool's read and its own is refused `stale` rather than moved (the move of the person's open
 block, above, is for the person's edits only). `add_entry` changes no existing writing (it places a new entry), so its `version` is optional: given,
@@ -476,19 +479,39 @@ Shared schema parts (`$defs` written out in each tool's schema; each `descriptio
 | `read_days` | `from` (date, required), `to` (date) | Reads `from` to `to` (`to` defaults to `from`), at most `READ_MAX_DAYS` (31) days and `READ_MAX_CHARS` (60,000) characters, and `REPLY_BUDGET` bytes as JSON (each day counted twice: its sentences and its `structuredContent`): whole days from `from` until the next would not fit, and then says where to read on |
 | `add_entry` | `date`, `text` (required); `time`; `title` (string, at most 80 characters, one line; required when there is no `time`, else refused `untimed`); `version` (null for a day with no page; checked when given); `future` (boolean) | A new entry `## time`, `## time · title` or `## title` with `text` as its body: with a time, placed before the first later entry; with none, at the end of the day; makes the day's page when it has none |
 | `replace_block` | `date`, `version`, `entry` (an entry's id, the pattern of a key), `block` (text), `text` (required); `nth` (integer from 1); `future` (boolean) | The block under the entry `entry` whose whole text is `block` becomes `text`. The entry's heading is a block too: replacing it gives the entry a new time or title, or takes its time off (`## Title`); a new time moves the entry, writing and all, to where that time falls, and the answer names it there (§ The data, Order) |
-| `delete_block` | `date`, `version`, `entry`, `block` (required); `nth`, `future` | Removes that block and the blank line after it |
+| `delete_block` | `date`, `version`, `entry`, `block` (required); `nth`, `future` | Removes that block and the blank line after it. An entry's heading goes only when nothing is under it; over writing it is refused `not-empty`, naming `delete_entry` |
 | `insert_after` | `date`, `version`, `entry`, `block`, `text` (required); `nth`, `future` | New writing after that block, under the same entry |
+| `replace_entry` | `date`, `version`, `entry`, `text` (required); `future` | Everything under the entry's heading becomes `text`, however many blocks were there. A heading that opens `text` becomes the entry's own, as `replace_block` of the heading would make it; with none the heading stays |
+| `delete_entry` | `date`, `version`, `entry` (required); `future` | Removes the entry: its heading and every block under it |
 
 - **A day after today needs `future: true`.** Each write tool refuses a `date` after the engine host's local date
   (`localToday`) as `future`, and saves nothing, unless `future` is `true`; `future` on today or an earlier day changes
   nothing. The check comes before the day is read, so a later day with no page is refused `future`, not `no-page`.
 - **`block` is matched whole**: the block's text equals `block` with leading and trailing whitespace of both set aside.
-  `nth` counts matches under that entry from the top.
-- **`text` holds body writing only** (paragraphs, lists, quotes) except in `replace_block` of a heading; a heading in it is
-  refused `heading`. The date line is never a block a tool can change (`date-heading`).
+  `nth` counts matches under that entry from the top. A heading matches with or without the marker of its id, so a line
+  copied from the file itself is found (`anchored`, `src/engine/tools/write.ts`). Each paragraph, list and quote is a
+  block of its own: text that runs over two matches none (`no-block`).
+- **`text` holds body writing only** (paragraphs, lists, quotes) except in `replace_block` of a heading, and at the
+  start of `replace_entry`'s; a heading anywhere else in it is refused `heading`. The date line is never a block a tool
+  can change (`date-heading`).
+- **`replace_entry` takes the entry's writing alone, or the entry whole** (`replaceEntry`). A bot that sends back what
+  it read, heading first, and one that sends only what goes under the heading both succeed. The heading's own rules hold
+  (one line of the three forms; a time another entry has is refused `entry-exists`; a new time moves the entry into time
+  order), the line keeps its id whatever marker was sent with it, and a `text` that is a heading with nothing under it is
+  refused `no-writing`: it would read as a retitle and empty the entry. It is planned as the store's own edits, one on
+  the other (`range` to take what is there, `insert` for the writing, `replace` for the heading), and written once.
+- **`delete_entry` is the store's `remove`** (`deleteEntry`): the edit the person's own removal of an entry sends, so the
+  day is spaced again as that leaves it. The last entry of a day leaves its date line.
+- **`delete_block` never takes a heading from over its writing** (`changeBlock`): the writing would pass to the entry
+  above, or, under the day's first entry, be left under none.
 
-**What a read gives.** `content[0].text` is, for each day, a line naming it and its version, its entries each with its id,
-then the file as it is; a day with no page says so; problems are listed under their day. `structuredContent`:
+**What a read gives.** `content[0].text` is, for each day, a line naming it and its version, its entries in the page's
+order, each with its id beside its heading, then the day's writing; a day with no page says so; problems are listed under
+their day. **No id marker is shown** (`readDay`, `src/engine/tools/read.ts`: `withoutIds`): `text` is the file's text
+with each entry's marker set aside, and `version` is still the file's. Chosen for the bot (API_04): the id is named in
+one place; what it reads is what it writes and what it may quote to the person; a block copied from a read is a block of
+the page, a heading included; and a read's text is a `days` chip's text. The bot meets a marker only in the file itself,
+which the skill covers. `structuredContent`:
 
 ```ts
 { days: { date: string; title: string; exists: boolean; version: string | null; text: string; problems: string[];
@@ -496,9 +519,13 @@ then the file as it is; a day with no page says so; problems are listed under th
   next?: string }   // the first day not read, when the range did not fit
 ```
 
-**What a write gives.** `content[0].text` says the day was saved and its new version. `structuredContent`:
-`{ date, version, entry, key }` (`entry` the id of the entry written in, as the day now reads; `key` the changed or new
-block's, absent for a removal). `_meta` carries the contract's
+**What a write gives: all the next change needs, with no read between** (`save`, `src/engine/tools/write.ts`).
+`content[0].text` says the day was saved, its new version, the entry's id and how many blocks are under its heading
+(`journal.saved`), or that the entry is gone (`journal.saved.removed`). `structuredContent`:
+`{ date, version, entry, blocks, key }`: `entry` the id of the entry written in or removed; `blocks` the keys of the
+blocks that entry now holds, its heading first, empty once it is gone; `key` the changed or new block's (for
+`replace_entry` the entry's heading's), absent for a removal. A block is named by its text, never by its key: a key
+changes whenever its block's text does, and is there for code and for `reveal`. `_meta` carries the contract's
 change line, `plugin/change`:
 
 ```json
@@ -506,9 +533,12 @@ change line, `plugin/change`:
                      "reveal": { "date": "2026-11-07", "key": "9c1f02ab-0" } } }
 ```
 
-`words` is `journal.change.entry`, `journal.change.replace`, `journal.change.delete` or `journal.change.insert`; `count` the
-blocks written (1 for a replace, a delete or an entry; the blocks of `text` for an insert); `subject` the day's title; `reveal`
-the day and the block's new key (no `key` for a removal). A refusal carries no change.
+`words` is one of `CHANGE_WORDS` (`src/manifest.ts`): `journal.change.entry`, `journal.change.replace` (`replace_block`
+and `replace_entry`), `journal.change.delete`, `journal.change.insert`, or `journal.change.remove` ("Removed an entry
+from {subject}", `delete_entry`); `count` the blocks written or removed (1 for a replaced or deleted block or a new entry;
+the blocks of `text` for an insert; the blocks now under the heading for `replace_entry`; the entry's blocks, heading
+included, for `delete_entry`); `subject` the day's title; `reveal` the day and the block's new key (no `key` for a
+removal). A refusal carries no change.
 
 **Refusals**, each `journal.refusal.<code>` in `words.json`:
 
@@ -518,10 +548,12 @@ the day and the block's new key (no `key` for a removal). A refusal carries no c
 | `dates` | A range backwards or too long | Fix the dates (forwards, at most the days named) and call again |
 | `stale` | The day's version is not the one passed | Read the day again, then change what is there now |
 | `no-page` | A change to a day with no page | Start it with `add_entry` |
-| `no-entry` | No entry has that id (its heading changed, or it went) | Read the day again and use an id it lists |
+| `no-entry` | No entry of that day has that id (it was removed, or the id is another day's) | Read the day again and use an id it lists |
 | `untimed` | `add_entry` with no time and no title, or a title that starts like a time | Pass a title, or a time |
-| `no-block` | No block under that entry has that whole text | Copy the block from `read_days`, whole |
+| `no-block` | No block under that entry has that whole text | Name one block, whole, or rewrite the entry with `replace_entry`. The refusal quotes the nearest block of that entry (`nearest`: the most characters shared from its two ends), at most `NEAR_CHARS` (80) of it, round where the given text first differs, as a JSON string, so a line break shows |
 | `ambiguous` | More than one does, and no `nth` | Pass `nth` (1 to the number of matches) |
+| `not-empty` | `delete_block` of a heading that has writing under it | Remove the whole entry with `delete_entry`, same date, version and entry |
+| `no-writing` | `replace_entry` with a heading and nothing under it | Change a heading alone with `replace_block`; remove the entry with `delete_entry` |
 | `entry-exists` | `add_entry` at a time the day has | Add to that entry with `insert_after`, or pick another time |
 | `future` | A write to a day after today, without `future: true` | Call again with `future: true` if the person asked for that day; otherwise write on today's page |
 | `heading` / `date-heading` | Writing that holds a heading / a change to the date line | Use `add_entry` for a new entry; leave the date line |
@@ -537,45 +569,64 @@ Choices the first draft of this page did not make, each tested: a `text` of only
 would have turned a replace into a delete); an `nth` past the matches is refused `ambiguous`, saying how many match; a
 write that would make a day too big says so (`journal.problem.would-be-too-big`); a description shared by several tools'
 fields is one words key each (`journal.tool.field.*`), not a copy per tool; every tool carries MCP annotations
-(`readOnlyHint` for `read_days`, `destructiveHint` for `replace_block` and `delete_block`), and an input is checked by `badField`
+(`readOnlyHint` for `read_days`, `destructiveHint` for `replace_block`, `delete_block`, `replace_entry` and `delete_entry`), and an input is checked by `badField`
 (`src/engine/tools/check.ts`), a JSON Schema subset the tools use, with lengths in code points.
 
-`tools.instructions` is one sentence (`journal.tool.instructions`): read the days first, and pass back the version read.
+`tools.instructions` is two sentences (`journal.tool.instructions`): read the days first and pass back the version read
+and the entry's id; every write answers with both, so a next change needs no new read.
 
 Proven by JR_05 `tests/tools.test.ts`: "read_days gives each day with its version and says where to read on",
 "a day that breaks the rules is read with its problems, and one too big is named and not read", "add_entry places an entry by
 time and makes a missing page", "replace, delete and insert change only the anchored block", "a stale version is refused and
 nothing is written", "an ambiguous anchor is refused unless nth says which", "a write's _meta is the contract's change
 line, inside its bounds", "every refusal is a result with its code, never a throw", "an input outside its schema is refused
-input", "lists the five tools, each with a closed object schema, and says the instructions"; `tests/manifest.test.ts`: "the
+input", "lists the seven tools, the first five as they were, each with a closed object schema, and says the instructions";
+API_04: "replace_entry rewrites a three-paragraph entry in one call, and leaves its heading, its id and every other entry
+alone", "replace_entry takes the entry back whole: a heading that opens the text retimes or retitles it, the id stays, and
+a new time moves it into time order", "delete_entry removes the heading and everything under it in one call, with nothing
+left behind", "delete_block refuses a heading that has writing under it and names delete_entry; the writing never passes
+to the entry above", "every write answers with the version, the entry and its blocks, so five writes in a row need no read
+between", "a mistyped block is refused with the nearest block of that entry, quoted round where the text first differs",
+"a day is read with no id marker, each entry’s id beside its heading; a heading is matched as read, and with its marker
+too (FMT_03-R3)"; `tests/manifest.test.ts`: "the
 manifest's tools are exactly tools.list(): names, schemas and words", "every changeWords key starts journal. and is used by a
 tool"; nclite's INT_01 "the Journal's tools add, change and read entries through the run
 door".
 
 ## The skill
 
-`skill/SKILL.md`, written to `skill.md`, at most `SKILL_BYTES` (contract: 8,192 bytes), aiming at half that, since it rides
-every turn on a host that sends it whole. It opens with front matter, which a host that discloses skills progressively
+`skill/SKILL.md`, written to `skill.md`, at most `SKILL_BYTES` (contract: 8,192 bytes), kept as far under that as it
+can say what a bot needs, since it rides every turn on a host that sends it whole. It opens with front matter, which a host that discloses skills progressively
 (nclite, GM 2026-11-07) lists while the rest is read when needed: `name`, the plugin's id, and `description`, one line that
 says what the Journal is and when to read the skill, and `label`, the few plain words nclite's Skills page names it by
 ("Keeps your journal"). Then, in this order:
 
 1. What the Journal is: the person's journal, one page a day, entries by time, kept in `.journal/` in the workspace. Change
    it with the tools, never by writing the files, so the person sees each change and nothing is half-written.
-2. Read first: `read_days`, and pass each day's `version` back with every change.
-3. Which tool for what, one line each.
-4. A page's rules, in four lines (the date line, entries with a time, a title or both, body kinds, no HTML).
-5. The person's words are theirs: change them only when asked, and add an entry in their voice only when asked to log
+2. Read first: `read_days`, and pass each day's `version`, and the id of the entry changed, back with every change. An
+   entry keeps its id for as long as it exists. Every write answers with the new version and the entry's id, so the bot's
+   own changes need no read between them.
+3. Which tool for what, one line each: the two entry tools (`replace_entry` to shorten, reorder or rewrite an entry,
+   `delete_entry` to remove one) before the three block tools.
+4. Blocks: each paragraph, each list and each quote is one block, and so is an entry's heading; a block tool takes exactly
+   one, named by its whole text; text that runs over two matches none; a block has no id to keep (the key a write answers
+   for it changes with its text); several blocks of one entry are changed with `replace_entry`, once.
+5. A page's rules, in four lines (the date line, entries with a time, a title or both, body kinds, no HTML), and the one
+   thing in the file that is the journal's own: the id marker that may end a heading's line, which `read_days` leaves out,
+   and which the bot never writes and leaves where it is when it fixes a file by hand.
+6. The person's words are theirs: change them only when asked, and add an entry in their voice only when asked to log
    something for them.
-6. What to do on `stale`, `ambiguous`, and on every refusal that sends the bot to the file: `malformed` (fix only what breaks
-   the rules) and `too-big` (ask the person before touching it), and on `no-entry` (read again, use an id it lists); after a fix it tells the person what it changed. These are the only times the skill lets the bot write a file.
+7. What to do on `stale`, `ambiguous`, and on every refusal that sends the bot to the file: `malformed` (fix only what breaks
+   the rules) and `too-big` (ask the person before touching it), on `no-block` (name one block, whole, or use
+   `replace_entry`) and on `no-entry` (the entry was removed: read again, use an id it lists); after a fix it tells the person what it changed. `malformed` and `too-big` are the only times the skill lets the bot write a file.
 
 Under `add_entry` it says that a day with no page takes `null` as its version, or none (WORDS_01 W3).
 
-It is a prompt: a change to it runs its scenarios (nclite TRACKER `N220`); FIX_01b's change (W3, W4) has not run them yet,
-so they are owed. Proven by JR_05 `tests/skill.test.ts`: "the skill is within SKILL_BYTES", "the skill opens with front matter naming the plugin, labelling it, and saying when to read it", "every tool the skill names is a
+It is a prompt: a change to it runs its scenarios (nclite TRACKER `N220`); FIX_01b's change (W3, W4) and API_04's (the
+entry tools, blocks, the marker) have not run them yet, so they are owed. Proven by JR_05 `tests/skill.test.ts`: "the skill is within SKILL_BYTES", "the skill opens with front matter naming the plugin, labelling it, and saying when to read it", "every tool the skill names is a
 tool of the manifest"; FIX_01b: "every refusal that sends the bot to the file is named where the skill says what to do when
-refused", "the skill says what add_entry takes as the version of a day with no page".
+refused", "the skill says what add_entry takes as the version of a day with no page"; API_04: "what the skill says of
+blocks, ids and whole entries is what the tools do" (each claim run against the engine; that the skill says it is read).
 
 ## The view
 

@@ -1,7 +1,7 @@
-// The Journal's two chips (spec § References): a `block` chip for one block's Add to chat, and the `days` chip
-// `pageChip()` offers for the days on show and a day's own Add to chat offers for that day. Each carries the plugin's
-// id, its kind and a ref the engine's `resolve` answers, inside the contract's `CHIP_LIMITS`; the days chip never offers
-// more than `resolve` takes. An entry goes to the chat as the chips of its blocks (`entryChips`).
+// The Journal's three chips (spec § References): a `block` chip for one block's Add to chat, an `entry` chip for an
+// entry's (`entryChips`), and the `days` chip `pageChip()` offers for the days on show and a day's own Add to chat offers
+// for that day. Each carries the plugin's id, its kind and a ref the engine's `resolve` answers, inside the contract's
+// `CHIP_LIMITS`; neither the entry chip nor the days chip offers more than `resolve` takes.
 import { CHIP_DAYS, CHIP_TEXT_CHARS, daysBetween } from '../format/index.ts';
 import { PLUGIN_ID } from '../manifest.ts';
 import { CHIP_LIMITS, type Chip, type PluginHost } from '../vendor/plugin-host/plugin-host.ts';
@@ -37,19 +37,33 @@ export function blockChip(node: BlockNode, text: string): Chip {
 }
 
 /**
- * An entry for the chat, from its heading on the page. `resolve` answers one block or whole days, never an entry, so an
- * entry is staged as the `block` chips of its writing, in order: each resolves to its own text under the entry's name
- * (`where`), which is why the heading itself is not staged with them. An entry with no writing is its heading alone.
- * Writing not saved yet (a draft) is not in the file and is left out. Null when it is more chips than one message
- * resolves (`CHIP_LIMITS.perMessage`).
+ * An entry for the chat, from its heading on the page: one `entry` chip, which names the entry by its id (`data-entry`,
+ * `setRange`), so `resolve` sends the entry as it is when the message goes, heading and writing, whatever was changed in
+ * it since. Its detail is the entry's first words. Null when the entry is more than `resolve` takes (`CHIP_TEXT_CHARS`,
+ * counted as the file holds it, so never under).
+ * A page sent no id for the entry (an engine that sends none) stages what such a page always has: the `block` chips of
+ * the entry's writing, in order, or its heading alone when it has none; null when they are more than one message
+ * resolves (`CHIP_LIMITS.perMessage`). Writing not saved yet (a draft) is not in the file and is left out either way.
  */
 export function entryChips(head: BlockNode): Chip[] | null {
 	const writing: BlockNode[] = [];
 	for (let n = head.nextElementSibling as BlockNode | null; n !== null && !n.classList.contains('entry-head'); n = n.nextElementSibling as BlockNode | null) {
 		if (!n.classList.contains('draft') && n._text !== undefined) writing.push(n);
 	}
-	const staged = writing.length > 0 ? writing : [head];
-	return staged.length > CHIP_LIMITS.perMessage ? null : staged.map((n) => blockChip(n, n._text ?? ''));
+	const entry = head.dataset.entry;
+	if (entry === undefined) {
+		const staged = writing.length > 0 ? writing : [head];
+		return staged.length > CHIP_LIMITS.perMessage ? null : staged.map((n) => blockChip(n, n._text ?? ''));
+	}
+	if (Number((writing.at(-1) ?? head).dataset.end) - Number(head.dataset.start) > CHIP_TEXT_CHARS) return null;
+	const date = head.dataset.date!;
+	return [{
+		plugin: PLUGIN_ID,
+		kind: 'entry',
+		ref: { date, entry },
+		label: clamp(`${shortDate(date)} · ${entryLabelOf(head)}`, CHIP_LIMITS.labelChars),
+		detail: clamp(snippet((writing[0] ?? head)._text ?? ''), CHIP_LIMITS.detailChars),
+	}];
 }
 
 /**

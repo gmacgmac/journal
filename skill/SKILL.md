@@ -14,8 +14,13 @@ so): the tools check the page's rules, save atomically, and show the person each
 ## Read first
 
 Call `read_days` before any change. Each day comes back with its `version` and a list of its entries, each
-with an `id`; pass the version, and the id of the entry you change, back with every change to that day. If the day changed since (the person may be writing in it now), the change is
-refused and nothing is saved: read again and work from what is there.
+with an `id`; pass the version, and the id of the entry you change, back with every change to that day. An
+entry keeps its id for as long as it exists, whatever you or the person change in it. If the day changed
+since (the person may be writing in it now), the change is refused and nothing is saved: read again and work
+from what is there.
+
+Every write answers with the day's new version and the entry's id. Pass them with your next change to that
+day; you need not read again between your own changes.
 
 ## The tools
 
@@ -24,14 +29,23 @@ refused and nothing is saved: read again and work from what is there.
   needed). With a time it goes in time order, with none at the end of the day; it starts the day's page
   if there is none. For a day with no page, pass `null` as the version or leave it out. Log on
   today's page at the time now unless the person names the day. A write to a day after today is refused as `future`: pass `future: true` only when the person asked for that day.
+- `replace_entry`: rewrites a whole entry in one call: everything under its heading becomes your text,
+  however many blocks were there. Use it to shorten, reorder or rewrite an entry. Start the text with a
+  heading line to change the time or title as well; with none, the heading stays.
+- `delete_entry`: removes a whole entry, its heading and all its writing.
 - `insert_after`: new writing after a block, under the same entry, as a block of its own. To add an item
   to a list, `replace_block` the whole list with the item in it.
 - `replace_block`: one block becomes new writing; replacing an entry's heading changes its time or title
   (`## HH:MM`, `## HH:MM · Title`, or `## Title` for none).
-- `delete_block`: removes one block.
+- `delete_block`: removes one block. A heading with writing under it goes only with `delete_entry`.
 
-A block is a paragraph, a list, a quote or an entry's heading. Name it by the day, its entry's id and its
-whole text, copied exactly from `read_days`.
+## Blocks
+
+Each paragraph, each list and each quote is one block, and so is an entry's heading: an entry of three
+paragraphs is a heading and three blocks. A block tool takes exactly one. Name it by the day, its entry's id
+and its whole text, copied exactly from `read_days`; text that runs over two blocks matches none. A block
+has no id of its own to keep: the key a write answers for it changes whenever its text does, so name a
+block you changed by its new text. To change several blocks of one entry, use `replace_entry` once.
 
 ## A page's rules
 
@@ -39,7 +53,9 @@ whole text, copied exactly from `read_days`.
 - Each entry starts `## HH:MM`, `## HH:MM · Title`, or `## Title` (no time), one entry per time.
 - Under an entry: paragraphs, lists (`- [ ]` and `- [x]` for to-dos) and quotes. No other headings,
   code blocks, tables or rules.
-- No HTML and no front matter.
+- No HTML and no front matter. One thing in the file is the journal's own: an entry's heading line may end
+  with `<!-- id:… -->`, where its id is kept. `read_days` leaves it out. Never write one, and if you fix a
+  file by hand, leave each where it is.
 
 ## The person's words are theirs
 
@@ -57,5 +73,7 @@ The refusal says why and what to do. Most often:
 - `malformed`: the page already breaks its rules, so the tools can't change it. Fix the file with your
   own file tools, changing nothing but what breaks the rules, then read the day again, and tell the
   person what you fixed.
-- `no-entry`: no entry has that id now (its heading changed, or it went). Read the day again and use an id it lists.
+- `no-block`: no one block under that entry has that text; the refusal quotes the nearest. Name one block,
+  whole, or use `replace_entry`.
+- `no-entry`: no entry of that day has that id (it was removed). Read the day again and use an id it lists.
 - `too-big`: the page is too big for the tools. Ask the person what to do before you touch the file.

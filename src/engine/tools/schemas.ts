@@ -1,8 +1,8 @@
-// The five tools as MCP lists them (docs/specification/plugin.md § Tools): names, JSON Schemas and descriptions, the one
+// The tools as MCP lists them (docs/specification/plugin.md § Tools): names, JSON Schemas and descriptions, the one
 // source of both `tools.list()` and the manifest's `tools`. Every description is a words key's text. Built on call, never
 // at import, and importing no `node:` module, so the manifest can read it without the engine's code.
 import type { ListedTool, ToolDecl } from '../../vendor/plugin-host/plugin-host.ts';
-import { KEY_RE } from '../../format/index.ts';
+import { ID_RE } from '../../format/index.ts';
 import { word, type WordKey } from '../words.ts';
 
 /** The most days one `read_days` call reads (its description says so: tests/tools.test.ts holds them equal). */
@@ -14,7 +14,7 @@ export const TEXT_MAX_CHARS = 20000;
 /** The most characters of an entry's title. */
 export const TITLE_MAX_CHARS = 80;
 
-export const TOOL_NAMES = ['read_days', 'add_entry', 'replace_block', 'delete_block', 'insert_after'] as const;
+export const TOOL_NAMES = ['read_days', 'add_entry', 'replace_block', 'delete_block', 'insert_after', 'replace_entry', 'delete_entry'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];
 
 type Schema = { [keyword: string]: unknown };
@@ -32,13 +32,15 @@ const nth = () => described('journal.tool.field.nth', { type: 'integer', minimum
 const object = (properties: Record<string, Schema>, required: string[]) =>
 	({ type: 'object', additionalProperties: false, properties, required });
 
-/** The anchor every change of existing writing names. */
-const anchor = () => ({
+/** The entry every change of existing writing names: its day, at the version read, and its id. */
+const entryAnchor = () => ({
 	date: date(),
 	version: version(),
-	entry: described('journal.tool.field.entry', { type: 'string', pattern: KEY_RE.source }),
-	block: text('journal.tool.field.block'),
+	entry: described('journal.tool.field.entry', { type: 'string', pattern: ID_RE.source }),
 });
+
+/** The anchor of a change to one block: its entry, and the block's whole text. */
+const anchor = () => ({ ...entryAnchor(), block: text('journal.tool.field.block') });
 
 interface ToolDef {
 	name: ToolName;
@@ -77,6 +79,14 @@ function defs(): ToolDef[] {
 		{
 			name: 'insert_after', words: 'journal.tool.insert_after', writes: true, destructive: false,
 			input: object({ ...anchor(), text: text('journal.tool.field.writing'), nth: nth(), future: future() }, ['date', 'version', 'entry', 'block', 'text']),
+		},
+		{
+			name: 'replace_entry', words: 'journal.tool.replace_entry', writes: true, destructive: true,
+			input: object({ ...entryAnchor(), text: text('journal.tool.replace_entry.text'), future: future() }, ['date', 'version', 'entry', 'text']),
+		},
+		{
+			name: 'delete_entry', words: 'journal.tool.delete_entry', writes: true, destructive: true,
+			input: object({ ...entryAnchor(), future: future() }, ['date', 'version', 'entry']),
 		},
 	];
 }

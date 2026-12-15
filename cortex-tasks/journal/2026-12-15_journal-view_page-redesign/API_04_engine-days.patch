@@ -1,0 +1,155 @@
+--- a/src/engine/days.ts
++++ b/src/engine/days.ts
+@@ -1,9 +1,9 @@
+ // Days as the person's routes and the chips see them: a day file read and worded (`Day`, the spec's § Routes), and a range
+ // read in whole days up to a budget of characters and of answer bytes.
+-import { MAX_PAGES, MAX_RANGE_DAYS, checkDay, dateTitle, daysBetween, isDate, hasWriting, keyedBlocks, addDays } from '../format/index.ts';
++import { MAX_PAGES, MAX_RANGE_DAYS, checkDay, dateTitle, daysBetween, entriesOf, isDate, hasWriting, keyedBlocks, addDays } from '../format/index.ts';
+ 
+ export { MAX_PAGES, MAX_RANGE_DAYS };
+-import type { Day } from '../seam-types.ts';
++import type { Block, Day } from '../seam-types.ts';
+ import { REPLY_BUDGET, TOO_BIG_VARS, datesWithPages, jsonBytes, readDayFile, version, type DayFile } from '../store/index.ts';
+ import { problemText, word } from './words.ts';
+ 
+@@ -13,13 +13,22 @@
+ /** How many pages one `GET pages` gives when it is not told. */
+ export const PAGES_DEFAULT = 10;
+ 
++/**
++ * A day's blocks as the routes send them: each entry's heading with the entry's id (`Block.id`), which the page names an
++ * entry by when it stages it for the chat. A heading's key is its words, and changes with them; the id does not.
++ */
++function sentBlocks(text: string): Block[] {
++	const ids = new Map(entriesOf(text).map((e) => [e.start, e.id]));
++	return keyedBlocks(text).map((b) => (ids.has(b.start) ? { ...b, id: ids.get(b.start)! } : b));
++}
++
+ /** `date`'s day as the routes answer it, from what is at its path. */
+ export function dayOf(date: string, file: DayFile): Day {
+ 	const day: Day = { date, title: dateTitle(date), exists: file.state !== 'none', version: null, blocks: [], problems: [] };
+ 	if (file.state === 'too-big') return { ...day, problems: [word('journal.problem.too-big', TOO_BIG_VARS)] };
+ 	if (file.state === 'odd') return { ...day, problems: [word('journal.problem.not-a-file')] };
+ 	if (file.state === 'none') return day;
+-	return { ...day, version: version(file.text), blocks: keyedBlocks(file.text), problems: checkDay(date, file.text).map(problemText) };
++	return { ...day, version: version(file.text), blocks: sentBlocks(file.text), problems: checkDay(date, file.text).map(problemText) };
+ }
+ 
+ /** Why a range cannot be read (a words key), or null when `from`..`to` is a forward range of at most `max` real days. */
+--- a/tests/routes.test.ts
++++ b/tests/routes.test.ts
+@@ -4,7 +4,7 @@
+ import { describe, it } from 'node:test';
+ import { createEngine } from '../src/engine/engine.ts';
+ import { DAYS_MAX_CHARS, MAX_PAGES, MAX_RANGE_DAYS, PAGES_DEFAULT, dayOf, readDays, readPages } from '../src/engine/days.ts';
+-import { MAX_DAY_BYTES, addDays, blocksOf, dateHeading, datesBetween, entrySpansOf, hasWriting, keyedBlocks, withIds, withoutIds } from '../src/format/index.ts';
++import { MAX_DAY_BYTES, addDays, blocksOf, dateHeading, datesBetween, entriesOf, entrySpansOf, hasWriting, keyedBlocks, withIds, withoutIds } from '../src/format/index.ts';
+ import type { DaysAnswer, Edit, EditAnswer, RouteProblem } from '../src/seam-types.ts';
+ import { dayFile, version, writeDay } from '../src/store/index.ts';
+ import type { Caller, EngineReply } from '../src/vendor/plugin-host/plugin-host.ts';
+@@ -13,6 +13,12 @@
+ const DATE = '2026-10-01';
+ const PERSON: Caller = { by: 'person' };
+ /** The sample days that have writing, newest first: the pages (the sample holds one file with only its date line). */
++/** A day's blocks as the routes send them: its keyed blocks, each entry's heading with the entry's id (`Block.id`). */
++function sentBlocks(text: string) {
++	const ids = new Map(entriesOf(text).map((e) => [e.start, e.id]));
++	return keyedBlocks(text).map((b) => (ids.has(b.start) ? { ...b, id: ids.get(b.start) } : b));
++}
++
+ const samplePages = (): string[] => sampleDays().filter(([, text]) => hasWriting(keyedBlocks(text))).map(([date]) => date).reverse();
+ 
+ function engineOn(t: { after: (fn: () => void) => void }, empty = false) {
+@@ -102,7 +108,7 @@
+ 		const gap = days.find((d) => d.date === '2026-10-03')!;
+ 		assert.deepEqual(gap, { date: '2026-10-03', title: 'Saturday 3 October 2026', exists: false, version: null, blocks: [], problems: [] });
+ 		const one = days.find((d) => d.date === DATE)!;
+-		assert.deepEqual(one, { date: DATE, title: 'Thursday 1 October 2026', exists: true, version: version(read()), blocks: keyedBlocks(read()), problems: [] });
++		assert.deepEqual(one, { date: DATE, title: 'Thursday 1 October 2026', exists: true, version: version(read()), blocks: sentBlocks(read()), problems: [] });
+ 		for (const q of ['from=2026-10-05&to=2026-10-01', `from=2026-01-01&to=${addDays('2026-01-01', MAX_RANGE_DAYS)}`, 'from=2026-10-01&to=../../etc', 'from=2026-10-01', '']) {
+ 			const bad = (await call('GET', `days?${q}`))!;
+ 			assert.equal(bad.status, 400, q);
+@@ -112,6 +118,23 @@
+ 		assert.equal((await call('GET', `days?from=2026-01-01&to=${addDays('2026-01-01', MAX_RANGE_DAYS - 1)}`))!.status, 200);
+ 	});
+ 
++	it('each entry’s heading is sent with the entry’s id, the one read_days lists, before any is stored and after; no other block has one (API_04)', async (t) => {
++		const { call, edit, read } = engineOn(t);
++		const ids = async () => ((await call('GET', `days?from=${DATE}&to=${DATE}`))!.body as DaysAnswer).days[0]!.blocks.flatMap((b) => (b.id === undefined ? [] : [[b.text, b.id]]));
++		const told = () => entriesOf(read()).map((e) => [blocksOf(read()).find((b) => b.start === e.start)!.text, e.id]);
++		assert.doesNotMatch(read(), /<!-- id:/);
++		const before = await ids();
++		assert.ok(before.length > 1 && before.every(([text]) => text!.startsWith('## ')));
++		assert.deepEqual(before, told());
++		// A save stores them, and a new heading leaves its entry the id it had: the edit's own answer says so too.
++		const head = blocksOf(read()).find((b) => b.text.startsWith('## '))!;
++		const r = await edit({ op: 'replace', date: DATE, start: head.start, end: head.end, before: head.text, after: '## Retitled' });
++		assert.match(read(), /^## Retitled <!-- id:/m);
++		assert.deepEqual((r.body as EditAnswer).day.blocks.find((b) => b.text === '## Retitled')!.id, before[0]![1]);
++		assert.deepEqual((await ids()).map(([, id]) => id).sort(), before.map(([, id]) => id).sort());
++		assert.deepEqual(await ids(), told());
++	});
++
+ 	it('days stops before DAYS_MAX_CHARS, always gives one day, and says next', async (t) => {
+ 		const { call, dir } = engineOn(t, true);
+ 		const big = (date: string) => `${dateHeading(date)}\n\n## 09:00\n\n${'w'.repeat(Math.floor(DAYS_MAX_CHARS * 0.6))}\n`;
+@@ -133,7 +156,7 @@
+ 		writeFileSync(dayFile(dir, DATE), broken);
+ 		writeFileSync(dayFile(dir, '2026-10-02'), `${dateHeading('2026-10-02')}\n\n## 09:00\n\n${'x'.repeat(MAX_DAY_BYTES)}\n`);
+ 		const { days } = (await call('GET', 'days?from=2026-10-01&to=2026-10-02'))!.body as DaysAnswer;
+-		assert.deepEqual(days[0]!.blocks, keyedBlocks(broken));
++		assert.deepEqual(days[0]!.blocks, sentBlocks(broken));
+ 		assert.equal(days[0]!.problems.length, 1);
+ 		assert.match(days[0]!.problems[0]!, /1:15/);
+ 		assert.equal(days[1]!.exists, true);
+@@ -151,7 +174,7 @@
+ 		assert.equal(r.status, 200);
+ 		const { day, undo } = r.body as EditAnswer;
+ 		assert.equal(day.version, version(read()));
+-		assert.deepEqual(day.blocks, keyedBlocks(read()));
++		assert.deepEqual(day.blocks, sentBlocks(read()));
+ 		const back = await edit(undo);
+ 		assert.equal(back.status, 200);
+ 		// The bytes are back, and a save has stored each entry's id: on a day that held them already, nothing else is there.
+--- a/tests/view/chips.test.ts
++++ b/tests/view/chips.test.ts
+@@ -2,13 +2,17 @@
+ // engine's `resolve` takes (spec § The view, `pageChip()`; contract `CHIP_LIMITS`).
+ import assert from 'node:assert/strict';
+ import { before, describe, it } from 'node:test';
++import { createEngine } from '../../src/engine/engine.ts';
+ import { addDays, CHIP_DAYS, CHIP_TEXT_CHARS } from '../../src/format/index.ts';
++import type { DaysAnswer } from '../../src/seam-types.ts';
++import { writeDay } from '../../src/store/index.ts';
+ import { CHIP_LIMITS, type Chip } from '../../src/vendor/plugin-host/plugin-host.ts';
+ import { daysChip } from '../../src/view/chips.ts';
+ import { dayMonth, shortDate, snippet } from '../../src/view/dates.ts';
+ import { say } from '../../src/view/words.ts';
+ import { fire, installDom, settle, type FakeElement } from './fake-dom.ts';
+-import { fileOf, mounted, recent } from './fake-host.ts';
++import { scratch } from '../fixtures/days.ts';
++import { fakeHost, fileOf, mounted, recent } from './fake-host.ts';
+ 
+ const q = (root: HTMLElement, sel: string) => root.querySelector(sel) as unknown as FakeElement;
+ 
+@@ -23,6 +27,20 @@
+ describe('chips', () => {
+ 	before(() => installDom());
+ 
++	it('the day the fake host answers is the day the engine’s own route answers: its blocks, each entry’s heading with the entry’s id', async (t) => {
++		const { dir, done } = scratch(true);
++		t.after(done);
++		const date = '2026-11-07';
++		const text = fileOf(date, '## 21:30 · Walk <!-- id:0a1b2c3d-0 -->', 'To the river.', '## Alone', '## Alone');
++		const h = fakeHost();
++		h.files.set(date, text);
++		writeDay(dir, date, text);
++		const engine = createEngine({ dir, name: () => 'A bot', warn: () => {}, flags: {} });
++		const r = await engine.route({ method: 'GET', path: 'days', query: new URLSearchParams({ from: date, to: date }) }, { caller: { by: 'person' }, signal: new AbortController().signal });
++		assert.deepEqual(h.dayOf(date), (r!.body as DaysAnswer).days[0]);
++		assert.deepEqual(h.dayOf(date).blocks.flatMap((b) => b.id ?? []), ['0a1b2c3d-0', h.dayOf(date).blocks[3]!.key, h.dayOf(date).blocks[4]!.key]);
++	});
++
+ 	it('a block’s Add to chat calls chat.add with a chip inside CHIP_LIMITS', async () => {
+ 		const { from } = recent();
+ 		const words = 'Walked to the river and back. '.repeat(6).trim();

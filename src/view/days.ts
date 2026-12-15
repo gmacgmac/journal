@@ -1,7 +1,8 @@
 // Days as elements, kept live. Each block is one element carrying its file and range (`data-date`, `data-start`,
-// `data-end`) and its key. When a day file changes on disk, only blocks whose key changed are added or removed; every
-// other element stays where it is, so the page never jumps. Writing in progress is never thrown away: an open editor
-// whose block changed stays (marked stale), and a draft stays where it was put.
+// `data-end`) and its key; an entry's heading carries the entry's id too (`data-entry`). When a day file changes on disk,
+// only blocks whose key changed are added or removed; every other element stays where it is, so the page never jumps.
+// Writing in progress is never thrown away: an open editor whose block changed stays (marked stale), and a draft stays
+// where it was put.
 // A day whose file breaks the rules (spec § The data) is drawn as it is, read only, with its problems over it: no block
 // opens, no box ticks, and no entry is added, since the engine refuses every write to it.
 import { entryOf, hasWriting, localToday, WEEKDAYS } from '../format/index.ts';
@@ -32,6 +33,9 @@ export function setRange(node: BlockNode, date: string, b: Block): void {
 	node.dataset.start = String(b.start);
 	node.dataset.end = String(b.end);
 	node.dataset.key = b.key;
+	// An entry's heading: the id its entry keeps through every change, which its key (its words) does not. What the
+	// entry's chip names it by (`entryChips`); every edit still names the heading by its key.
+	if (b.id !== undefined) node.dataset.entry = b.id;
 	node._text = b.text;
 }
 

@@ -1,9 +1,9 @@
 // Days as the person's routes and the chips see them: a day file read and worded (`Day`, the spec's § Routes), and a range
 // read in whole days up to a budget of characters and of answer bytes.
-import { MAX_PAGES, MAX_RANGE_DAYS, checkDay, dateTitle, daysBetween, isDate, hasWriting, keyedBlocks, addDays } from '../format/index.ts';
+import { MAX_PAGES, MAX_RANGE_DAYS, checkDay, dateTitle, daysBetween, entriesOf, isDate, hasWriting, keyedBlocks, addDays } from '../format/index.ts';
 
 export { MAX_PAGES, MAX_RANGE_DAYS };
-import type { Day } from '../seam-types.ts';
+import type { Block, Day } from '../seam-types.ts';
 import { REPLY_BUDGET, TOO_BIG_VARS, datesWithPages, jsonBytes, readDayFile, version, type DayFile } from '../store/index.ts';
 import { problemText, word } from './words.ts';
 
@@ -13,13 +13,22 @@ export const DAYS_BUDGET: ReadBudget = { chars: DAYS_MAX_CHARS, bytes: REPLY_BUD
 /** How many pages one `GET pages` gives when it is not told. */
 export const PAGES_DEFAULT = 10;
 
+/**
+ * A day's blocks as the routes send them: each entry's heading with the entry's id (`Block.id`), which the page names an
+ * entry by when it stages it for the chat. A heading's key is its words, and changes with them; the id does not.
+ */
+function sentBlocks(text: string): Block[] {
+	const ids = new Map(entriesOf(text).map((e) => [e.start, e.id]));
+	return keyedBlocks(text).map((b) => (ids.has(b.start) ? { ...b, id: ids.get(b.start)! } : b));
+}
+
 /** `date`'s day as the routes answer it, from what is at its path. */
 export function dayOf(date: string, file: DayFile): Day {
 	const day: Day = { date, title: dateTitle(date), exists: file.state !== 'none', version: null, blocks: [], problems: [] };
 	if (file.state === 'too-big') return { ...day, problems: [word('journal.problem.too-big', TOO_BIG_VARS)] };
 	if (file.state === 'odd') return { ...day, problems: [word('journal.problem.not-a-file')] };
 	if (file.state === 'none') return day;
-	return { ...day, version: version(file.text), blocks: keyedBlocks(file.text), problems: checkDay(date, file.text).map(problemText) };
+	return { ...day, version: version(file.text), blocks: sentBlocks(file.text), problems: checkDay(date, file.text).map(problemText) };
 }
 
 /** Why a range cannot be read (a words key), or null when `from`..`to` is a forward range of at most `max` real days. */

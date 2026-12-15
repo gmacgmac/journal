@@ -1,4 +1,4 @@
-// The bot's tools (docs/specification/plugin.md § Tools), the engine's `tools`: five tools in MCP's shapes, each input checked
+// The bot's tools (docs/specification/plugin.md § Tools), the engine's `tools`: in MCP's shapes, each input checked
 // against its own schema here (nclite passes it through unread), every refusal a result and never a throw. The caller is
 // the bot; the Journal records nothing of it.
 import type { EngineTools, ToolResult } from '../../vendor/plugin-host/plugin-host.ts';
@@ -8,7 +8,7 @@ import { badField } from './check.ts';
 import { readDaysTool } from './read.ts';
 import { named, refused } from './result.ts';
 import { TOOL_NAMES, listedTools, type ToolName } from './schemas.ts';
-import { addEntry, changeBlock, type AnchorInput, type EntryInput } from './write.ts';
+import { addEntry, changeBlock, deleteEntry, replaceEntry, type AnchorInput, type EntryAnchor, type EntryInput } from './write.ts';
 
 export { READ_MAX_CHARS, READ_MAX_DAYS, TOOL_NAMES, listedTools, toolDecls, type ToolName } from './schemas.ts';
 
@@ -25,6 +25,8 @@ export function createTools(dir: string, wrote: (date: string) => void, warn: (m
 			case 'replace_block': return changeBlock(dir, 'replace', input as unknown as AnchorInput & { text: string }, wrote, today);
 			case 'delete_block': return changeBlock(dir, 'delete', input as unknown as AnchorInput, wrote, today);
 			case 'insert_after': return changeBlock(dir, 'insert', input as unknown as AnchorInput & { text: string }, wrote, today);
+			case 'replace_entry': return replaceEntry(dir, input as unknown as EntryAnchor & { text: string }, wrote, today);
+			case 'delete_entry': return deleteEntry(dir, input as unknown as EntryAnchor, wrote, today);
 		}
 	};
 	return {

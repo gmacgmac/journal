@@ -45,7 +45,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 1 | FE_01 | 1 | strong | no | Editorial product designer who codes — the writing leads and the date is a signpost; nothing is a pixel off its line, in any face, size or mode. | [The page: layout, type and faces](./FE_01_page-layout-and-type.md) | Completed | Two requests block shipping: the two new licences in the build, and a cog for the options' control (it reads "Settings") |
 | 2 | FE_02 | 2 | strong | no | Interaction designer for writing tools — a control appears where the hand already is, takes no room when idle, and works the same from the keyboard and on a phone. | [Adding and editing in place](./FE_02_adding-and-editing-in-place.md) | Completed | FE_01-R1 to R4 handled. Two things for the owner: an entry goes to the chat as one chip for each block, and the contract has no sign of a chat with nowhere to stage |
 | 3 | FMT_03 | 3 | strong | no | File-format engineer — a person's file stays theirs: readable anywhere, valid without the app, and never rewritten behind their back. | [Stored entry ids](./FMT_03_stored-entry-ids.md) | Blocked | Done and proven in its own files. `npm test` is red until `FMT_03_engine-tests.patch` (this folder) is applied to two test files it does not own; one request blocks the set (a `days` chip's text) |
-| 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Pending | |
+| 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Completed | Gates green. Two things to rule or do: `delete_block` now refuses a heading that has writing under it, and the entry chip is live only once `API_04_engine-days.patch` (this folder) is applied to `src/engine/days.ts`, which this task does not own |
 | 5 | FE_05 | 5 | strong | no | Plugin engineer on a host contract — use what the host gives, exactly as documented, and keep working on a host that gives less. | [The app's header and cog](./FE_05_app-header-and-cog.md) | Blocked | Waits on nclite's `2026-12-15_botvolt-app_plugin-pane-header-and-appearance` and a re-vendor |
 | 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Pending | |
 
@@ -91,14 +91,18 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 | FE_02-R2 | FE_02 | `docs/specification/plugin.md` § References, § Routes, § Words, § Not covered — four claims stale (who makes block and days chips; `range` as an undo only; two mentions of the gap marker) | VERIFY_01 (doc audit) | Open |
 | FE_02-R3 | FE_02 | `src/view/specs.ts` (`timeSwitch`, `headingSpec`) or `src/view/editor.ts` (`act`) — the bar's Add time on a saved untimed entry shows a time that cannot be typed in | FMT_03 (`editor.ts` granted by the planner) | Done |
 | FE_02-R4 | FE_02 | `dev/host.ts` (`dress`), `dev/dev.css` — take the Serif switch out; hold the 400px width with the others | FE_05 (`dev/dev.css` granted by the planner) | Open |
-| FE_02-O1 | FE_02 | One chip for a whole entry: a `resolve` kind for an entry, named by its stored id, declared in the manifest; the page's entry mark stages that one chip in place of one per block | API_04 (`src/engine/resolve.ts`, `src/format/chips.ts`, `src/view/chips.ts`, `src/view/days.ts`, `tests/resolve.test.ts`, `tests/view/**` granted by the planner) | Open |
+| FE_02-O1 | FE_02 | One chip for a whole entry: a `resolve` kind for an entry, named by its stored id, declared in the manifest; the page's entry mark stages that one chip in place of one per block | API_04 (`src/engine/resolve.ts`, `src/format/chips.ts`, `src/view/chips.ts`, `src/view/days.ts`, `tests/resolve.test.ts`, `tests/view/**` granted by the planner) | Done |
 | FMT_03-R1 | FMT_03 | `tests/tools.test.ts`, `tests/routes.test.ts` — apply `FMT_03_engine-tests.patch` (byte expectations now set a save's stored ids aside); blocking | orchestrator (the task's own patch, applied as written) | Done |
-| FMT_03-R2 | FMT_03 | `src/engine/resolve.ts` (`days`) — a `days` chip's text holds no marker (`withoutIds`), with a test; blocking | API_04 | Open |
-| FMT_03-R3 | FMT_03 | `src/engine/tools/write.ts` (`anchored`) — a heading given as `block` with its marker, as `read_days` shows it, must match; blocking | API_04 | Open |
-| FMT_03-R4 | FMT_03 | `src/seam-types.ts` — three comments no longer true (`Block`, `WriteResult.entry`, `Edit`) | API_04 | Open |
-| FMT_03-R5 | FMT_03 | `src/view/drag.ts` (`ready`, `drop`) — compare the heading's key, not the entry id, once the page is sent stored ids | API_04 (with FE_02-O1; `src/view/drag.ts` granted by the planner) | Open |
-| FMT_03-R6 | FMT_03 | `skill/SKILL.md` — says "No HTML and no front matter" and nothing of the marker | API_04 | Open |
+| FMT_03-R2 | FMT_03 | `src/engine/resolve.ts` (`days`) — a `days` chip's text holds no marker (`withoutIds`), with a test; blocking | API_04 | Done |
+| FMT_03-R3 | FMT_03 | `src/engine/tools/write.ts` (`anchored`) — a heading given as `block` with its marker, as `read_days` shows it, must match; blocking | API_04 | Done |
+| FMT_03-R4 | FMT_03 | `src/seam-types.ts` — three comments no longer true (`Block`, `WriteResult.entry`, `Edit`) | API_04 | Done |
+| FMT_03-R5 | FMT_03 | `src/view/drag.ts` (`ready`, `drop`) — compare the heading's key, not the entry id, once the page is sent stored ids | API_04 (with FE_02-O1; `src/view/drag.ts` granted by the planner) | Done |
+| FMT_03-R6 | FMT_03 | `skill/SKILL.md` — says "No HTML and no front matter" and nothing of the marker | API_04 | Done |
 | FMT_03-R7 | FMT_03 | `docs/specification/plugin.md` § Routes, § Tools, § The view — claims now untrue or loose (move/remove "by its id", a still move "to the byte", the undo claims) | VERIFY_01 (doc audit) | Open |
+| API_04-R1 | API_04 | `src/engine/days.ts` (`dayOf`), `tests/routes.test.ts`, `tests/view/chips.test.ts` — apply `API_04_engine-days.patch` so the engine sends each entry heading its entry's id | orchestrator (the task's own patch, applied as written) | Done |
+| API_04-R2 | API_04 | `src/view/move.ts` (`moveEditOf`) — name the entry and `before` by the heading's key, not the id (equal today) | FE_05 (`src/view/move.ts` granted by the planner) | Open |
+| API_04-R3 | API_04 | `docs/specification/plugin.md` outside § Tools and § The skill — the manifest sample, § The data, § Routes, § References, § Resolve, § The view's Add to chat, § Words, § The types | VERIFY_01 (doc audit) | Open |
+| API_04-R4 | API_04 | `dev/host.ts` (`chip`) — log a chip's kind | FE_05 | Open |
 | FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Open |
 | FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Open |
 
@@ -150,8 +154,20 @@ _Planner's ruling on FMT_03's deviation (2026-12-15):_ accepted. The marker is c
 ---
 
 ### API_04: Entry-level tools
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed (one deviation to rule; one patch to a file this task does not own)  
+_Notes:_ Wide tier green: `npm test` 399 of 399, `tsc`, the build; 401 of 401 with `API_04_engine-days.patch` applied on a copy. Each new test was made to fail by a one-line break. Seen on the dev page, patched copy: one `chat.add` for an entry of three blocks. Full notes, requests and open items: the task file.
+- **The names, for the host app's team**: tools `replace_entry` and `delete_entry` (seven in all, the first five as they were); chip kind `entry`, ref `{ date, entry }`; change word `journal.change.remove`. `SEAM` stays 2: `Block.id?`, `WriteResult.blocks` and `EntryChipRef` are additions.
+- **The report, checked**: 1 and 5 confirmed; 2 already fixed by FMT_03; 4 half (no read was ever needed for the version, but one call changed one block); 3 worse than reported: `delete_block` on a later entry's heading saved, and gave the writing under it to the entry above. It is refused now (`not-empty`, naming `delete_entry`), which is the one case where an old tool no longer answers as before.
+- **`replace_entry`** takes the writing alone, or the entry whole: a heading that opens `text` becomes the entry's. A heading with nothing under it is refused (`no-writing`).
+- **`read_days` shows no marker** (the choice FMT_03-R3 asked for): ids are in the list over the day, beside each heading; `text` is `withoutIds`, which is also a `days` chip's text now (FMT_03-R2). `ReadDay.text` no longer hashes to `version`.
+- **Every write answers** `blocks`, the keys the entry now holds, and its sentence names the entry's id: a chain of writes needs no read.
+- **Routed requests**: FMT_03-R2, R3, R4, R6 and R5 done. FE_02-O1 done in this task's files: `resolve` answers `entry`, the manifest declares it, the page stages one chip when a heading carries its entry's id. **The engine does not send that id until `dayOf` does**: `API_04_engine-days.patch` (with its two tests). Until then the page stages an entry block by block, as before.
+- **For VERIFY_01**: the spec's § Tools and § The skill are in line. Claims outside them that this made untrue are listed in the task file (Requests, 3): the manifest sample, § The data on a day's whole text, § References, § Resolve, § The view's Add to chat and its test titles, § Words, § The types. The skill changed, so its scenarios (nclite `N220`) are owed again.
+- **For FE_05**: nothing changed in the toolbar or the options. An entry heading's element now carries `data-entry`.
+
+---
+
+_Planner's ruling on API_04's deviation (2026-12-15):_ accepted. `delete_block` now refuses a heading that still has writing under it, and names `delete_entry`: before, that call saved and handed the writing to the entry above. `read_days` shows each entry's id beside its heading and the day's text with the markers set aside, so `ReadDay.text` is no longer the file byte for byte. `SEAM` stays 2; both go to GM as questions, neither blocking.
 
 ---
 

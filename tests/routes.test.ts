@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { createEngine } from '../src/engine/engine.ts';
 import { DAYS_MAX_CHARS, MAX_PAGES, MAX_RANGE_DAYS, PAGES_DEFAULT, dayOf, readDays, readPages } from '../src/engine/days.ts';
-import { MAX_DAY_BYTES, addDays, blocksOf, dateHeading, datesBetween, entrySpansOf, hasWriting, keyedBlocks, withIds, withoutIds } from '../src/format/index.ts';
+import { MAX_DAY_BYTES, addDays, blocksOf, dateHeading, datesBetween, entriesOf, entrySpansOf, hasWriting, keyedBlocks, withIds, withoutIds } from '../src/format/index.ts';
 import type { DaysAnswer, Edit, EditAnswer, RouteProblem } from '../src/seam-types.ts';
 import { dayFile, version, writeDay } from '../src/store/index.ts';
 import type { Caller, EngineReply } from '../src/vendor/plugin-host/plugin-host.ts';
@@ -13,6 +13,12 @@ import { sampleDays, scratch } from './fixtures/days.ts';
 const DATE = '2026-10-01';
 const PERSON: Caller = { by: 'person' };
 /** The sample days that have writing, newest first: the pages (the sample holds one file with only its date line). */
+/** A day's blocks as the routes send them: its keyed blocks, each entry's heading with the entry's id (`Block.id`). */
+function sentBlocks(text: string) {
+	const ids = new Map(entriesOf(text).map((e) => [e.start, e.id]));
+	return keyedBlocks(text).map((b) => (ids.has(b.start) ? { ...b, id: ids.get(b.start) } : b));
+}
+
 const samplePages = (): string[] => sampleDays().filter(([, text]) => hasWriting(keyedBlocks(text))).map(([date]) => date).reverse();
 
 function engineOn(t: { after: (fn: () => void) => void }, empty = false) {
@@ -102,7 +108,7 @@ describe('GET days', () => {
 		const gap = days.find((d) => d.date === '2026-10-03')!;
 		assert.deepEqual(gap, { date: '2026-10-03', title: 'Saturday 3 October 2026', exists: false, version: null, blocks: [], problems: [] });
 		const one = days.find((d) => d.date === DATE)!;
-		assert.deepEqual(one, { date: DATE, title: 'Thursday 1 October 2026', exists: true, version: version(read()), blocks: keyedBlocks(read()), problems: [] });
+		assert.deepEqual(one, { date: DATE, title: 'Thursday 1 October 2026', exists: true, version: version(read()), blocks: sentBlocks(read()), problems: [] });
 		for (const q of ['from=2026-10-05&to=2026-10-01', `from=2026-01-01&to=${addDays('2026-01-01', MAX_RANGE_DAYS)}`, 'from=2026-10-01&to=../../etc', 'from=2026-10-01', '']) {
 			const bad = (await call('GET', `days?${q}`))!;
 			assert.equal(bad.status, 400, q);
@@ -110,6 +116,23 @@ describe('GET days', () => {
 			assert.equal((bad.body as RouteProblem).status, 400, q);
 		}
 		assert.equal((await call('GET', `days?from=2026-01-01&to=${addDays('2026-01-01', MAX_RANGE_DAYS - 1)}`))!.status, 200);
+	});
+
+	it('each entry’s heading is sent with the entry’s id, the one read_days lists, before any is stored and after; no other block has one (API_04)', async (t) => {
+		const { call, edit, read } = engineOn(t);
+		const ids = async () => ((await call('GET', `days?from=${DATE}&to=${DATE}`))!.body as DaysAnswer).days[0]!.blocks.flatMap((b) => (b.id === undefined ? [] : [[b.text, b.id]]));
+		const told = () => entriesOf(read()).map((e) => [blocksOf(read()).find((b) => b.start === e.start)!.text, e.id]);
+		assert.doesNotMatch(read(), /<!-- id:/);
+		const before = await ids();
+		assert.ok(before.length > 1 && before.every(([text]) => text!.startsWith('## ')));
+		assert.deepEqual(before, told());
+		// A save stores them, and a new heading leaves its entry the id it had: the edit's own answer says so too.
+		const head = blocksOf(read()).find((b) => b.text.startsWith('## '))!;
+		const r = await edit({ op: 'replace', date: DATE, start: head.start, end: head.end, before: head.text, after: '## Retitled' });
+		assert.match(read(), /^## Retitled <!-- id:/m);
+		assert.deepEqual((r.body as EditAnswer).day.blocks.find((b) => b.text === '## Retitled')!.id, before[0]![1]);
+		assert.deepEqual((await ids()).map(([, id]) => id).sort(), before.map(([, id]) => id).sort());
+		assert.deepEqual(await ids(), told());
 	});
 
 	it('days stops before DAYS_MAX_CHARS, always gives one day, and says next', async (t) => {
@@ -133,7 +156,7 @@ describe('GET days', () => {
 		writeFileSync(dayFile(dir, DATE), broken);
 		writeFileSync(dayFile(dir, '2026-10-02'), `${dateHeading('2026-10-02')}\n\n## 09:00\n\n${'x'.repeat(MAX_DAY_BYTES)}\n`);
 		const { days } = (await call('GET', 'days?from=2026-10-01&to=2026-10-02'))!.body as DaysAnswer;
-		assert.deepEqual(days[0]!.blocks, keyedBlocks(broken));
+		assert.deepEqual(days[0]!.blocks, sentBlocks(broken));
 		assert.equal(days[0]!.problems.length, 1);
 		assert.match(days[0]!.problems[0]!, /1:15/);
 		assert.equal(days[1]!.exists, true);
@@ -151,7 +174,7 @@ describe('POST edit', () => {
 		assert.equal(r.status, 200);
 		const { day, undo } = r.body as EditAnswer;
 		assert.equal(day.version, version(read()));
-		assert.deepEqual(day.blocks, keyedBlocks(read()));
+		assert.deepEqual(day.blocks, sentBlocks(read()));
 		const back = await edit(undo);
 		assert.equal(back.status, 200);
 		// The bytes are back, and a save has stored each entry's id: on a day that held them already, nothing else is there.

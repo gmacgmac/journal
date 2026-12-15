@@ -87,12 +87,12 @@ describe('stored entry ids on the page (GM, 2026-12-15)', () => {
 		m.view.unmount();
 	});
 
-	it('an entry staged for the chat names itself without its marker, and its block resolves to words alone', async (t) => {
+	it('an entry staged for the chat names itself by its stored id and shows no marker, and it resolves to words alone', async (t) => {
 		const { from } = recent();
 		const m = await mounted((h) => h.files.set(from, fileOf(from, `## 08:00 · Walk <!-- id:${WALK} -->`, 'Out early.', `## Alone <!-- id:${NOTES} -->`)));
 		for (const head of all(q(m.root, `.day[data-date="${from}"]`), '.entry-head')) fire(q(head, '.to-chat'), 'click');
 		await settle();
-		assert.equal(m.calls.chips.length, 2);
+		assert.deepEqual(m.calls.chips.map((c) => [c.kind, c.ref]), [['entry', { date: from, entry: WALK }], ['entry', { date: from, entry: NOTES }]]);
 		for (const chip of m.calls.chips) assert.doesNotMatch(`${chip.label} ${chip.detail}`, MARKER);
 		const { dir, done: clean } = scratch(true);
 		t.after(clean);
@@ -102,7 +102,7 @@ describe('stored entry ids on the page (GM, 2026-12-15)', () => {
 			const answer = resolve(chip.kind, chip.ref) as { where: string; text: string };
 			assert.doesNotMatch(`${answer.where} ${answer.text}`, MARKER, chip.label);
 		}
-		assert.equal((resolve('block', m.calls.chips[1]!.ref) as { text: string }).text, '## Alone');
+		assert.deepEqual(m.calls.chips.map((c) => (resolve(c.kind, c.ref) as { text: string }).text), ['## 08:00 · Walk\n\nOut early.', '## Alone']);
 		m.view.unmount();
 	});
 

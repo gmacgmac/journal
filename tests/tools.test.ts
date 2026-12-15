@@ -7,12 +7,13 @@ import { describe, it } from 'node:test';
 import { createEngine } from '../src/engine/engine.ts';
 import { word } from '../src/engine/words.ts';
 import { READ_MAX_CHARS } from '../src/engine/tools/index.ts';
-import { MAX_DAY_BYTES, blocksOf, dateHeading, entriesOf, keyedBlocks, withoutIds } from '../src/format/index.ts';
+import { NEAR_CHARS } from '../src/engine/tools/write.ts';
+import { MAX_DAY_BLOCKS, MAX_DAY_BYTES, blocksOf, dateHeading, entriesOf, keyedBlocks, withoutIds } from '../src/format/index.ts';
 import { CHANGE_WORDS, PLUGIN_ID } from '../src/manifest.ts';
 import type { ReadResult, WriteResult } from '../src/seam-types.ts';
 import { dayFile, version, writeDay } from '../src/store/index.ts';
 import {
-	CHANGE_EXAMPLES, CHANGE_LIMITS, CHANGE_META, REF_LIMITS, type Ref, type ToolResult,
+	CHANGE_EXAMPLES, CHANGE_LIMITS, CHANGE_META, REF_LIMITS, REPLY_LIMITS, type Ref, type ToolResult,
 } from '../src/vendor/plugin-host/plugin-host.ts';
 import { scratch } from './fixtures/days.ts';
 
@@ -115,6 +116,8 @@ describe('a write to a day after today', () => {
 		['insert_after', (date, v) => ({ date, version: v, entry: idAt(page(date), '09:00'), block: 'Planned.', text: 'More.' })],
 		['replace_block', (date, v) => ({ date, version: v, entry: idAt(page(date), '09:00'), block: 'Planned.', text: 'Changed.' })],
 		['delete_block', (date, v) => ({ date, version: v, entry: idAt(page(date), '09:00'), block: 'Planned.' })],
+		['replace_entry', (date, v) => ({ date, version: v, entry: idAt(page(date), '09:00'), text: 'Rewritten.' })],
+		['delete_entry', (date, v) => ({ date, version: v, entry: idAt(page(date), '09:00') })],
 	];
 
 	for (const [tool, input] of writes) {
@@ -165,7 +168,8 @@ describe('the writes', () => {
 		const w = wrote(r);
 		const at = before.indexOf('## 13:15');
 		assert.equal(words(), `${before.slice(0, at)}## 10:00 · Coffee\n\nA long one.\n\n${before.slice(at)}`);
-		assert.deepEqual(w, { date: DATE, version: version(read()), entry: idAt(read(), '10:00'), key: keyedBlocks(read()).find((b) => b.text === '## 10:00 · Coffee')!.key });
+		const coffee = keyedBlocks(read()).find((b) => b.text === '## 10:00 · Coffee')!.key;
+		assert.deepEqual(w, { date: DATE, version: version(read()), entry: idAt(read(), '10:00'), blocks: [coffee, keyedBlocks(read()).find((b) => b.text === 'A long one.')!.key], key: coffee });
 		assert.deepEqual(heard, [{ date: DATE }], 'the write is said at once');
 		// No version: placed in the day as it is now; a day with no page gets one.
 		wrote(await call('add_entry', { date: DATE, time: '23:00', text: 'Late.' }));
@@ -246,10 +250,13 @@ describe('the writes', () => {
 			await call('replace_block', { ...at(8), text: 'Changed.' }),
 			await call('insert_after', { ...at(8), text: 'A.\n\nB.\n\n- c' }),
 			await call('delete_block', { ...at(8) }),
+			await call('delete_entry', { date: DATE, version: version(read()), entry: idAt(read(), '10:00') }),
 		];
 		const metas = results.map((r) => r._meta?.[CHANGE_META] as { words: string; count: number; subject: string; reveal: Ref });
 		assert.deepEqual(metas.map((m) => [m.words, m.count]), [
 			['journal.change.entry', 1], ['journal.change.replace', 1], ['journal.change.insert', 3], ['journal.change.delete', 1],
+			// An entry removed: its heading and the two blocks under it.
+			['journal.change.remove', 3],
 		]);
 		for (const [i, r] of results.entries()) {
 			assert.ok(recordable(r._meta, PLUGIN_ID, CHANGE_WORDS), JSON.stringify(r._meta));
@@ -330,6 +337,176 @@ describe('entries with no time (GM, 2026-11-09)', () => {
 	});
 });
 
+describe('whole entries, and a write that needs no read after it (API_04)', () => {
+	const DAY = '# Thursday 1 October 2026\n\n## 09:00 · Morning\n\nOne.\n\nTwo.\n\nThree.\n\n## 10:00\n\nOther.\n';
+
+	it('replace_entry rewrites a three-paragraph entry in one call, and leaves its heading, its id and every other entry alone', async (t) => {
+		const { call, read, words, dir, heard } = toolsOn(t, true);
+		writeDay(dir, DATE, DAY);
+		const nine = idAt(read(), '09:00');
+		const r = await call('replace_entry', { date: DATE, version: version(read()), entry: nine, text: 'All three, said shorter.' });
+		const w = wrote(r);
+		assert.equal(words(), '# Thursday 1 October 2026\n\n## 09:00 · Morning\n\nAll three, said shorter.\n\n## 10:00\n\nOther.\n');
+		const [heading, body] = keyedBlocks(read()).slice(1);
+		assert.deepEqual(w, { date: DATE, version: version(read()), entry: nine, blocks: [heading!.key, body!.key], key: heading!.key });
+		assert.equal(idAt(read(), '09:00'), nine, 'the entry is the same entry');
+		assert.deepEqual(heard, [{ date: DATE }], 'one write, said once');
+		const meta = r._meta?.[CHANGE_META] as { words: string; count: number; reveal: Ref };
+		assert.deepEqual([meta.words, meta.count, meta.reveal], ['journal.change.replace', 1, { date: DATE, key: heading!.key }]);
+		// One block may become several, and the store's own tidying of writing holds: blank lines round it go.
+		wrote(await call('replace_entry', { date: DATE, version: w.version, entry: nine, text: '\n\nFirst.\n\n- [ ] a\n- [x] b\n\n> Quoted.\n\n' }));
+		assert.equal(words(), '# Thursday 1 October 2026\n\n## 09:00 · Morning\n\nFirst.\n\n- [ ] a\n- [x] b\n\n> Quoted.\n\n## 10:00\n\nOther.\n');
+		// An entry with nothing under its heading takes writing the same way.
+		writeDay(dir, '2026-10-02', '# Friday 2 October 2026\n\n## Alone\n');
+		const alone = entriesOf(read('2026-10-02'))[0]!.id;
+		wrote(await call('replace_entry', { date: '2026-10-02', version: version(read('2026-10-02')), entry: alone, text: 'No longer.' }));
+		assert.equal(words('2026-10-02'), '# Friday 2 October 2026\n\n## Alone\n\nNo longer.\n');
+	});
+
+	it('replace_entry takes the entry back whole: a heading that opens the text retimes or retitles it, the id stays, and a new time moves it into time order', async (t) => {
+		const { call, read, words, dir } = toolsOn(t, true);
+		writeDay(dir, DATE, DAY);
+		const nine = idAt(read(), '09:00');
+		// The same heading, sent back as read: only the writing changes.
+		let w = wrote(await call('replace_entry', { date: DATE, version: version(read()), entry: nine, text: '## 09:00 · Morning\n\nShort.' }));
+		assert.equal(words(), '# Thursday 1 October 2026\n\n## 09:00 · Morning\n\nShort.\n\n## 10:00\n\nOther.\n');
+		// A new time and title, the heading sent with a marker (its own, or one made up): the line keeps the id it has.
+		w = wrote(await call('replace_entry', { date: DATE, version: w.version, entry: nine, text: '## 11:30 · Late <!-- id:0badc0de-0 -->\n\nMoved.' }));
+		assert.equal(words(), '# Thursday 1 October 2026\n\n## 10:00\n\nOther.\n\n## 11:30 · Late\n\nMoved.\n');
+		assert.deepEqual([w.entry, idAt(read(), '11:30')], [nine, nine]);
+		assert.equal(w.key, keyedBlocks(read()).find((b) => b.text === '## 11:30 · Late')!.key, 'the answer names the heading where it now is');
+		// No time at all: a title alone.
+		wrote(await call('replace_entry', { date: DATE, version: w.version, entry: nine, text: '## Thoughts\n\nUntimed.' }));
+		assert.ok(words().endsWith('## Thoughts\n\nUntimed.\n'));
+		assert.equal(entriesOf(read()).find((e) => e.title === 'Thoughts')!.id, nine);
+	});
+
+	it('delete_entry removes the heading and everything under it in one call, with nothing left behind', async (t) => {
+		const { call, read, words, dir, heard } = toolsOn(t, true);
+		writeDay(dir, DATE, DAY);
+		const nine = idAt(read(), '09:00');
+		const r = await call('delete_entry', { date: DATE, version: version(read()), entry: nine });
+		const w = wrote(r);
+		assert.equal(words(), '# Thursday 1 October 2026\n\n## 10:00\n\nOther.\n');
+		assert.deepEqual(w, { date: DATE, version: version(read()), entry: nine, blocks: [] });
+		assert.equal(text(r), word('journal.saved.removed', { title: 'Thursday 1 October 2026', date: DATE, version: w.version, entry: nine }));
+		assert.deepEqual(heard, [{ date: DATE }]);
+		assert.deepEqual((r._meta?.[CHANGE_META] as { reveal: Ref }).reveal, { date: DATE });
+		// The id names nothing now, and the last entry of a day goes the same way: the date line stays.
+		assert.equal(refusal(await call('delete_entry', { date: DATE, version: w.version, entry: nine })), 'no-entry');
+		wrote(await call('delete_entry', { date: DATE, version: w.version, entry: idAt(read(), '10:00') }));
+		assert.equal(read(), '# Thursday 1 October 2026\n');
+	});
+
+	it('delete_block refuses a heading that has writing under it and names delete_entry; the writing never passes to the entry above', async (t) => {
+		const { call, read, dir, snapshot } = toolsOn(t, true);
+		writeDay(dir, DATE, DAY);
+		const before = snapshot();
+		for (const [time, heading] of [['09:00', '## 09:00 · Morning'], ['10:00', '## 10:00']] as const) {
+			const r = await call('delete_block', { date: DATE, version: version(read()), entry: idAt(read(), time), block: heading });
+			assert.equal(refusal(r), 'not-empty', text(r));
+			assert.equal(text(r), word('journal.refusal.not-empty', { entry: idAt(read(), time) }));
+			assert.match(text(r), /delete_entry/);
+		}
+		assert.deepEqual(snapshot(), before);
+		// A heading with nothing under it is one block, and goes as one, as it always did.
+		const ten = idAt(read(), '10:00');
+		let w = wrote(await call('delete_block', { date: DATE, version: version(read()), entry: ten, block: 'Other.' }));
+		w = wrote(await call('delete_block', { date: DATE, version: w.version, entry: ten, block: '## 10:00' }));
+		assert.deepEqual([w.entry, w.blocks, w.key], [ten, [], undefined]);
+		assert.ok(!read().includes('10:00'));
+	});
+
+	it('every write answers with the version, the entry and its blocks, so five writes in a row need no read between', async (t) => {
+		const { call, read, words } = toolsOn(t, true);
+		// Each call passes only what the answer before it gave.
+		let w = wrote(await call('add_entry', { date: DATE, time: '09:00', title: 'Plan', text: 'First.', version: null }));
+		const entry = w.entry;
+		const said = (r: ToolResult) => {
+			const now = wrote(r);
+			assert.equal(text(r), word('journal.saved', { title: 'Thursday 1 October 2026', date: DATE, version: now.version, entry, blocks: now.blocks.length - 1 }));
+			assert.deepEqual([now.entry, now.version, now.blocks], [entry, version(read()), keyedBlocks(read()).slice(1).map((b) => b.key)], 'the entry, the version and its blocks as the file now holds them');
+			return now;
+		};
+		w = said(await call('insert_after', { date: DATE, version: w.version, entry, block: 'First.', text: 'Second.' }));
+		w = said(await call('replace_block', { date: DATE, version: w.version, entry, block: '## 09:00 · Plan', text: '## 09:30 · The plan' }));
+		w = said(await call('replace_block', { date: DATE, version: w.version, entry, block: 'Second.', text: 'Second, changed.' }));
+		w = said(await call('delete_block', { date: DATE, version: w.version, entry, block: 'First.' }));
+		w = said(await call('replace_entry', { date: DATE, version: w.version, entry, text: 'One.\n\nTwo.' }));
+		assert.equal(words(), '# Thursday 1 October 2026\n\n## 09:30 · The plan\n\nOne.\n\nTwo.\n');
+		assert.equal(w.blocks.length, 3, 'a heading and two blocks');
+	});
+
+	it('a mistyped block is refused with the nearest block of that entry, quoted round where the text first differs', async (t) => {
+		const { call, read, dir, snapshot } = toolsOn(t, true);
+		const long = `${'Walked to the river and back. '.repeat(8)}Then home for tea.`;
+		writeDay(dir, DATE, `# Thursday 1 October 2026\n\n## 09:00\n\nRang the dentist.\n\n${long}\n\n- milk\n- eggs\n\n## 10:00\n\nRang the dentist about Tuesday.\n`);
+		const before = snapshot();
+		const hint = async (block: string) => {
+			const r = await call('replace_block', { date: DATE, version: version(read()), entry: idAt(read(), '09:00'), block, text: 'x' });
+			assert.equal(refusal(r), 'no-block', text(r));
+			assert.ok(!/\{\w+\}/.test(text(r)), text(r));
+			return text(r);
+		};
+		// A typo near the start: the block from its start. Only blocks of the entry named are looked at.
+		assert.ok((await hint('Rang the dentst.')).includes(': "Rang the dentist.".'));
+		assert.ok((await hint('Rang the dentist about Tuesday.')).includes(': "Rang the dentist.".'));
+		// A typo deep in a long block: the quote is round it, cut at both ends, and short.
+		const deep = await hint(long.replace('Then home', 'Then hmoe'));
+		assert.ok(deep.includes('and back. Then home for tea."'), deep);
+		const quoted = JSON.parse(/: ("…[^"]*")\. Each/.exec(deep)![1]!) as string;
+		assert.ok(quoted.length <= NEAR_CHARS + 2, `${quoted.length} characters quoted`);
+		// Several blocks sent as one: one of them is quoted, whole from its start, and the tool that takes them all is named.
+		const many = await hint(`Rang the dentist.\n\n${long}`);
+		assert.ok(many.includes(`: ${JSON.stringify(`${long.slice(0, NEAR_CHARS)}…`)}.`) && many.includes('replace_entry'), many);
+		// A line break the bot left out shows as one.
+		assert.ok((await hint('- milk - eggs')).includes(': "- milk\\n- eggs".'));
+		assert.deepEqual(snapshot(), before);
+	});
+
+	it('an entry of as many blocks as a day may hold is changed, rewritten and removed with every answer inside the reply limit', async (t) => {
+		const { call, read, dir } = toolsOn(t, true);
+		// The date line, one heading, and paragraphs up to the day's limit of blocks.
+		const paragraphs = Array.from({ length: MAX_DAY_BLOCKS - 2 }, (_, i) => `Paragraph ${i}.`);
+		writeDay(dir, DATE, `${dateHeading(DATE)}\n\n## 09:00\n\n${paragraphs.join('\n\n')}\n`);
+		const entry = idAt(read(), '09:00');
+		const within = (r: ToolResult) => {
+			assert.ok(Buffer.byteLength(JSON.stringify(r)) <= REPLY_LIMITS.bytes, `${Buffer.byteLength(JSON.stringify(r))} bytes`);
+			return wrote(r);
+		};
+		let w = within(await call('replace_block', { date: DATE, version: version(read()), entry, block: 'Paragraph 7.', text: 'Changed.' }));
+		assert.equal(w.blocks.length, MAX_DAY_BLOCKS - 1, 'the heading and every block under it');
+		w = within(await call('replace_entry', { date: DATE, version: w.version, entry, text: paragraphs.slice(0, 900).join('\n\n') }));
+		assert.equal(w.blocks.length, 901);
+		assert.deepEqual(within(await call('delete_entry', { date: DATE, version: w.version, entry })).blocks, []);
+	});
+
+	it('a day is read with no id marker, each entry’s id beside its heading; a heading is matched as read, and with its marker too (FMT_03-R3)', async (t) => {
+		const { call, read, dir } = toolsOn(t, true);
+		writeDay(dir, DATE, DAY);
+		// A save stores each entry's id on its heading line.
+		const added = wrote(await call('add_entry', { date: DATE, time: '12:00', text: 'Noon.' }));
+		assert.match(read(), /^## 09:00 · Morning <!-- id:[0-9a-f]{8}-\d+ -->$/m);
+		const r = await call('read_days', { from: DATE });
+		const day = (r.structuredContent as ReadResult).days[0]!;
+		assert.equal(day.text, withoutIds(read()));
+		assert.equal(day.version, version(read()), 'the version is the file’s, markers and all');
+		assert.doesNotMatch(`${text(r)}${day.text}`, /<!--/);
+		assert.ok(text(r).includes(`- 09:00 · Morning: ${idAt(read(), '09:00')}`) && text(r).includes(`- 12:00: ${added.entry}`));
+		const nine = idAt(read(), '09:00');
+		// The heading as `read_days` shows it; then as the file holds it, by a bot that read the file itself.
+		let w = wrote(await call('replace_block', { date: DATE, version: day.version, entry: nine, block: '## 09:00 · Morning', text: '## 09:05 · Morning' }));
+		const line = read().split('\n').find((l) => l.startsWith('## 09:05'))!;
+		assert.match(line, /<!-- id:/);
+		w = wrote(await call('insert_after', { date: DATE, version: w.version, entry: nine, block: line, text: 'Under the heading.' }));
+		assert.ok(withoutIds(read()).includes('## 09:05 · Morning\n\nUnder the heading.\n\nOne.'));
+		// A marker is a heading's alone: a paragraph that ends like one is matched by its whole text.
+		w = wrote(await call('replace_block', { date: DATE, version: w.version, entry: nine, block: 'One.', text: 'One. <!-- id:0badc0de-0 -->' }));
+		wrote(await call('delete_block', { date: DATE, version: w.version, entry: nine, block: 'One. <!-- id:0badc0de-0 -->' }));
+		assert.ok(!read().includes('One.'));
+	});
+});
+
 describe('refusals', () => {
 	it('every refusal is a result with its code, never a throw', async (t) => {
 		const { call, read, dir, snapshot } = toolsOn(t);
@@ -349,6 +526,16 @@ describe('refusals', () => {
 			['untimed', 'add_entry', { date: DATE, text: 'No time and no title.' }],
 			['untimed', 'add_entry', { date: DATE, title: '9:30 tea', text: 'A title that reads as a time.' }],
 			['no-block', 'delete_block', at('06:50', 'Not on the page.')],
+			['not-empty', 'delete_block', at('06:50', '## 06:50')],
+			['no-writing', 'replace_entry', { date: DATE, version: v(), entry: idAt(read(), '06:50'), text: '## 07:10 · Up early' }],
+			['no-entry', 'replace_entry', { date: DATE, version: v(), entry: '0badc0de-0', text: 'x' }],
+			['no-entry', 'delete_entry', { date: DATE, version: v(), entry: '0badc0de-0' }],
+			['stale', 'delete_entry', { date: DATE, version: '0123456789abcdef', entry: idAt(read(), '06:50') }],
+			['no-page', 'replace_entry', { date: '2026-11-07', version: null, entry: '0badc0de-0', text: 'x' }],
+			['heading', 'replace_entry', { date: DATE, version: v(), entry: idAt(read(), '06:50'), text: 'One.\n\n## 07:00\n\nTwo.' }],
+			['heading', 'replace_entry', { date: DATE, version: v(), entry: idAt(read(), '06:50'), text: '# Not an entry\n\nTwo.' }],
+			['entry-exists', 'replace_entry', { date: DATE, version: v(), entry: idAt(read(), '06:50'), text: '## 13:15\n\nTwo.' }],
+			['rules', 'replace_entry', { date: DATE, version: v(), entry: idAt(read(), '06:50'), text: '```\ncode\n```' }],
 			['entry-exists', 'add_entry', { date: DATE, time: '13:15', text: 'x' }],
 			['entry-exists', 'replace_block', { ...at('06:50', '## 06:50'), text: '## 13:15' }],
 			['heading', 'insert_after', { ...at('06:50', blockAt(read(), 2).text), text: '## 07:00' }],
@@ -381,7 +568,7 @@ describe('refusals', () => {
 		seen.add('failed');
 		assert.deepEqual([...seen].sort(), [
 			'date-heading', 'dates', 'entry-exists', 'failed', 'heading', 'input', 'malformed', 'no-block', 'no-entry',
-			'no-page', 'rules', 'stale', 'too-big', 'tool', 'untimed',
+			'no-page', 'no-writing', 'not-empty', 'rules', 'stale', 'too-big', 'tool', 'untimed',
 		], 'every code is reached (ambiguous has its own test)');
 	});
 
@@ -402,6 +589,11 @@ describe('refusals', () => {
 			['text', 'replace_block', { ...ok, text: '' }],
 			['text', 'replace_block', { ...ok, text: '  \n ' }],
 			['text', 'insert_after', { ...ok, text: 'w'.repeat(20001) }],
+			['text', 'replace_entry', { date: DATE, version: ok.version, entry: ok.entry, text: ' \n ' }],
+			['text', 'replace_entry', { date: DATE, version: ok.version, entry: ok.entry }],
+			['block', 'replace_entry', { ...ok }],
+			['entry', 'delete_entry', { date: DATE, version: ok.version, entry: '06:50' }],
+			['version', 'delete_entry', { date: DATE, entry: ok.entry }],
 			['time', 'add_entry', { date: DATE, time: '24:00', text: 'x' }],
 			['title', 'add_entry', { date: DATE, time: '10:00', title: 'Two\nlines', text: 'x' }],
 			['title', 'add_entry', { date: DATE, time: '10:00', title: 't'.repeat(81), text: 'x' }],
@@ -420,12 +612,14 @@ describe('refusals', () => {
 });
 
 describe('the list', () => {
-	it('lists the five tools, each with a closed object schema, and says the instructions', async (t) => {
+	it('lists the seven tools, the first five as they were, each with a closed object schema, and says the instructions', async (t) => {
 		const { dir, done } = scratch(true);
 		t.after(done);
 		const engine = createEngine({ dir, name: () => 'A bot', warn: () => {}, flags: {} });
 		const listed = engine.tools.list();
-		assert.deepEqual(listed.map((l) => l.name), ['read_days', 'add_entry', 'replace_block', 'delete_block', 'insert_after']);
+		assert.deepEqual(listed.map((l) => l.name), ['read_days', 'add_entry', 'replace_block', 'delete_block', 'insert_after', 'replace_entry', 'delete_entry']);
+		// What may change or remove the person's writing says so (MCP's `destructiveHint`).
+		assert.deepEqual(listed.filter((l) => l.annotations?.destructiveHint).map((l) => l.name), ['replace_block', 'delete_block', 'replace_entry', 'delete_entry']);
 		for (const l of listed) {
 			assert.equal(l.inputSchema.type, 'object');
 			assert.equal(l.inputSchema.additionalProperties, false);
