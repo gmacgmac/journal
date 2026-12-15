@@ -1,10 +1,11 @@
 // The running journal's sheet: days newest first. Today is always on it, as one line with the way to start it when it has
 // no page; every other day is on it only when it has a page (GM, 2026-11-09: no row per empty day), the recent days read
 // at once and the older a batch at a time. Between two days that are not
-// next to each other, a gap marker offers to add a page in them; at the foot, Earlier
+// next to each other, a gap marker offers to add a page in them; over the first day of each month shown, a line names
+// the month; at the foot, Earlier
 // pages while there are more. All of it is laid out from the sections on the sheet, so a day put in or taken out anywhere
 // only needs `layout` again.
-import { addDays, daysBetween } from '../format/index.ts';
+import { addDays, daysBetween, MONTHS } from '../format/index.ts';
 import { dayMonth } from './dates.ts';
 import { icon } from './icons.ts';
 import { el } from './render.ts';
@@ -22,6 +23,14 @@ export function placeSection(sheet: HTMLElement, section: HTMLElement): void {
 	sheet.insertBefore(section, older);
 }
 
+/** `2026-12`, the month `date` is in. */
+const monthOf = (date: string): string => date.slice(0, 7);
+
+/** The line over a month's first day on the sheet: `December 2026`. The year is written here and nowhere else on the page. */
+export function monthLine(date: string): HTMLElement {
+	return el('div', [`${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`], { class: 'month-line', 'data-month': monthOf(date) });
+}
+
 /** The marker between `newer` and `older`, or null when they are next to each other. */
 export function gapMarker(newer: string, older: string): HTMLElement | null {
 	const from = addDays(older, 1);
@@ -37,8 +46,9 @@ export function gapMarker(newer: string, older: string): HTMLElement | null {
 
 /**
  * Lays the sheet out again. A day with no page goes, unless it is today, is being written in, or the person just put it
- * there to write in (`placed`); a gap marker goes between every two days that are not next to each other; and the foot
- * offers Earlier pages while `more`. Answers the dates taken off.
+ * there to write in (`placed`); a gap marker goes between every two days that are not next to each other; a month line
+ * goes over the first day and over each day in another month than the day above it; and the foot offers Earlier pages
+ * while `more`. Answers the dates taken off.
  */
 export function layout(sheet: HTMLElement, opts: { today: string; more: boolean }): string[] {
 	const gone: string[] = [];
@@ -65,6 +75,22 @@ export function layout(sheet: HTMLElement, opts: { today: string; more: boolean 
 		}
 	}
 	for (const m of sheet.querySelectorAll(':scope > .gap-marker')) if (!kept.has(m)) m.remove();
+	// A month line that is already right stays, as a marker does; it stands straight over its day, under any marker.
+	let month = '';
+	for (const s of list) {
+		const date = s.dataset.date!;
+		if (monthOf(date) !== month) {
+			const there = s.previousElementSibling as HTMLElement | null;
+			if (there?.classList.contains('month-line') === true && there.dataset.month === monthOf(date)) kept.add(there);
+			else {
+				const line = monthLine(date);
+				s.before(line);
+				kept.add(line);
+			}
+		}
+		month = monthOf(date);
+	}
+	for (const m of sheet.querySelectorAll(':scope > .month-line')) if (!kept.has(m)) m.remove();
 	const foot = sheet.querySelector(':scope > .feed-end');
 	if (!opts.more) foot?.remove();
 	else if (foot === null) sheet.append(el('div', [el('button', [say('journal.view.more')], { type: 'button', class: 'feed-more' })], { class: 'feed-end' }));

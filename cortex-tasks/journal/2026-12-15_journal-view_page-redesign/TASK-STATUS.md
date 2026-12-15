@@ -2,10 +2,10 @@
 task_name: Page Redesign, Header Controls And Stored Entry Ids
 created: 2026-12-15
 completed:           # Set when ALL tasks reach Completed
-status: planned      # planned | in-progress | completed | deferred
+status: in-progress  # planned | in-progress | completed | deferred
 categories: [journal-view, journal-format, journal-engine, journal-contract, journal-build]
 tracker:             # optional: path#ID[,ID]
-base:                # the commit the set starts from; set by whoever starts it (git rev-parse HEAD)
+base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 ---
 
 # Page Redesign, Header Controls And Stored Entry Ids - Task Status
@@ -42,7 +42,7 @@ base:                # the commit the set starts from; set by whoever starts it 
 
 | # | ID | Wave | Model | Own worktree | Persona | Task | Status | Notes |
 |---|-----|------|-------|--------------|---------|------|--------|-------|
-| 1 | FE_01 | 1 | strong | no | Editorial product designer who codes — the writing leads and the date is a signpost; nothing is a pixel off its line, in any face, size or mode. | [The page: layout, type and faces](./FE_01_page-layout-and-type.md) | Pending | |
+| 1 | FE_01 | 1 | strong | no | Editorial product designer who codes — the writing leads and the date is a signpost; nothing is a pixel off its line, in any face, size or mode. | [The page: layout, type and faces](./FE_01_page-layout-and-type.md) | Completed | Two requests block shipping: the two new licences in the build, and a cog for the options' control (it reads "Settings") |
 | 2 | FE_02 | 2 | strong | no | Interaction designer for writing tools — a control appears where the hand already is, takes no room when idle, and works the same from the keyboard and on a phone. | [Adding and editing in place](./FE_02_adding-and-editing-in-place.md) | Pending | |
 | 3 | FMT_03 | 3 | strong | no | File-format engineer — a person's file stays theirs: readable anywhere, valid without the app, and never rewritten behind their back. | [Stored entry ids](./FMT_03_stored-entry-ids.md) | Pending | |
 | 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Pending | |
@@ -83,6 +83,12 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 
 | Request | From | Need | Routed to | Status |
 |---------|------|------|-----------|--------|
+| FE_01-R1 | FE_01 | `bin/build-plugin.ts` (`shipFonts`), `tests/build.test.ts`, `docs/specification/plugin.md` § The look — ship the two new faces' OFL texts in the built folder; blocking | FE_02 (files granted by the planner) | Open |
+| FE_01-R2 | FE_01 | `src/view/icons.ts`, `src/view/toolbar.ts`, `words/words.json` — a cog icon for the options control in place of the word; blocking | FE_02 | Open |
+| FE_01-R3 | FE_01 | `src/view/css/drag.css` — seat the drag handle in the 22px gutter; the lifted copy in the chosen face | FE_02 | Open |
+| FE_01-R4 | FE_01 | `dev/index.html` — the Serif switch no longer fits; add a 400px width | FE_02 (file granted by the planner) | Open |
+| FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Open |
+| FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Open |
 
 **Status Values**: `Open` | `Done` | `Closed`
 
@@ -91,8 +97,13 @@ VERIFY_01 may run once FE_01 to API_04 are done, and again after FE_05.
 ## Implementation Notes
 
 ### FE_01: The page: layout, type and faces
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed  
+_Notes:_ Gates green (321 tests, `tsc`, the build). Seen on the dev page beside the mock-up: measures agree, and the to-do box is on its line in every face at 14, 15 and 18px. Full notes, requests and open items: the task file.
+- **For FE_02 (the markup you build on).** A day is `section.day > header > h2` (`dayHeading`, `src/view/days.ts`: `.day-rail` with `.day-num` and `.day-wd`, and `.day-line`; the stylesheet shows one), then `.entries`, then `.add-zone`, which is `position: absolute` in the day's lower room (`--journal-day-pad`) and takes none. The line under a day is `.day`'s `border-bottom`. `.gap-marker` (`feed.ts`) already sits on that line. The month is `.month-line` (`monthLine`, `layout`). **Blocks are still one flat list** in `.entries`: a titled heading is a flex row (title, then `.time` by `order`), an untitled one floats right; put a new mark inside `.entry-head` and give it an `order`.
+- **The margin layout is one block**: `&:not([data-dates='over'])` inside `@container journal (min-width: 560px)` (`src/view/css/sheet.css`). Everything outside it is the date-over-the-day layout, which a narrow pane also gets: write a rule there first, then its margin form in that block.
+- **Options**: `createOptions(...).now` (`src/view/options.ts`) is `{ face, date, days }`; the root wears `data-face`, `data-dates`, `data-days`. Compact days: `openEntry` (`days.ts`); a new control inside an entry must not be swallowed by the open-on-press in `journal.ts` (buttons are handled before it only if you return early, as `.drag-handle` does).
+- **Delete's bin** (`.block-bin`) is in the side margin from 808px; under that it sits on the corner, over a time. A mark you add at the line's end meets it there.
+- **Requests** (not mine to change): `bin/build-plugin.ts` licences (blocking), `src/view/icons.ts` cog (blocking), `src/view/css/drag.css` handle seat, `dev/index.html` Serif switch, two doc claims outside my sections.
 
 ---
 

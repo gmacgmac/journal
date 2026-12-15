@@ -68,6 +68,25 @@ describe('Save as PDF', () => {
 		m.view.unmount();
 	});
 
+	it('the element for paper wears the face the page wears, whatever the colours', async () => {
+		const today = localToday();
+		const m = await printable((h) => {
+			h.files.set(today, fileOf(today, '## 08:00 · Morning', 'Words.'));
+			h.host.store.set('options', JSON.stringify({ face: 'literata' }));
+		});
+		await choose(m.root, 'day');
+		assert.equal((m.asks[0]!.content as HTMLElement).getAttribute('data-face'), 'literata');
+		fire(q(m.root, '[data-options]'), 'click');
+		fire(q(m.root, '.options-menu [data-value="bricolage"]'), 'click');
+		fire(q(m.root, '[data-pdf]'), 'click');
+		fire(q(m.root, '[data-look="dark"]'), 'click');
+		fire(q(m.root, '[data-choice="day"]'), 'click');
+		await settle();
+		await settle();
+		assert.deepEqual([m.asks[1]!.look, (m.asks[1]!.content as HTMLElement).getAttribute('data-face')], ['dark', 'bricolage']);
+		m.view.unmount();
+	});
+
 	it('a range saves the days in it that have a page, oldest first', async () => {
 		const today = localToday();
 		const [a, b, c] = [addDays(today, -40), addDays(today, -20), addDays(today, -2)];

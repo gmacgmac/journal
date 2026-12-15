@@ -65,6 +65,35 @@ describe('mount', () => {
 		m.view.unmount();
 	});
 
+	it('a month line stands over the first day and over each day in another month than the day above it; a day alone stands under its own', async () => {
+		const { to } = recent();
+		// Pages far enough back to be in two or three other months, and two of them in one.
+		const older = [addDays(to, -40), addDays(to, -41), addDays(to, -80)];
+		const m = await mounted((h) => { for (const d of older) h.files.set(d, fileOf(d, '## 08:00', 'Then.')); });
+		const laid = () => [...q(m.root, '.sheet').children].filter((c) => !c.classList.contains('gap-marker'))
+			.map((c) => (c.classList.contains('month-line') ? `month ${c.getAttribute('data-month')}` : `day ${c.getAttribute('data-date')}`));
+		const expected: string[] = [];
+		for (const [i, d] of [to, ...older].entries()) {
+			if (i === 0 || d.slice(0, 7) !== [to, ...older][i - 1]!.slice(0, 7)) expected.push(`month ${d.slice(0, 7)}`);
+			expected.push(`day ${d}`);
+		}
+		assert.deepEqual(laid(), expected);
+		assert.ok(expected.filter((e) => e.startsWith('month')).length >= 2, 'the pages span months');
+		// The month and, only here, the year.
+		const first = q(m.root, '.month-line');
+		assert.equal(first.textContent, new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${to}T00:00:00Z`)));
+		// A line that is still right is kept through a relayout, as a gap marker is.
+		m.emit({});
+		await settle();
+		assert.equal(q(m.root, '.month-line'), first, 'the same element');
+		assert.deepEqual(laid(), expected);
+		// In Day, the one day under its month.
+		fire(q(m.root, '.views'), 'click');
+		await settle();
+		assert.deepEqual(laid(), [`month ${to.slice(0, 7)}`, `day ${to}`]);
+		m.view.unmount();
+	});
+
 	it('the view toggle switches to the other view from anywhere on it, and to a view named on it', async () => {
 		const m = await mounted();
 		fire(q(m.root, '.views'), 'click');
@@ -345,7 +374,7 @@ describe('mount', () => {
 		m.view.unmount();
 	});
 
-	it('an entry with no time keeps the margin empty and its title where every title sits', async () => {
+	it('an entry with no time keeps the time’s place empty and hidden, and its title where every title sits', async () => {
 		const { from } = recent();
 		const m = await mounted((h) => h.files.set(from, fileOf(from, '## Morning walk', 'Cold.', '## 10:40 · Sheep', 'Many.')));
 		const [untimed, timed] = [...q(m.root, `.day[data-date="${from}"]`).querySelectorAll('.entry-head')];

@@ -1,36 +1,45 @@
 .journal {
-	/* ─── The open journal ──────────────────────────────────────────────────── */
-	/* The desk, and past the last day only the room the writing bar needs while it is up (161: a fixed room once left an
-	   empty stretch under the last day). */
-	.paper { flex: 1; min-height: 0; overflow: auto; scroll-padding-bottom: calc(var(--journal-bar-h, 0px) + 32px); padding: 32px 24px calc(var(--journal-bar-h, 0px) + var(--journal-end)); background: var(--journal-desk); color: var(--journal-body); font: var(--journal-size)/var(--journal-leading) var(--journal-serif); }
-	/* At least the whole paper high: a page with little on it is still a whole page, room to write. */
-	.sheet {
-		min-width: 0; max-width: var(--journal-sheet-w); min-height: 100%; margin: 0 auto; padding: var(--journal-sheet-pad);
-		background-color: var(--journal-page); border-radius: 4px;
-		box-shadow: 0 1px 2px var(--journal-shadow), 0 14px 36px var(--journal-shadow);
+	/* ─── The page ──────────────────────────────────────────────────────────────
+	   The pane is the page (GM, 2026-12-15): the scroll area is the page's ground and the writing one centred column on
+	   it. Past the last day only `--journal-end`, and the room the writing bar needs while it is up (161: a fixed room
+	   once left an empty stretch under the last day). */
+	.paper { flex: 1; min-height: 0; overflow: auto; scroll-padding-bottom: calc(var(--journal-bar-h, 0px) + 32px); padding: 4px var(--journal-edge) calc(var(--journal-bar-h, 0px) + var(--journal-end)); background: var(--journal-page); color: var(--journal-body); }
+	/* At least the whole pane high: in Day, a day with no page is a blank page to press anywhere on. */
+	.sheet { min-width: 0; max-width: var(--journal-measure); min-height: 100%; margin: 0 auto; }
+
+	/* Where the month changes (`layout`, feed.ts): the month and, only here, the year. */
+	.month-line {
+		margin: 26px 0 0; padding-bottom: 10px; font: 600 calc(11.5px * var(--journal-scale))/1.2 var(--journal-label);
+		letter-spacing: 0.09em; text-transform: uppercase; color: var(--journal-ink-soft); border-bottom: 1px solid var(--journal-rule);
 	}
 
-	.day { position: relative; margin: 0 0 32px; }
-	.day:last-child { margin-bottom: 0; }
-	.day h2 {
-		margin: 0 0 16px; padding-bottom: 8px;
-		font: 600 var(--journal-date-size)/1.2 var(--journal-serif); letter-spacing: 0.005em;
-		color: var(--journal-date-ink); border-bottom: 1px solid var(--journal-rule);
-	}
+	/* ─── A day ─────────────────────────────────────────────────────────────────
+	   Its date, its entries, and a line under it. Written first with the date as one line over the day, which every
+	   width has room for; the date in the margin follows, where it is chosen and there is room. */
+	.day { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; padding: var(--journal-day-pad) 0; border-bottom: 1px solid var(--journal-rule); }
+	.day > header { position: relative; display: flex; align-items: baseline; margin-bottom: 12px; }
+	.day h2 { margin: 0; font: inherit; letter-spacing: normal; }
+	.day-line { display: flex; align-items: baseline; gap: 10px; font: 600 calc(13px * var(--journal-scale))/1.3 var(--journal-label); color: var(--journal-date-ink); }
+	.today-mark { font-size: calc(11px * var(--journal-scale)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--journal-second); }
+	/* The date as a signpost: its number in the date ink, its weekday small under it and centred on it (GM, 2026-12-15).
+	   Spaced capitals carry the spacing after their last letter too; taking it back centres the letters themselves. */
+	.day-rail { display: none; flex-direction: column; align-items: center; gap: 5px; font-family: var(--journal-label); }
+	.day-num { font-size: calc(26px * var(--journal-scale)); font-weight: 600; line-height: 0.95; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--journal-date-ink); }
+	.day-wd { margin-right: -0.08em; font-size: calc(11px * var(--journal-scale)); font-weight: 600; line-height: 1.45; letter-spacing: 0.08em; text-transform: uppercase; color: var(--journal-ink-soft); }
+	.today .day-wd { color: var(--journal-second); }
 	/* Remove this day: at the end of the date line, quiet until the day is pointed at; it takes no room, so nothing moves. */
-	.day > header { position: relative; }
 	.day-remove {
-		position: absolute; right: 0; bottom: 12px; display: inline-flex; align-items: center; gap: 4px;
+		position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 4px;
 		padding: 4px 8px; font: calc(0.8 * var(--journal-rem))/1 var(--journal-font); color: var(--journal-chrome-soft);
 		background: var(--journal-page); border: 0; border-radius: 6px; cursor: pointer; opacity: 0; transition: opacity 120ms, color 120ms;
 	}
 	.day-remove .icon { display: block; }
-	/* Only on the date line, and quiet there: it comes up fully only when pointed at itself. */
+	/* Only on the date, and quiet there: it comes up fully only when pointed at itself. */
 	.day > header:hover .day-remove { opacity: var(--journal-hint); }
 	.day-remove:hover, .day-remove:focus-visible { opacity: 1; }
 	.day-remove:hover { color: var(--journal-warn); background: var(--journal-hover); }
 	.day-remove:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
-	/* With no hover (a phone, a tablet), a tap on the date line shows it (`revealed`, journal.ts), and a tap there again, or
+	/* With no hover (a phone, a tablet), a tap on the date shows it (`revealed`, journal.ts), and a tap there again, or
 	   on another day's, puts it away: on every day at once it was too much (GM, 2026-11-19). A finger's sticky :hover must
 	   not show it either. */
 	@media (hover: none) {
@@ -39,55 +48,69 @@
 		.day.revealed > header .day-remove, .day > header .day-remove:focus-visible { opacity: 1; pointer-events: auto; }
 		.day-remove span { display: none; }
 	}
-	/* Today: named above its date. */
-	.today-mark { display: block; margin-bottom: 4px; font: 600 calc(0.72 * var(--journal-rem))/1.2 var(--journal-font); letter-spacing: 0.08em; text-transform: uppercase; color: var(--journal-second); }
-	/* A day with no page is one line: the date, quiet, and the way to start it at the end of the line. */
-	.day.gap { margin-bottom: 12px; }
-	.day.gap header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-	.day.gap .today-mark { flex-basis: 100%; }
-	.day.gap h2 { flex: 1; margin: 0; padding: 0; border: 0; font-size: var(--journal-rem); font-weight: 400; color: var(--journal-ink-soft); }
-	/* Room under today, as padding, so pointing anywhere above the divider below it is pointing at today. */
-	.day.gap.today { margin-bottom: 0; padding-bottom: 36px; }
-	.day.gap.today h2 { font-size: var(--journal-date-size); font-weight: 600; color: var(--journal-date-ink); }
-	.sheet[data-view='day']:has(> .day.gap:not(.drafting)) { cursor: text; }
-	/* Alone in Day, or being started: a day with no page wears the full date heading. */
-	.sheet[data-view='day'] .day.gap h2, .day.gap.drafting h2 {
-		padding-bottom: 8px; border-bottom: 1px solid var(--journal-rule);
-		font-size: var(--journal-date-size); font-weight: 600; color: var(--journal-date-ink);
+
+	/* THE DATE IN THE MARGIN (`data-dates`, options.ts): the day is two columns, the date in the first and everything
+	   else following the second by itself. A pane under 560px has no room for a margin and keeps the line, whatever is
+	   chosen. The date stays in sight while its day scrolls by. */
+	&:not([data-dates='over']) {
+		@container journal (min-width: 560px) {
+			.day { grid-template-columns: var(--journal-rail) minmax(0, 1fr); column-gap: var(--journal-rail-gap); }
+			.day > header, .day.gap.drafting > header { position: sticky; top: 14px; display: block; margin: 0; }
+			/* A broken day's note sits over its entries, both beside the date. */
+			.day.broken > header { grid-row: span 2; }
+			.day-line { display: none; }
+			.day-rail { display: flex; }
+			/* Under the weekday, as its icon alone: the margin has no room for its words. */
+			.day-remove { right: auto; left: 50%; top: 100%; margin-top: 4px; transform: translateX(-50%); padding: 4px; }
+			.day-remove span { display: none; }
+			/* A day with no page is still one line: the way to start it stands where its writing will. */
+			.day.gap:not(.drafting) > header { position: static; grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+			.day.gap .add-entry { justify-self: start; margin-left: -8px; }
+			.add-zone { left: calc(var(--journal-rail) + var(--journal-rail-gap) - 8px); }
+		}
 	}
+
+	/* A day with no page is one line: the date, quiet, and the way to start it at the end of the line. */
+	.day.gap > header { margin-bottom: 0; }
+	.day.gap :is(.day-line, .day-num) { color: var(--journal-ink-soft); }
+	.day.gap .add-entry { margin: 0 0 0 auto; opacity: 0; }
+	.sheet[data-view='day']:has(> .day.gap:not(.drafting)) { cursor: text; }
+	/* Today, a day alone in Day, or one being started: its date in the date ink, as a day with a page wears it. */
+	:is(.day.gap.today, .sheet[data-view='day'] .day.gap, .day.gap.drafting) :is(.day-line, .day-num) { color: var(--journal-date-ink); }
 	/* Start today's page: unseen until the day's place is pointed at, then faint, full only when pointed at itself, as
 	   every control that shows on hover is. Alone in Day, the page is the place, so it is always faintly there. */
-	.day.gap .add-entry { margin: 0; opacity: 0; }
 	.day.gap:hover .add-entry, .day.gap:focus-within .add-entry, .sheet[data-view='day'] .day.gap .add-entry { opacity: var(--journal-faint); }
 	.day.gap .add-entry:hover, .day.gap .add-entry:focus-visible { opacity: 1; }
 	@media (hover: none) { .day.gap .add-entry { opacity: var(--journal-hint); } }
 	.day.gap.drafting .add-entry { display: none; }
-	.day.gap.drafting { margin-bottom: 44px; }
-	.day.gap.drafting .entries { margin-top: 12px; }
+	.day.gap.drafting > header { margin-bottom: 12px; }
 
-	/* Between two days that are not next to each other: how many days lie between, and a page to add in them. */
+	/* Between two days that are not next to each other: a page to add in them. It sits on the line under the day above
+	   and takes no room. Quiet until pointed at (GM, 2026-11-19): a faint plus; its words fade in on hover, already in
+	   their place, so nothing moves. Its strengths are mixed into its colour, not set as opacity, so its ground stays
+	   whole: the line stops for what shows and runs on under what is unseen. Always shown for a keyboard or a finger. */
 	.gap-marker {
-		display: flex; align-items: center; gap: 12px; margin: -12px 0 32px;
-		font: calc(0.8 * var(--journal-rem))/1.3 var(--journal-font); color: var(--journal-chrome-soft);
+		position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; height: 24px; margin: -12.5px 0 -11.5px;
+		font: calc(0.8 * var(--journal-rem))/1.3 var(--journal-font);
 	}
-	.gap-marker::before, .gap-marker::after { content: ''; flex: 1; border-top: 1px dashed var(--journal-rule); }
 	.gap-add {
-		display: inline-flex; align-items: center; gap: 4px;
-		padding: 2px 8px; font: inherit; color: var(--journal-chrome-soft); background: none; border: 0; border-radius: 6px; cursor: pointer;
+		display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer;
+		color: color-mix(in oklab, var(--journal-chrome-soft) calc(var(--journal-faint) * 100%), var(--journal-page)); transition: color 120ms;
 	}
-	.gap-add:hover { color: var(--journal-chrome-ink); background: var(--journal-hover); }
-	.gap-add:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
-	/* Quiet until pointed at (GM, 2026-11-19): a faint line and a faint plus; its words fade in on hover, already in their
-	   place, so nothing moves. Always shown for a keyboard or a finger. */
-	.gap-marker::before, .gap-marker::after { opacity: 0.4; transition: opacity 120ms; }
-	.gap-add .icon { opacity: var(--journal-faint); transition: opacity 120ms; }
+	.gap-add .icon { border-radius: 50%; background: var(--journal-page); box-shadow: 0 0 0 4px var(--journal-page); }
 	.gap-label { opacity: 0; transition: opacity 120ms; }
-	.gap-marker:hover .icon, .gap-marker:hover .gap-label { opacity: var(--journal-hint); }
-	.gap-add:hover .icon, .gap-add:hover .gap-label, .gap-add:focus-visible .icon, .gap-add:focus-visible .gap-label { opacity: 1; }
-	@media (hover: none) { .gap-label, .gap-add .icon { opacity: 1; } }
+	.gap-marker:hover .gap-add { color: color-mix(in oklab, var(--journal-chrome-soft) calc(var(--journal-hint) * 100%), var(--journal-page)); background: var(--journal-page); }
+	.gap-marker:hover .gap-label, .gap-add:focus-visible .gap-label { opacity: 1; }
+	.gap-add:focus-visible { color: var(--journal-chrome-ink); background: var(--journal-page); outline: 2px solid var(--journal-ring); outline-offset: 1px; }
+	.gap-marker .gap-add:hover { color: var(--journal-chrome-ink); background: var(--journal-hover); }
+	.gap-add:hover .icon { background: none; box-shadow: none; }
+	@media (hover: none) {
+		.gap-add { color: var(--journal-chrome-soft); background: var(--journal-page); }
+		.gap-label { opacity: 1; }
+	}
 
 	/* The foot of the running journal, while older pages are left to read. */
-	.feed-end { display: flex; justify-content: center; padding-top: 8px; }
+	.feed-end { display: flex; justify-content: center; padding-top: 24px; }
 	.feed-more {
 		padding: 6px 14px; font: calc(0.85 * var(--journal-rem)) var(--journal-font); color: var(--journal-chrome-soft);
 		background: none; border: 1px solid var(--journal-rule); border-radius: 999px; cursor: pointer;
@@ -103,40 +126,65 @@
 	.day.broken .block { cursor: default; }
 	.day.broken .block:hover { background: none; }
 
-	/* Times in the margin; writing in the measure beside them. Blocks stay one flat
-	   list so a live update never has to regroup them. */
-	/* Each time is centred on its entry's first line, whatever their sizes: rows start together, and a time's line is as
-	   tall as that first line (`--journal-line`, a title's 1.1 times it), so both sit in the middle of the same height. */
-	.entries { display: grid; grid-template-columns: var(--journal-time-w) minmax(0, 42em); column-gap: var(--journal-gutter); align-items: start; }
-	.block { grid-column: 2; margin: 0 -8px 0.7em; padding: 1px 8px; border-radius: 4px; cursor: text; }
+	/* ─── Entries ───────────────────────────────────────────────────────────────
+	   One left edge: an entry's title, then its writing. Blocks stay one flat list, so a live update never has to
+	   regroup them, and the rhythm is all margins: more room between entries (`--journal-entry-gap`) than inside one,
+	   and a title close over its writing. Each gap is less the 1px of padding the two blocks either side of it carry. */
+	.entries { display: flow-root; min-width: 0; font: var(--journal-size)/var(--journal-leading) var(--journal-face); }
+	.block { margin: 0 -8px; padding: 1px 8px; border-radius: 4px; cursor: text; }
 	.block:hover { background: var(--journal-hover); }
 	.block:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
-	.block.entry-head { grid-column: 1; margin: 0; padding: 1px 0; text-align: left; }
-	.block.entry-head.has-title {
-		grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start;
-		margin-bottom: 0.15em; text-align: left;
-	}
-	/* The rhythm: more room between entries than inside one, and a title close over its writing. */
-	.entry-head:not(:first-child), .entry-head:not(.has-title):not(:first-child) + .block { margin-top: 1.45em; }
-	/* A time is a note in the margin: the interface's face, small and quiet, on its entry's first line. */
-	/* Weight 500 (GM, 2026-11-23): small coloured figures at 400 read thin on light paper. */
-	.time { display: block; color: var(--journal-second); font: 500 calc(0.82 * var(--journal-rem))/var(--journal-line) var(--journal-font); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
-	.has-title .time { justify-self: start; text-align: left; line-height: calc(1.1 * var(--journal-line)); }
-	/* An entry with no time: the margin stays empty, and its title sits where every title sits. */
+	.block + .block { margin-top: calc(0.55em - 2px); }
+	/* A heading clears the time of an entry above that has no writing to run round it (below). Its own box is its
+	   words', so the handle to move it keeps its seat in the gutter (drag.css); the field it shows when pointed at or
+	   focused is drawn behind it, as far past the words as a block of writing's is, so the two fields share their edges. */
+	.block.entry-head { clear: both; isolation: isolate; margin: 0; padding: 1px 0; }
+	.entry-head.has-title:hover { background: none; }
+	.entry-head.has-title:focus-visible { outline: none; }
+	.entry-head.has-title:is(:hover, :focus-visible)::before { content: ''; position: absolute; inset: 0 -8px; z-index: -1; border-radius: 4px; }
+	.entry-head.has-title:hover::before { background: var(--journal-hover); }
+	.entry-head.has-title:focus-visible::before { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
+	:is(.dragging, .day.broken) .entry-head.has-title:hover::before, .entry-head.editing::before { background: none; }
+	.entry-head.has-title + .block { margin-top: calc(0.2em - 2px); }
+	.entries > .entry-head:not(:first-child) { margin-top: calc(var(--journal-entry-gap) - 2px); }
+	/* A title, and its entry's time at the end of the title's line, on the title's baseline. The title takes the whole
+	   line, so that open for writing its field is the line. */
+	.entry-head.has-title { display: flex; align-items: baseline; gap: 16px; }
+	.title { flex: 1; min-width: 0; font-family: var(--journal-title-face); font-size: calc(var(--journal-title-scale) * 1em); font-weight: 600; color: var(--journal-ink); text-wrap: balance; }
+	/* A time is a note at the line's end: small, in the labels' face and the second colour. Weight 500 (GM, 2026-11-23):
+	   small coloured figures at 400 read thin on light paper. */
+	.time { order: 1; flex: none; font: 500 calc(12px * var(--journal-scale))/1.4 var(--journal-label); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; color: var(--journal-second); }
 	.time[hidden] { display: none; }
-	.block.entry-head.has-title .title { grid-column: 2; }
-	/* An entry's title: upright, set a little larger and in the full ink; italics stay for quotes and emphasis. */
-	.title { font-size: 1.1em; font-weight: 600; letter-spacing: 0.003em; color: var(--journal-ink); }
-	.block > :is(p, ul, ol, blockquote, pre, table) { margin: 0; }
-	.block ul, .block ol { padding-left: 1.3em; }
+	/* An entry with no title: its time floats at the end of its writing's first line and is centred on that line by the
+	   line's own height (`1lh`, and the block's 1px over and under), so the writing keeps the one left edge and runs
+	   round it. The room under it is for an entry that is a time alone: the next heading clears it by that much, which
+	   is no more than the heading keeps over itself anyway, so one line of writing beside the time moves nothing. */
+	.entry-head:not(.has-title) { float: right; display: flex; align-items: center; height: calc(1lh + 2px); margin: 0 -4px calc(var(--journal-entry-gap) - 2px) 12px; padding: 1px 4px; }
+	.entry-head:not(.has-title):last-child { margin-bottom: 0; }
+	.entry-head:not(.has-title) + .block:not(.entry-head) { margin-top: 0; }
+	.entries > .entry-head:not(.has-title):not(:first-child) + .block:not(.entry-head) { margin-top: calc(var(--journal-entry-gap) - 2px); }
+	.block :is(p, ul, ol, blockquote, pre, table) { margin: 0; }
+	/* Inside a quote or a list item, as between an entry's blocks. */
+	.block :is(blockquote, li) > :is(p, ul, ol, blockquote, pre) + :is(p, ul, ol, blockquote, pre) { margin-top: 0.55em; }
+	.block ul, .block ol { padding-left: 1.2em; }
 	/* A list belongs to the page: its bullets small, in the second colour. */
 	.block li::marker { color: var(--journal-second); font-size: 0.8em; }
-	.block li + li { margin-top: 0.15em; }
 	/* A quote is marked by its bar, and set upright: italics on the page are only the writer's own emphasis, so the bar's
 	   Italic does what it shows: a quote the page set italic could not be made upright (GM, 2026-11-19). */
-	.block blockquote { margin: 0; padding-left: 14px; border-left: 2px solid var(--journal-quote); }
+	.block blockquote { padding-left: 14px; border-left: 2px solid var(--journal-quote); }
 	.block a { color: var(--journal-link); text-decoration-thickness: 1px; text-underline-offset: 2px; }
 	.block code, .block pre { font: 0.88em/1.5 var(--journal-mono); }
 	.block.fresh { animation: journal-fresh 2.4s ease-out; }
 	@media (prefers-reduced-motion: reduce) { .block.fresh, .day.fresh { animation: none; } }
+
+	/* COMPACT DAYS (`data-days`, options.ts): an entry that is not open shows its heading and the first two lines of its
+	   first block, and a press opens it (`openEntry`, days.ts). What is put away keeps its place in the list, at no
+	   height, so the entries' boxes stay true for a drag. Writing under way is never put away, and a page that breaks
+	   the rules is shown whole, as it is. */
+	&[data-days='compact'] :not(.broken) > .entries {
+		> .entry-head:not(.open), > .entry-head ~ .block:not(.entry-head, .open, .draft, .editing) { cursor: pointer; }
+		> .entry-head + .block:not(.entry-head, .open, .draft, .editing) > :first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+		> .entry-head + .block:not(.entry-head, .open, .draft, .editing) > :not(:first-child),
+		> .entry-head ~ .block:not(.entry-head) + .block:not(.entry-head, .open, .draft, .editing) { visibility: hidden; height: 0; margin: 0; padding: 0; overflow: hidden; }
+	}
 }

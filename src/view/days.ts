@@ -4,11 +4,12 @@
 // whose block changed stays (marked stale), and a draft stays where it was put.
 // A day whose file breaks the rules (spec § The data) is drawn as it is, read only, with its problems over it: no block
 // opens, no box ticks, and no entry is added, since the engine refuses every write to it.
-import { entryOf, hasWriting, localToday } from '../format/index.ts';
+import { entryOf, hasWriting, localToday, WEEKDAYS } from '../format/index.ts';
 import type { Block, Day } from './wire.ts';
+import { shortDate } from './dates.ts';
 import { icon } from './icons.ts';
 import { el, parseMarkdown, renderMarkdown } from './render.ts';
-import { isEditing, type BlockNode } from './session.ts';
+import { entryHeadOf, isEditing, type BlockNode } from './session.ts';
 import { say } from './words.ts';
 
 /** Whether a day's file breaks the rules, so the page shows it read only. */
@@ -64,13 +65,28 @@ export function blockElement(date: string, b: Block, hintId: string): BlockNode 
 	return node;
 }
 
+/**
+ * A day's date, drawn both ways it can stand, the stylesheet showing one (`data-dates`, sheet.css): in the margin, the
+ * day's number over its weekday; over the day, one line (`Mon 14 Dec`). Today's weekday reads Today in the margin, and
+ * Today follows the line. The heading's name, for a reader of the page, is the whole date either way.
+ */
+function dayHeading(day: Day, isToday: boolean): HTMLElement {
+	const weekday = WEEKDAYS[new Date(`${day.date}T00:00:00Z`).getUTCDay()]!.slice(0, 3);
+	const today = say('journal.view.today');
+	const rail = el('span', [
+		el('span', [String(Number(day.date.slice(8)))], { class: 'day-num' }),
+		el('span', [isToday ? today : weekday], { class: 'day-wd' }),
+	], { class: 'day-rail', 'aria-hidden': 'true' });
+	const line = el('span', isToday ? [shortDate(day.date), el('span', [today], { class: 'today-mark' })] : [shortDate(day.date)], {
+		class: 'day-line', 'aria-hidden': 'true',
+	});
+	return el('h2', [rail, line], { 'aria-label': isToday ? say('journal.view.day.todayTitle', { date: day.title }) : day.title });
+}
+
 export function daySection(day: Day, hintId: string, today = localToday()): HTMLElement {
-	const head = el('header', [el('h2', [day.title])]);
+	const head = el('header', [dayHeading(day, day.date === today)]);
 	const section = el('section', [head], { class: 'day', 'data-date': day.date });
-	if (day.date === today) {
-		section.classList.add('today');
-		head.prepend(el('span', [say('journal.view.today')], { class: 'today-mark' }));
-	}
+	if (day.date === today) section.classList.add('today');
 	const start = day.date === today ? 'journal.view.day.startToday' : 'journal.view.day.start';
 	const add = el('button', [say(start)], { type: 'button', class: 'add-entry', 'data-timed': 'false' });
 	if (isBroken(day)) {
@@ -78,7 +94,7 @@ export function daySection(day: Day, hintId: string, today = localToday()): HTML
 		const problems = el('ul', day.problems.map((p) => el('li', [p])));
 		section.append(el('div', [el('p', [say('journal.view.day.broken')]), problems], { class: 'problems', role: 'note' }));
 		section.append(el('div', [], { class: 'entries' }));
-		patchDay(day, section, false, hintId);
+		place(day, section, null, hintId);
 		return section;
 	}
 	if (!hasPage(day)) {
@@ -87,14 +103,38 @@ export function daySection(day: Day, hintId: string, today = localToday()): HTML
 		head.append(add);
 		return section;
 	}
-	// Remove this day: at the end of the date line, shown only while that line is pointed at; it moves nothing (GM, 2026-11-19).
+	// Remove this day: by the date, shown only while the date is pointed at; it moves nothing (GM, 2026-11-19).
 	head.append(el('button', [icon('trash'), el('span', [say('journal.view.day.remove')])], {
 		type: 'button', class: 'day-remove', 'aria-label': say('journal.view.day.removeLabel', { date: day.title }),
 	}));
 	section.append(el('div', [], { class: 'entries' }), addZone());
-	// A first drawing is not a change, so nothing is marked fresh.
-	patchDay(day, section, false, hintId);
+	// A first drawing is not a change, so nothing is marked.
+	place(day, section, null, hintId);
 	return section;
+}
+
+/**
+ * Compact days (`options.ts`): opens the entry `node` is in, when it is closed, and says whether it did. An open entry's
+ * heading and blocks wear `open`, which the compact rules read (sheet.css); with days open the mark changes nothing.
+ * HOW A PRESS TO OPEN DIFFERS FROM A PRESS TO WRITE: on a closed entry a press, or Enter, only opens it and writes
+ * nothing, so reading never starts an editor by accident; once open, a press writes there as it does everywhere else.
+ * A box in the two lines shown still ticks, and a link still opens. Nothing closes an entry again.
+ */
+export function openEntry(node: BlockNode): boolean {
+	const head = entryHeadOf(node);
+	if (head === null || head.classList.contains('open')) return false;
+	head.classList.add('open');
+	markOpen(head.parentElement!);
+	return true;
+}
+
+/** Each block wears its entry's `open`, read from the heading above it: a block that joins an open entry is open. */
+function markOpen(entries: Element): void {
+	let open = false;
+	for (const node of entries.children) {
+		if (node.classList.contains('entry-head')) open = node.classList.contains('open');
+		else node.classList.toggle('open', open);
+	}
 }
 
 /**
@@ -131,16 +171,24 @@ export type PatchStats =
 
 /**
  * Bring one day's elements in line with `day`, touching only what changed.
- * `fresh` marks new blocks for a moment: for the bot's changes, not the person's own.
+ * `fresh` marks new blocks for a moment: for the bot's changes, not the person's own. An entry the person's own change
+ * put on the page is open instead, so what they have just written is not put away under compact days.
  */
 export function patchDay(day: Day, section: Element | null, fresh: boolean, hintId: string): PatchStats | null {
+	return place(day, section, fresh ? 'fresh' : 'open', hintId);
+}
+
+/** `patchDay`, and a day's first drawing (`mark` null: a drawing is not a change, so nothing is marked). */
+function place(day: Day, section: Element | null, mark: 'fresh' | 'open' | null, hintId: string): PatchStats | null {
 	if (section === null) return null;
 	// A page that appeared or went, or started or stopped breaking the rules, is drawn anew.
 	if (section.classList.contains('gap') === hasPage(day) || section.classList.contains('broken') !== isBroken(day)) {
-		const fresh = daySection(day, hintId);
+		const drawn = daySection(day, hintId);
 		// A day the person removed here stays on the sheet as one with no page, so Undo's patch finds it.
-		if (section.classList.contains('placed')) fresh.classList.add('placed');
-		section.replaceWith(fresh);
+		if (section.classList.contains('placed')) drawn.classList.add('placed');
+		// A page the person's own change brought (their first entry on it, or an Undo): its entries are open.
+		if (mark === 'open') for (const head of drawn.querySelectorAll<BlockNode>('.entry-head')) openEntry(head);
+		section.replaceWith(drawn);
 		return { date: day.date, replacedDay: true };
 	}
 	// Still no page: a gap has nothing to patch.
@@ -165,7 +213,7 @@ export function patchDay(day: Day, section: Element | null, fresh: boolean, hint
 		let node = old.get(b.key);
 		if (node === undefined) {
 			node = blockElement(day.date, b, hintId);
-			if (fresh) node.classList.add('fresh');
+			if (mark === 'fresh' || (mark === 'open' && node.classList.contains('entry-head'))) node.classList.add(mark);
 			stats.added += 1;
 		} else {
 			old.delete(b.key);
@@ -183,6 +231,7 @@ export function patchDay(day: Day, section: Element | null, fresh: boolean, hint
 	// Writing a new entry hides Add an entry; once that entry is saved or gone, it is back. Read from the page, since a
 	// save patches the day without the draft knowing (GM, 2026-11-19).
 	section.classList.toggle('drafting', section.querySelector('.entry-draft') !== null);
+	markOpen(body);
 	if (isBroken(day)) readOnly(section);
 	return stats;
 }

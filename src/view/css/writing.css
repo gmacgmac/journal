@@ -4,7 +4,7 @@
 	   ring is an outline and the field is a background, so not a line moves. */
 	.block.editing, .block.editing:hover { cursor: text; background: var(--journal-field); outline: 2px solid var(--journal-focus); outline-offset: 1px; }
 	[contenteditable='true'] { outline: none; caret-color: var(--journal-focus); }
-	.block > p + p, .block > p + :is(ul, ol, blockquote), .block > :is(ul, ol, blockquote) + * { margin-top: 0.7em; }
+	.block > p + p, .block > p + :is(ul, ol, blockquote), .block > :is(ul, ol, blockquote) + * { margin-top: 0.55em; }
 	.block.stale { outline-color: var(--journal-warn); }
 	.busy { opacity: 0.6; pointer-events: none; }
 	/* The prompt, while the writing it sits in is empty (`markBlank`, editor.ts). */
@@ -13,30 +13,41 @@
 	[data-placeholder][data-blank] { position: relative; }
 	[data-placeholder][data-blank]::before {
 		content: attr(data-placeholder); position: absolute; left: 0; top: 0; white-space: nowrap;
-		color: var(--journal-chrome-soft); opacity: 0.55; font-style: italic; pointer-events: none;
+		color: var(--journal-chrome-soft); opacity: 0.55; pointer-events: none;
 	}
 
-	/* An entry heading edits its time and title where they stand: the time keeps the margin. */
+	/* An entry heading edits its time and title where they stand: each is its own field, which reaches past its words
+	   (the title's as far as a block of writing's does) without moving them. */
 	.block.entry-head.editing { background: none; outline: none; }
 	.entry-head.editing :is(.time, .title), .entry-draft .time { border-radius: 3px; background: var(--journal-field); box-shadow: 0 0 0 1px var(--journal-field-line); }
+	.entry-head.editing .title { margin-inline: -8px; padding-inline: 8px; }
+	.entry-head.editing .time { margin-inline: -4px; padding-inline: 4px; }
 	.entry-head.editing [contenteditable]:focus, .entry-draft .time:focus { box-shadow: 0 0 0 2px var(--journal-focus); }
-	.entry-draft { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 1.1em 0 0.7em; padding: 0; }
+	/* A new entry (`entryDraft`, drafts.ts): its writing, and its title once it has one, inside the entry's one ring; its
+	   time floats at the end of their first line, as the time of an entry with no title does, and is as tall as that
+	   line so it centres on it. */
+	.block.entry-draft { clear: both; margin: calc(var(--journal-entry-gap) - 2px) 0 0; padding: 0; }
+	.block.entry-draft:first-child { margin-top: 0; }
 	.block.entry-draft.editing { background: none; outline: none; }
-	.entry-draft .time { grid-column: 1; align-self: start; justify-self: start; padding: 0 2px; margin-left: -2px; }
-	.entry-column { grid-column: 2; margin: 0 -8px; padding: 1px 8px; border-radius: 4px; background: var(--journal-field); outline: 2px solid var(--journal-focus); outline-offset: 1px; }
+	.entry-draft .time { float: right; margin: 1px -4px 0 12px; padding: 0 4px; line-height: var(--journal-line); }
+	.entry-draft:has(.title) .time { line-height: calc(var(--journal-title-scale) * var(--journal-line)); }
+	.entry-column { margin: 0 -8px; padding: 1px 8px; border-radius: 4px; background: var(--journal-field); outline: 2px solid var(--journal-focus); outline-offset: 1px; }
 	/* A new entry's title is written inside the entry's one ring, set as a title is, with no box of its own. */
-	.entry-column .title { display: block; margin-bottom: 0.15em; }
-	.title[data-placeholder][data-blank]::before { font-style: normal; }
+	.entry-column .title { display: block; margin-bottom: 0.2em; }
 	.entry-body > * { margin: 0; }
-	.entry-body > * + * { margin-top: 0.7em; }
+	.entry-body > * + * { margin-top: 0.55em; }
 
-	/* To-dos: the box hangs where a bullet would; a done item goes quiet. */
-	.block li.task { list-style: none; }
+	/* To-dos: the box stands at the writing's left edge, its words beside it; a done item goes quiet. */
+	.block li.task { list-style: none; margin-left: 0.3em; }
 	/* Drawn, not native (GM, 2026-11-23): a native box picks its own tick colour, dark on a light fill; drawn, the tick is
-	   always the on-fill ink on the second colour's fill. Its edge is the soft ink over the page, so an empty box is seen. */
+	   always the on-fill ink on the second colour's fill. Its edge is the soft ink over the page, so an empty box is seen.
+	   THE BOX IS CENTRED ON ITS FIRST LINE BY THE LINE'S OWN HEIGHT (GM, 2026-12-15: box and words must line up): it takes
+	   the item's font, so `1em` is the words' size and `1lh` their line, and it floats from the line's top by half of what
+	   the line has over the box. No nudge by eye: this holds in every face, at every size. Floated into the item's left
+	   room, it takes none from the words, and a second line starts under the first. */
 	input.todo {
-		appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; width: 1em; height: 1em;
-		margin: 0 0.45em 0 -1.35em; vertical-align: -0.12em; border: 1.5px solid color-mix(in oklab, var(--journal-ink-soft) 55%, var(--journal-page));
+		appearance: none; float: left; display: grid; place-content: center; box-sizing: border-box; width: 1em; height: 1em;
+		margin: calc((1lh - 1em) / 2) 0 0 -1.5em; font: inherit; border: 1.5px solid color-mix(in oklab, var(--journal-ink-soft) 55%, var(--journal-page));
 		border-radius: 3px; background: var(--journal-page); cursor: pointer;
 	}
 	input.todo:checked { border-color: var(--journal-tick); background: var(--journal-tick); }
@@ -45,12 +56,11 @@
 	input.todo:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 2px; }
 	li.task:has(> input.todo:checked) { color: var(--journal-ink-soft); }
 
-	/* Add an entry, at the foot of a day (`addZone`, days.ts): the room under the last entry, down into the space before
-	   the next day, so it is easy to reach. A faint + while the day is pointed at; + Entry and Timed entry once the pointer
-	   is in that room, both equally faint; each full only when pointed at itself. Its words start where an entry's writing starts. */
-	.add-zone {
-		display: flex; align-items: center; gap: 2px; margin: 0 0 -24px; padding: 6px 0 22px calc(var(--journal-time-w) + var(--journal-gutter) - 8px);
-	}
+	/* Add an entry, at the foot of a day (`addZone`, days.ts): the room under the last entry, down to the line under the
+	   day, and no room of its own. A faint + while the day is pointed at; + Entry and Timed entry once the pointer is in
+	   that room, both equally faint; each full only when pointed at itself. Its words start where an entry's writing
+	   starts: at the left edge here, and past the date's margin where there is one (sheet.css). */
+	.add-zone { position: absolute; left: -8px; right: 0; bottom: 0; height: var(--journal-day-pad); display: flex; align-items: center; gap: 2px; }
 	.add-entry {
 		display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
 		font: calc(0.85 * var(--journal-rem))/1.2 var(--journal-font); color: var(--journal-chrome-soft); background: none; border: 0; border-radius: 6px; cursor: pointer;

@@ -55,7 +55,8 @@ function dress(): void {
 	pane.style.setProperty('--host-color-scheme', mode);
 	pane.style.setProperty('--host-font', "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif");
 	pane.style.setProperty('--host-font-mono', "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace");
-	// The page's serif, to compare faces: set on the Journal's own root, where `--journal-serif` is declared.
+	// A serif to compare with Literata: set on the Journal's own root, where `--journal-serif` (Literata's stack) is
+	// declared. It shows only while Literata is the font chosen in the Journal's own settings.
 	const serif = $<HTMLSelectElement>('select[name=serif]').value;
 	if (serif === '') root.style.removeProperty('--journal-serif');
 	else root.style.setProperty('--journal-serif', serif);

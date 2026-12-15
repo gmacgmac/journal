@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { installDom } from './fake-dom.ts';
 import type { Block, Day } from '../../src/view/wire.ts';
-import { blockElement, daySection, patchDay } from '../../src/view/days.ts';
+import { blockElement, daySection, openEntry, patchDay } from '../../src/view/days.ts';
 import type { BlockNode } from '../../src/view/session.ts';
 
 const HINT = 'hint-a';
@@ -162,5 +162,68 @@ describe('the drag handle (GM, 2026-11-19)', () => {
 		const section = daySection(dayOf('2026-10-01', ['# D', '## 08:00 · Timed', 'One.', '## Untimed', 'Two.']), HINT);
 		const heads = [...section.querySelectorAll('.entry-head')];
 		assert.deepEqual(heads.map((h) => h.querySelector('.drag-handle') !== null), [false, true]);
+	});
+});
+
+describe('a day’s date (GM, 2026-12-15)', () => {
+	before(installDom);
+
+	it('is drawn both ways, in the margin and as one line, and named in full for a reader of the page', () => {
+		const s = daySection(dayOf('2026-12-05', ['# Saturday 5 December 2026', '## 08:00', 'One.']), HINT, '2026-12-15');
+		const h2 = s.querySelector('header h2')!;
+		assert.equal(h2.getAttribute('aria-label'), 'Saturday 5 December 2026');
+		assert.equal(h2.querySelector('.day-rail .day-num')!.textContent, '5');
+		assert.equal(h2.querySelector('.day-rail .day-wd')!.textContent, 'Sat');
+		assert.equal(h2.querySelector('.day-line')!.textContent, 'Sat 5 Dec');
+		// The two drawings are for the eye: a reader hears the heading's name once.
+		assert.deepEqual([...h2.children].map((c) => c.getAttribute('aria-hidden')), ['true', 'true']);
+		assert.equal(s.querySelector('.today-mark'), null);
+	});
+
+	it('today’s weekday reads Today in the margin, Today follows its line, and its name says so', () => {
+		const s = daySection(dayOf('2026-12-15', ['# Tuesday 15 December 2026', '## 08:00', 'One.']), HINT, '2026-12-15');
+		assert.ok(s.classList.contains('today'));
+		assert.equal(s.querySelector('.day-wd')!.textContent, 'Today');
+		assert.equal(s.querySelector('.day-line .today-mark')!.textContent, 'Today');
+		assert.equal(s.querySelector('h2')!.getAttribute('aria-label'), 'Today, Tuesday 15 December 2026');
+	});
+});
+
+describe('compact days: which entries are open (GM, 2026-12-15)', () => {
+	before(installDom);
+	const open = (section: Element) => [...section.querySelectorAll('.block.open')].map((n) => (n as BlockNode).dataset.key);
+
+	it('a first drawing opens nothing; an entry the person’s own change adds is open with its blocks; the bot’s is not', () => {
+		const date = '2026-10-01';
+		const section = daySection(dayOf(date, ['# D', '## 08:00', 'One.']), HINT);
+		assert.deepEqual(open(section), []);
+		patchDay(dayOf(date, ['# D', '## 08:00', 'One.', '## 09:00 · Mine', 'Two.']), section, false, HINT);
+		assert.deepEqual(open(section), ['k:## 09:00 · Mine', 'k:Two.']);
+		patchDay(dayOf(date, ['# D', '## 08:00', 'One.', '## 09:00 · Mine', 'Two.', '## 10:00 · Theirs', 'Three.']), section, true, HINT);
+		assert.deepEqual(open(section), ['k:## 09:00 · Mine', 'k:Two.']);
+		assert.ok(section.querySelector('.block[data-key="k:Three."]')!.classList.contains('fresh'));
+	});
+
+	it('openEntry opens a closed entry from any of its blocks, once; a block that joins an open entry is open', () => {
+		const date = '2026-10-01';
+		const texts = ['# D', '## 08:00 · A', 'One.', 'Two.', '## 09:00 · B', 'Three.'];
+		const section = daySection(dayOf(date, texts), HINT);
+		const two = section.querySelector('.block[data-key="k:Two."]') as BlockNode;
+		assert.equal(openEntry(two), true);
+		assert.deepEqual(open(section), ['k:## 08:00 · A', 'k:One.', 'k:Two.']);
+		assert.equal(openEntry(two), false, 'already open: the press is to write');
+		patchDay(dayOf(date, [...texts.slice(0, 4), 'More.', ...texts.slice(4)]), section, true, HINT);
+		assert.deepEqual(open(section), ['k:## 08:00 · A', 'k:One.', 'k:Two.', 'k:More.']);
+	});
+
+	it('a page the person’s own change brings is drawn with its entries open; one the bot brings is not', () => {
+		const date = '2026-10-03';
+		const none = { date, title: 'Saturday', exists: false, version: null, blocks: [], problems: [] };
+		for (const [fresh, opened] of [[false, ['k:## 09:00', 'k:One.']], [true, []]] as const) {
+			const page = document.createElement('article');
+			page.append(daySection(none, HINT));
+			patchDay(dayOf(date, ['# D', '## 09:00', 'One.']), page.querySelector('.day'), fresh, HINT);
+			assert.deepEqual(open(page.querySelector('.day')!), opened, `fresh ${fresh}`);
+		}
 	});
 });

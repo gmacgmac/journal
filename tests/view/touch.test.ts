@@ -1,8 +1,8 @@
-// The phone layout's touch targets and the entry column, held as rules of the stylesheet (screen review, FIX_01b): under
-// the narrow container query every control of the toolbar and the writing bar, and Add an entry / Start this page, is at
-// least `--journal-tap` (44px) high, with the desktop layout untouched; and Add an entry starts its words where an
-// entry's text starts: beside the times on the desktop, from the same measures the entries' grid uses, and at the left
-// edge on the phone, where the entries are one column (GM, 2026-11-09).
+// The phone layout's touch targets and where Add an entry stands, held as rules of the stylesheet (screen review,
+// FIX_01b): under the narrow container query every control of the toolbar and the writing bar, and Add an entry / Start
+// this page, is at least `--journal-tap` (44px) high, with the wide layout untouched; and Add an entry starts its words
+// where an entry's writing starts: at the page's left edge, and past the date's margin where a day has one, from the
+// same two measures the day's columns use.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readStylesheet, withoutComments } from './css.ts';
@@ -35,10 +35,13 @@ const valuesOf = (block: string, selector: string, property: string) =>
 
 const narrow = inside(CSS, CSS.indexOf(NARROW));
 const wide = CSS.replace(narrow, '');
+/** The date in the margin: the one block of rules for it (`src/view/css/sheet.css`). */
+const MARGIN = '@container journal (min-width: 560px)';
+const margin = inside(CSS, CSS.indexOf(MARGIN));
 const TAP = 'var(--journal-tap)';
 const CONTROLS = ['.toolbar button', '.toolbar input', '.bar button', '.bar-link input', '.add-entry', '.gap-add', '.feed-more'];
 
-describe('the phone layout (a stylesheet check, read from the source: no browser lays it out here)', () => {
+describe('the page’s layout, wide and narrow (a stylesheet check, read from the source: no browser lays it out here)', () => {
 	it('every control of the toolbar and the writing bar, and Add an entry, is at least --journal-tap high', () => {
 		assert.ok(CSS.indexOf(NARROW) >= 0, 'the narrow layout is a container query');
 		assert.match(CSS, /--journal-tap:\s*44px;/);
@@ -47,19 +50,23 @@ describe('the phone layout (a stylesheet check, read from the source: no browser
 		assert.equal(wide.includes(TAP), false, 'the desktop layout does not move');
 	});
 
-	it('Add an entry starts its words where an entry’s text starts, on both layouts', () => {
-		// On the desktop the entries' grid and Add an entry read the same two measures.
-		const columns = valuesOf(wide, '.entries', 'grid-template-columns');
-		assert.ok(columns.length > 0 && columns.every((v) => v.startsWith('var(--journal-time-w) ')), columns.join(' | '));
-		assert.deepEqual(valuesOf(wide, '.entries', 'column-gap'), ['var(--journal-gutter)']);
-		// The buttons sit in the foot of the day (`.add-zone`), whose inset is the column less a button's own padding.
-		const margin = valuesOf(wide, '.add-zone', 'padding')[0] ?? '';
-		const padding = valuesOf(wide, '.add-entry', 'padding')[0] ?? '';
+	it('Add an entry starts its words where an entry’s writing starts: at the left edge, and past the date’s margin where there is one', () => {
+		const padding = valuesOf(CSS, '.add-entry', 'padding')[0] ?? '';
 		const inset = /^\S+ (\S+)$/.exec(padding)?.[1];
 		assert.ok(inset !== undefined, `padding ${padding}`);
-		assert.match(margin, new RegExp(`calc\\(var\\(--journal-time-w\\) \\+ var\\(--journal-gutter\\) - ${inset}\\)`), 'the words, not the button’s edge, meet the column');
-		// On the phone the entries are one column, and Add an entry's words start at the left edge, as an entry's text does.
-		assert.ok(valuesOf(narrow, '.entries', 'display').includes('block'), 'one column');
-		assert.ok(valuesOf(narrow, '.add-zone', 'margin-left').includes(`-${inset}`), 'its words, not its edge, at the left');
+		// Its own padding is taken back, so its words, not the button's edge, meet the writing's edge.
+		assert.deepEqual(valuesOf(CSS.replace(margin, ''), '.add-zone', 'left'), [`-${inset}`]);
+		// With the date in the margin, the day's columns and Add an entry read the same two measures.
+		assert.deepEqual(valuesOf(margin, '.day', 'grid-template-columns').map((v) => v.split(' ')[0]), ['var(--journal-rail)']);
+		assert.deepEqual(valuesOf(margin, '.day', 'column-gap'), ['var(--journal-rail-gap)']);
+		assert.deepEqual(valuesOf(margin, '.add-zone', 'left'), [`calc(var(--journal-rail) + var(--journal-rail-gap) - ${inset})`]);
+	});
+
+	it('the date stands in the margin only from 560px, where the narrow layout ends: under it the date is the line over its day', () => {
+		assert.ok(CSS.indexOf(MARGIN) >= 0);
+		assert.deepEqual(valuesOf(margin, '.day-rail', 'display'), ['flex']);
+		assert.deepEqual(valuesOf(margin, '.day-line', 'display'), ['none']);
+		assert.deepEqual(valuesOf(CSS.replace(margin, ''), '.day-rail', 'display'), ['none']);
+		assert.equal(valuesOf(narrow, '.day-rail', 'display').length, 0, 'the narrow layout says nothing of it: the line is what is written first');
 	});
 });

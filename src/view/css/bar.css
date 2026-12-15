@@ -1,5 +1,5 @@
 .journal {
-	/* ─── The writing bar and the toast: over the paper, so they never push it ─── */
+	/* ─── The writing bar and the toast: over the page, so they never push it ─── */
 	.bar {
 		position: absolute; left: 50%; bottom: 16px; z-index: 3; transform: translateX(-50%);
 		width: min(760px, calc(100% - 32px)); padding: 8px;
@@ -29,6 +29,10 @@
 	.block-bin .icon { width: 16px; height: 16px; }
 	/* Seen at 30px, pressed anywhere in 44 (the tap size). */
 	.block-bin::before { content: ''; position: absolute; inset: -7px; }
+	/* Where the page has room beside the writing (its 720px column and 43px either side), Delete stands in the side
+	   margin by the block's first line, clear of the ring: on the corner it covers an entry's time, which ends that
+	   line. A narrower pane has no such room and keeps the corner. */
+	@container journal (min-width: 808px) { .block-bin { transform: translate(calc(100% + 13px), -4px); } }
 	.bar-link { margin-top: 8px; }
 	.bar-link label { display: flex; flex: 1; align-items: center; gap: 8px; }
 	.bar-link input { flex: 1; min-height: 34px; padding: 4px 8px; font: inherit; color: var(--journal-chrome-ink); background: var(--journal-field); border: 1px solid var(--journal-field-line); border-radius: 7px; }
@@ -46,7 +50,7 @@
 	:is(.bar, .actions) button.primary:hover { background: var(--journal-fill-hover); border-color: var(--journal-fill-hover); }
 	:is(.bar, .actions) button:focus-visible, .bar-link input:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 2px; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-	blockquote.current { margin: 0; padding-left: 14px; border-left: 2px solid var(--journal-field-line); font: italic var(--journal-rem)/1.55 var(--journal-serif); color: var(--journal-ink); }
+	blockquote.current { margin: 0; padding-left: 14px; border-left: 2px solid var(--journal-field-line); font: var(--journal-size)/var(--journal-leading) var(--journal-face); color: var(--journal-ink); }
 	blockquote.current > * { margin: 0; }
 
 	.toast {

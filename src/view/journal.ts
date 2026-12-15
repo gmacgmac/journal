@@ -1,7 +1,7 @@
-// The Journal's view: a running journal of days, or one day, on a sheet of paper, kept live, written in place.
+// The Journal's view: a running journal of days, or one day, on one page, kept live, written in place.
 // `mountJournal(root, host)` draws only inside `root` and talks to the world only through `host`, the contract's `PluginHost` (spec § The view):
 //   host.api        its own routes, `days`, `pages` and `edit` (`wire.ts`)
-//   host.store      the place: the view, and the day in it (`place.ts`)
+//   host.store      the place: the view, and the day in it (`place.ts`); the Journal's own options (`options.ts`)
 // and focus.ts marks focus a pointer gave, so the ring shows only for Tab.
 //   host.events     `{ date }` when a day file changes, from anyone; `{}` to read every day shown again
 //   host.chat.add   a block, as a chip, from the writing bar's Add to chat
@@ -11,7 +11,8 @@
 //   host.pageChanged  once the first draw settles, then each time `pageChip()` would answer something else
 // Inside, the pieces are:
 //   views.ts    what is on the sheet: the running journal (feed.ts) or one day, and the place kept (place.ts)
-//   toolbar.ts  the view, the day, and Add a page
+//   toolbar.ts  the view, the day, Add a page, Save as PDF and the options
+//   options.ts  the face, where the date stands, and compact days: kept, and worn by the root for the stylesheet
 //   days.ts     draws days and patches only what changed
 //   editor.ts   writing in place, with specs.ts (blocks) and drafts.ts (new writing)
 //   undo.ts     the undo stack and its toast
@@ -26,9 +27,10 @@ import { createDayPicker } from './day-picker.ts';
 import { blockChip, daysChip } from './chips.ts';
 import { readBlocks } from './dom-tree.ts';
 import { draftAfter, entryDraft } from './drafts.ts';
-import { writingOf } from './days.ts';
+import { openEntry, writingOf } from './days.ts';
 import { createDrag } from './drag.ts';
-import { createSavePdf, pdfSaverOf } from './pdf.ts';
+import { createOptions } from './options.ts';
+import { createSavePdf, pdfSaverOf, type PdfSaver } from './pdf.ts';
 import { drawView } from './draw.ts';
 import { trackFocusSource } from './focus.ts';
 import { isEditing, startSession } from './editor.ts';
@@ -51,11 +53,13 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		add: (date) => void addPage(date),
 		pick: (anchor, ask, then) => picker.calendar(anchor, { ...ask, onPick: then }),
 		...(saver === null ? {} : { pdf: (anchor: HTMLElement) => pdf!.open(anchor) }),
+		options: (anchor) => options.open(anchor),
 	});
 	const parts = drawView(root, toolbar.el);
 	const { paper, sheet, hintId } = parts;
 	const routes = createRoutes(host.api);
 	const picker = createDayPicker(root, paper, routes, localToday);
+	const options = createOptions({ store: host.store, root, picker });
 	const live = { on: true };
 	const notify = (text: string, tone: 'info' | 'error' = 'error') => void (live.on && host.notify(text, tone));
 
@@ -108,8 +112,20 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	}
 	const views = createViews({ paper, sheet, routes, page, toolbar, store: host.store, live, notify, onShow: chipMayHaveChanged });
 	const undo = createUndo(page, parts.toast, root);
+	/**
+	 * A saved PDF is set in the face the page wears: the element for paper is given the root's `data-face`, which its
+	 * rules read as the page's do (`src/view/css/print.css`), and the host's own face, which black on white is not
+	 * otherwise given (only a print in the theme carries the host's properties, `printContent`).
+	 */
+	const inFace = (save: PdfSaver): PdfSaver => (ask) => {
+		const paged = ask.content as HTMLElement;
+		paged.dataset.face = options.now.face;
+		const hostFace = typeof getComputedStyle === 'function' ? getComputedStyle(root).getPropertyValue('--host-font').trim() : '';
+		if (hostFace !== '') paged.style.setProperty('--host-font', hostFace);
+		return save(ask);
+	};
 	const pdf = saver === null ? null : createSavePdf({
-		saver, routes, picker, live, notify, store: host.store, source: root,
+		saver: inFace(saver), routes, picker, live, notify, store: host.store, source: root,
 		dayOnScreen: () => views.place.date ?? localToday(),
 		today: localToday,
 		busy: (on) => toolbar.saving(on),
@@ -208,6 +224,8 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		const node = t.closest<BlockNode>('.block');
 		if (node === null || isEditing(node) || t.closest('a') !== null) return;
 		if (t.matches('input.todo')) return void tick(t as HTMLInputElement);
+		// Compact days: a press on a closed entry opens it and writes nothing (`openEntry`).
+		if (options.now.days === 'compact' && openEntry(node)) return;
 		page.open(node, { x: e.clientX, y: e.clientY });
 	});
 	sheet.addEventListener('keydown', (e) => {
@@ -217,6 +235,7 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		if (e.defaultPrevented || e.key !== 'Enter' || !t.classList?.contains('block') || isEditing(t)) return;
 		if (t.closest('.day.broken') !== null) return;
 		e.preventDefault();
+		if (options.now.days === 'compact' && openEntry(t)) return;
 		page.open(t);
 	});
 	sheet.addEventListener('animationend', (e) => (e.target as Element).classList.remove('fresh'));
@@ -236,7 +255,9 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		const section = one !== null ? await views.reach(one) : await views.reachRange(r as { from: string; to: string });
 		if (section === null) return;
 		const key = 'key' in r ? r.key : null;
-		const block = key !== null ? sheet.querySelector(`.block[data-date="${one}"][data-key="${key}"]`) : null;
+		const block = key !== null ? sheet.querySelector<BlockNode>(`.block[data-date="${one}"][data-key="${key}"]`) : null;
+		// Under compact days the block may be put away: its entry opens, so there is something to show.
+		if (block !== null) openEntry(block);
 		const target = block ?? section;
 		target.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		target.classList.add('fresh');

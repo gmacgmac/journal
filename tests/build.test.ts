@@ -11,7 +11,8 @@ import { COPIES, MANIFEST, sha256, vendoredOf } from '../bin/sync-nclite.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const PARTS = [
 	'engine/engine.js', 'manifest.json', 'plugin.d.ts', 'skill.md', 'vendored.json',
-	'view/fonts/OFL-literata.txt', 'view/fonts/literata-latin-wght-italic.woff2', 'view/fonts/literata-latin-wght-normal.woff2',
+	'view/fonts/OFL-literata.txt', 'view/fonts/bricolage-grotesque-latin-wght-normal.woff2', 'view/fonts/figtree-variable.woff2',
+	'view/fonts/literata-latin-wght-italic.woff2', 'view/fonts/literata-latin-wght-normal.woff2',
 	'view/journal.css', 'view/journal.js', 'words.json',
 ];
 

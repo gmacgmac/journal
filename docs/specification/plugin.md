@@ -77,7 +77,8 @@ words key. The `input` of each tool is that tool's JSON Schema exactly as `tools
   "seam": 2,
   "icon": "journal",
   "view": { "module": "view/journal.js", "styles": ["view/journal.css"], "export": "mount",
-            "fonts": ["view/fonts/literata-latin-wght-normal.woff2", "view/fonts/literata-latin-wght-italic.woff2"] },
+            "fonts": ["view/fonts/figtree-variable.woff2", "view/fonts/bricolage-grotesque-latin-wght-normal.woff2",
+                      "view/fonts/literata-latin-wght-normal.woff2", "view/fonts/literata-latin-wght-italic.woff2"] },
   "engine": { "module": "engine/engine.js", "export": "createEngine" },
   "chips": [
     { "kind": "block", "words": "journal.plugin.chips.block" },
@@ -97,13 +98,17 @@ words key. The `input` of each tool is that tool's JSON Schema exactly as `tools
 ```
 
 - **No `settings`.** nclite draws none yet, so there is no paper switch: the page follows the bot's light or dark
-  (nclite PLAN O5).
+  (nclite PLAN O5). The Journal's own options (§ The view) are not settings of the manifest: the view draws them and
+  keeps them itself.
+- **`view.fonts`** is `FONTS` (`src/manifest.ts`), each under `view/fonts/`: the faces the sheet declares (§ The look).
 - **`icon` `journal`** is a name nclite adds to its icon list when it vendors the Journal; until then nclite draws its plugin
   glyph.
 - **`seam`** is `SEAM` (`src/seam.ts`), raised by one with every breaking change to `plugin.d.ts`, the contract's included.
 
 Proven by JR_05 `tests/manifest.test.ts`: "the manifest's tools are exactly tools.list(): names, schemas and words",
-"every words key the manifest names is in words.json", "every changeWords key starts journal. and is used by a tool".
+"every words key the manifest names is in words.json", "lists every face the view ships; the faces and each family’s
+licence are the files in src/view/fonts, and nothing else is (a build rule: the files must exist)", "every changeWords key
+starts journal. and is used by a tool".
 
 ## The data
 
@@ -525,7 +530,7 @@ mount(root: HTMLElement, host: PluginHost): PluginView   // src/view/view.ts
 world only through `host`. **Every piece of state belongs to one mount**, made by `mount` and dropped by `unmount`: no
 module-level variable holds a day, a session, a listener or a timer, so two mounts in one page share nothing.
 
-**Two views of one journal**, on one sheet of paper (`src/view/views.ts`):
+**Two views of one journal**, on one page (`src/view/views.ts`):
 
 - **Journal**, the running journal, newest first: today, always, then only the days that have a page (GM, 2026-11-09: no
   row per empty day). The recent days, today and the six before it (`RECENT_DAYS`, `recentDays`), are read at once; older
@@ -534,7 +539,56 @@ module-level variable holds a day, a session, a listener or a timer, so two moun
   that are not next to each other, a gap marker offers only Add a page (a plus and its
   words; no count of the days, GM 2026-11-09): one day between, that day at once; more, a strip of those days, newest
   first, `STRIP_DAYS` (7) at most, then Other day… for the calendar held to the gap. A day not shown that gains a page, from anyone, is drawn in.
-- **Day**, one day alone, for a long day: `‹` and `›` step a day, the date opens the calendar, and Today comes back.
+  Over the first day, and over each day in another month than the day above it, a line names the month and, only there,
+  the year (`monthLine`, `layout`, `src/view/feed.ts`); a line that is still right is kept through a relayout, as a gap
+  marker is.
+- **Day**, one day alone under its month's line (`drawDay`, `src/view/views.ts`), for a long day: `‹` and `›` step a day,
+  the date opens the calendar, and Today comes back.
+
+**A day's date** (`dayHeading`, `src/view/days.ts`) is drawn both ways it can stand, and the stylesheet shows one
+(`data-dates`, § The look): in the margin, the day's number over its weekday, which reads Today on today; over the day,
+one line (`Mon 14 Dec`), which Today follows. Both drawings are hidden from a reader of the page, who hears the
+heading's name instead: the whole date, and "Today, {date}" on today (`journal.view.day.todayTitle`). Proven by
+`tests/view/days.test.ts` "is drawn both ways, in the margin and as one line, and named in full for a reader of the page",
+"today’s weekday reads Today in the margin, Today follows its line, and its name says so", and the mount test "a month
+line stands over the first day and over each day in another month than the day above it; a day alone stands under its
+own".
+
+**The Journal's own options** (`src/view/options.ts`, GM 2026-12-15) are three, each one of a list, the first the default
+(`DEFAULT_OPTIONS`):
+
+| Option | Values | Is |
+|---|---|---|
+| `face` | `FACES`: `figtree`, `bricolage`, `literata`, `app` | The font: Figtree with titles in Bricolage Grotesque; Bricolage Grotesque throughout; Literata; the app's own font (§ The look, Type) |
+| `date` | `DATE_PLACES`: `margin`, `over` | Where a day's date stands: in the margin beside its entries, or as a line over them |
+| `days` | `DENSITIES`: `open`, `compact` | Each entry in full, or its heading and two lines until it is opened (below) |
+
+They are kept per bot on this device through `store`, under `options` (`readOptions`, `keepOptions`); a value that is
+missing, lost or not one on offer answers its default, each by itself. The root wears them as `data-face`, `data-dates`
+and `data-days` (`wearOptions`), which is all the stylesheet reads, so a choice shows at once and nothing is drawn again.
+The toolbar's control (`[data-options]`, named "Journal settings", `journal.view.options.button`; it reads "Settings",
+`journal.view.options.short`) opens them in the panel Save as PDF's choices use (`createOptions`, `DayPicker.panel`):
+Font, Date and Days, each a radio group whose arrows move the choice. The panel stays open after a choice, to try
+another; a second press on the control closes it. Proven by `tests/view/options.test.ts`: "the first time: Figtree with
+titles in Bricolage, the date in the margin, days open", "come back as they were kept", "a value that is missing or not
+one on offer answers its default, each by itself; a store that throws is ignored", "the root wears them from the first
+draw; a choice in the panel shows at once, is kept, and is worn by the next mount", "each option is a radio group: an
+arrow moves the choice, round from the last to the first".
+
+**Compact days** (`openEntry`, `src/view/days.ts`). With `days` `compact`, an entry that is not open shows its heading and
+the first two lines of its first block (the stylesheet's, § The look). **A press on a closed entry, or Enter, only opens
+it and writes nothing; once open, a press writes there** as it does everywhere else, so reading never starts an editor
+by accident. A box in the two lines shown still ticks and leaves the entry closed, and a link still opens. An open entry's
+heading and blocks wear `open`; a block that joins an open entry is open. An entry the person's own change puts on the
+page is open, so what they have just written is not put away; one the bot adds is not (`patchDay`, its `fresh`). A
+`reveal` of a block opens its entry. Nothing closes an entry again short of the journal being drawn again. A page that
+breaks the rules is shown whole. Proven by `tests/view/compact.test.ts`: "a press on a closed entry opens it and writes
+nothing; a press on it once open writes there", "Enter does the same from the keys: the first opens the entry, the second
+writes", "a box in a closed entry still ticks, and leaves it closed", "a reveal of a block opens its entry, so there is
+something to show", "with days open, a press writes at once"; and `tests/view/days.test.ts` "a first drawing opens
+nothing; an entry the person’s own change adds is open with its blocks; the bot’s is not", "openEntry opens a closed entry
+from any of its blocks, once; a block that joins an open entry is open", "a page the person’s own change brings is drawn
+with its entries open; one the bot brings is not".
 
 **Asking for a day** (`src/view/day-picker.ts`, GM 2026-11-09) uses the date-pick package, `src/ui/date-pick/` (its own
 README; no dependencies, nothing imported from the Journal, its words all the Journal's): a month calendar under Add a page
@@ -548,7 +602,8 @@ newest first".
 **The toolbar** (`src/view/toolbar.ts`): the view toggle, the view shown filled as Done is (`--journal-fill`, white on it; a
 press switches to the other view, and a press on the other view's name goes there), both names always shown and never
 wrapped (`.toolbar .views`, laid out in full so a host's button rules cannot stack them); in Day, the day's controls; Add a
-page, a flat plus (`src/view/icons.ts`) and "Page"; and Save as PDF, its icon and "PDF". One row on a wide pane. On a narrow
+page, a flat plus (`src/view/icons.ts`) and "Page"; Save as PDF, its icon and "PDF"; and the Journal's own options,
+"Settings" (above). One row on a wide pane. On a narrow
 one (`src/view/css/phone.css`) Add a page and Save as PDF show their icons alone (named "Add a page" and "Save as PDF…"
 either way), and in Day the day's controls take a second row, centred under the first. CSS only, held by no test (§ Not
 covered).
@@ -559,26 +614,31 @@ that scrolls sideways when it does not fit, its right edge faded while more lies
 strip. Every icon's button is named for readers (`aria-label`) and hinted (`title`). The icons are the Journal's own, flat
 strokes in the text's colour. **Delete is a bin on the block being written in**, at its top right corner (`src/view/bar.ts`,
 GM 2026-11-09: where the eye already is, not in the bar), seen at 30px and pressed in 44; it goes when the writing closes.
+In a pane 808px wide or more it stands beside that corner, in the page's side margin, clear of an entry's time, which ends
+the block's first line (`.block-bin`, `src/view/css/bar.css`); a narrower pane has no room there and keeps the corner.
 
 **An entry with or without a time.** A new entry's time, when it has one, is filled in with now; the writing bar's No time
 takes it off (the title then opens, and holds the entry) and Add time puts it back; an entry's heading, opened for writing,
-and any of its writing offer the same (`timed`, `setTimed`, `bodySpec`, `src/view/specs.ts`). An entry with no time keeps its
-margin empty and its title where every title sits. Nothing written, not even a title, saves nothing, with a time or without
+and any of its writing offer the same (`timed`, `setTimed`, `bodySpec`, `src/view/specs.ts`). A time stands at the end of
+its entry's line (§ The look); an entry with no time keeps the time's place empty and hidden, and its title where every
+title sits. Nothing written, not even a title, saves nothing, with a time or without
 (`entryDraft`, `src/view/drafts.ts`). Proven by the mount test "a new entry can be written with no time: No time takes it
-off and opens the title, Add time puts it back" and "an entry with no time keeps the margin empty and its title where every
-title sits".
+off and opens the title, Add time puts it back" and "an entry with no time keeps the time’s place empty and hidden, and
+its title where every title sits".
 
-**The foot of a day** (`addZone`, `src/view/days.ts`): under a day's last entry, a faint + while the day is pointed at, and, once
+**The foot of a day** (`addZone`, `src/view/days.ts`): in the room under a day's last entry, over the line under the day and
+taking none of its own (`.add-zone`, `src/view/css/writing.css`), a faint + while the day is pointed at, and, once
 the pointer is in that room, **+ Entry** (`journal.view.add.entry`, no time; its title holds it) and **+ Entry with time**
 (`journal.view.add.timed`, the time now), each full only when pointed at itself and both at one faint strength until then. It
 is hidden while an entry is being written at the foot (the day is `drafting`, read from the page, so a save that patches the
 day brings it back). A day's page is made by Add a page and Start this page (and a press anywhere on a day with no page in
 Day), each opening an entry with no time (`entryDraft(…, false)`). Proven by the mount test above, and `tests/view/days.test.ts`
 "Add an entry comes back once a new entry is saved: the day is no longer drafting"; `tests/view/touch.test.ts` "Add an entry
-starts its words where an entry’s text starts, on both layouts" holds its place on both layouts.
+starts its words where an entry’s writing starts: at the left edge, and past the date’s margin where there is one" holds
+its place, as a rule of the stylesheet.
 
-**Remove this day** (`removeDay`, `src/view/journal.ts`): at the end of a day's date line, shown only while that line is
-pointed at, taking no room. It asks through `host.confirm` ("Remove {date}?", how many entries go, "Remove the day"); on yes it
+**Remove this day** (`removeDay`, `src/view/journal.ts`): by a day's date (at the end of its line; under its weekday, as its
+icon alone, where the date is in the margin), shown only while the date is pointed at, taking no room. It asks through `host.confirm` ("Remove {date}?", how many entries go, "Remove the day"); on yes it
 saves any writing open, then sends **one `clear`** naming the day's `version` the view last read, so one Undo puts the whole
 day back. The day stays on the sheet as a day with no page (`placed`) until the journal is drawn again, so Undo's patch finds
 it and the journal does not close up round it; a refused `clear` leaves the day as it was and says why. Proven by
@@ -593,7 +653,7 @@ being no entry, where the cursor lands on where its heading was (`emptiedEntry`,
 writing of an entry with a time and no title removes the entry, by its id", "a hand-spaced file loses the entry as well: the
 engine finds the bytes, not the view".
 
-**Drag to reorder** (`createDrag`, `src/view/drag.ts`): only an entry with no time has a handle (a button in the margin,
+**Drag to reorder** (`createDrag`, `src/view/drag.ts`): only an entry with no time has a handle (a button beside its title,
 `journal.view.move.handle`), since a timed entry's place is its time. The places offered are `placesFor`'s (§ The data), so
 the view and the engine agree on them. A press that moves 4px (`LIFT_PX`) lifts the entry; letting go sends one
 `move` naming the entry and the entry it now goes in front of (`before` is `null` past the last), built by `moveEditOf`
@@ -614,7 +674,9 @@ entry with no time has one: a timed entry keeps its place by its time".
 then what to save (the day on screen, a range of days, or everything), and a choice with nothing in it says "Nothing to
 save" and cannot be pressed. The element handed over is `journal journal-print` built for paper (`printContent`), the days
 that have a page, oldest first, read through the Journal's own routes within `MAX_RANGE_DAYS` and `MAX_PAGES`
-(`daysToSave`); its rules for paper are `&.journal-print` in `src/view/css/print.css`. The ask is the contract's `PdfAsk`,
+(`daysToSave`); its rules for paper are `&.journal-print` in `src/view/css/print.css`. It is set in the face the page
+wears and nothing else of the page's look: the mount gives it the root's `data-face`, and the host's own font, which a
+black and white print is not otherwise given (`inFace`, `src/view/journal.ts`). The ask is the contract's `PdfAsk`,
 always with `title` (the PDF's default name, `pdfTitle`), `content` and `look` (the colours chosen), so the host sets the
 page: plain with a 10 mm white margin; light or dark with a 12 mm band of the element's own ground at every page's top and
 foot, page 1 included, the ground read from the element's background. So in light or dark the element has side padding only
@@ -625,7 +687,7 @@ is `docs/specification/plugin-patterns.md` § Printing. Proven by `tests/view/pd
 when the host cannot save one", "This day saves the day on screen, under its date, with links as words and no control in
 it", "a range saves the days in it that have a page, oldest first", "Everything saves every page, oldest first, read a
 batch at a time", "the colours: black and white by default; the theme, light or dark, carries its mode; the choice is
-kept", "a choice with nothing to save says so and cannot be pressed: the day on screen, or all of them with no pages", "the
+kept", "the element for paper wears the face the page wears, whatever the colours", "a choice with nothing to save says so and cannot be pressed: the day on screen, or all of them with no pages", "the
 control waits while saving; a PDF that cannot be saved is said, a cancelled one is not"; and `tests/view/build.test.ts`
 "built stylesheet check (a build rule, read from the output): nclite's at-rules only (@media, @supports, @container, its own
 keyframes), url() only to data:" (no `@page`).
@@ -666,7 +728,7 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `settings` | Nothing |
 | `notify` | A refused save or tick (`error`), and a reveal it cannot show. A refused save that is a clash stays in the writing bar with its two choices instead |
 | `confirm` | From `leave()`, when writing could not be saved, and from Remove this day, before a whole day goes (above) |
-| `store` | The place, under `place`: `{ view, date, on }` (§ above). It may lose anything: a lost or unreadable place is the first-time one |
+| `store` | The place, under `place`: `{ view, date, on }`; the Journal's own options, under `options`: `{ face, date, days }`; the colours a PDF was last saved in, under `printLook` (each § above). It may lose anything: a lost or unreadable value is the first-time one |
 | `savePdf` | Optional: `savePdf({ title, content, look })`, once a choice is pressed in the Save as PDF panel (above); a rejection is said through `notify`, a cancel is not. Feature-detected through `pdfSaverOf`. The deprecated alias `print` is not used |
 | `imageRoute` | Nothing |
 | `pageChanged` | Called once the first draw settles, then each time `pageChip()` would answer otherwise; never from `unmount` or after (§ below, `pageChip()`) |
@@ -679,7 +741,7 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `unsaved()` | True while a block open for writing holds text other than what was saved |
 | `leave()` | Nothing unsaved: true at once. Else saves it: saved, true. Refused, or not answered within half the contract's `VIEW_ANSWER_MS` (`LEAVE_SAVE_MS = VIEW_ANSWER_MS / 2`, from the contract copy, never a number of its own): asks through `confirm` ("Your writing wasn't saved", the reason, "Discard it"), true when discarded, false to keep writing, focus back in the block. So it always answers, or opens the pane's confirm, within the host's wait. A call while one is asking gets the same answer. If the host gave up and closed it anyway, nothing after `unmount` acts |
 | `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days" (§ Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused. Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
-| `reveal(ref)` | `{ date }` or `{ date, key }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key`, or the day when the key is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves |
+| `reveal(ref)` | `{ date }` or `{ date, key }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key` (opening its entry, under compact days), or the day when the key is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves |
 
 A chip is `{ kind: 'block', ref: { date, key }, label: "Sat 7 Nov · 21:30 · Walk", detail: <the block's first 72
 characters, flattened> }`, inside the contract's `CHIP_LIMITS`. A block not yet saved cannot go to the chat (the view says so).
@@ -719,37 +781,70 @@ by hand in `npm run dev` (README).
 bundles into the one stylesheet (`readStylesheet`, `tests/view/css.ts`, reads the index with its partials for the tests that hold the CSS). The built stylesheet has: every selector under `.journal` (a class `.journal` or `.journal-…`), custom properties `--journal-*`, no
 `@import`, no `url()` but `data:`, no `@font-face`, no `@page`: nclite refuses a stylesheet that breaks this (`docs/plugins.md` § A guest in
 the app's page). The view reads the contract's `HOST_PROPERTIES` and nothing else of the page, and keeps the proof's warm
-paper as its own look when the host sets none.
+paper as its own colours when the host sets none.
 
 - **Mode**: `.journal { color-scheme: var(--host-color-scheme, light dark) }`. Every colour of the Journal's own is a
   `light-dark()` pair, kept native in the built stylesheet, so it follows the bot's light or dark live.
-- **Hierarchy** (GM, 2026-11-09): the date in the date ink, at `--journal-date-size` (1.6em), clearly over a title; an entry's title upright, semibold, 1.1em, in the ink; its
-  writing in `--journal-body`; a time small, in the second colour (`--journal-second`), at weight 500 and in the interface's face (`--journal-font`), centred on its entry's first
-  line (rows start together, and a time's line is as tall as that first line, `--journal-line`, a title's 1.1 times it); more room between entries (1.45em) than inside one; a list's bullets
-  small, in the second colour; a quote's bar in `--journal-quote`; a ticked box drawn, its tick in `--journal-on-fill` on `--journal-tick`. Italics are for quotes and emphasis only.
-- **Type**: `--journal-font: var(--host-font, system-ui, sans-serif)`, `--journal-mono: var(--host-font-mono, ui-monospace, monospace)`;
-  the page's writing and dates are in the paper's serif, `--journal-serif`, whose first face is the Journal's own:
-  **Literata** (OFL, a book serif made for long reading; roman and italic, weight axis 200 to 900, Latin only), shipped in
-  `view/fonts/` with its licence and listed in `view.fonts` (`FONTS`, `src/manifest.ts`). Its `@font-face` rules
-  (`src/view/fonts.css`) go at the top of the built sheet, at top level and as written (`shipFonts`,
-  `bin/build-plugin.ts`): one scoped name, `journal-literata`, and one listed woff2 each, as nclite's fonts handover asks
-  (ADR-0382 on nclite's side). The system serifs follow it, for a character outside its set or a host that refuses
-  faces. `--host-text-scale` scales the page's text (default 1). Proven by `tests/build.test.ts` "ships its own faces as
+- **Hierarchy** (GM, 2026-12-15: the writing leads and the date is a signpost): a day's date is its number, 26px by
+  `--journal-scale`, semibold, in the date ink, with its weekday in small spaced capitals centred under it (`.day-num`,
+  `.day-wd`), or one small line over the day (`.day-line`); the month is a line of small capitals where it changes
+  (`.month-line`). An entry's title is upright, semibold, `--journal-title-scale` times the writing's size, in the ink
+  (`.title`); its writing is in `--journal-body`. Title and writing share one left edge. A time is small (12px by
+  `--journal-scale`), at weight 500, in the second colour (`--journal-second`), at the end of its title's line and on the
+  title's baseline (`.entry-head.has-title`); an entry with no title has its time floated to the end of its writing's
+  first line and centred on that line by the line's own height (`1lh`, `.entry-head:not(.has-title)`). There is more room
+  between entries (`--journal-entry-gap`, 1.3em) than inside one (0.55em), and a title sits close over its writing
+  (0.2em); days are `--journal-day-gap` (64px) apart, a line under each (`.day`). A list's bullets are small, in the
+  second colour; a quote's bar is `--journal-quote`; a ticked box is drawn, its tick in `--journal-on-fill` on
+  `--journal-tick`. Italics are for emphasis only.
+- **Type**: the page is set in one of four faces (`FACES`, § The view), chosen by the root's `data-face`
+  (`src/view/css/root.css`). Each sets what the writing is in (`--journal-face`), what an entry's title is in
+  (`--journal-title-face`) and what the small labels are in (dates, times, the month: `--journal-label`), and has its own
+  `--journal-adj`, so the four read at one size: `--journal-size` is `calc(15px * var(--journal-scale) * var(--journal-adj))`,
+  and `--host-text-scale` scales it (default 1). The host's face ends every stack (`--journal-font:
+  var(--host-font, system-ui, sans-serif)`); code is `--journal-mono: var(--host-font-mono, ui-monospace, monospace)`.
+
+| `data-face` | Writing | Titles | Labels | `--journal-adj` | `--journal-leading` | `--journal-title-scale` |
+|---|---|---|---|---|---|---|
+| `figtree`, or none | Figtree | Bricolage Grotesque | Figtree | 0.97 | 1.5 | 1.12 |
+| `bricolage` | Bricolage Grotesque | the same | the same | 0.98 | 1.5 | 1.12 |
+| `literata` | Literata (`--journal-serif`, the system serifs after it) | the same | the host's face | 0.97 | 1.55 | 1.06 |
+| `app` | the host's face | the same | the same | 0.95 | 1.5 | 1.06 |
+
+  The three families are the Journal's own, all OFL, shipped as files and never fetched from elsewhere (GM, 2026-12-15):
+  **Figtree** (the whole upright face, weight axis 300 to 900), **Bricolage Grotesque** (its 14pt optical size, Latin
+  only, weight axis 200 to 800: the one file serves titles at 600 and writing at 400) and **Literata** (roman and italic,
+  weight axis 200 to 900, Latin only). Figtree has no italic here and Bricolage Grotesque has none at all: emphasis in
+  them is the browser's own slant. The files are `FONTS` (`src/manifest.ts`), in `src/view/fonts/` with each family's
+  licence (`FONT_LICENCES`), listed in `view.fonts`. Their `@font-face` rules (`src/view/fonts.css`) go at the top of the
+  built sheet, at top level and as written, and the files `FONTS` names go to `view/fonts/` with `OFL-literata.txt`
+  (`shipFonts`, `bin/build-plugin.ts`): one scoped name each (`journal-figtree`, `journal-bricolage`,
+  `journal-literata`) and one listed woff2 per rule, as nclite's fonts handover asks (ADR-0382 on nclite's side). A
+  browser fetches a face only once text is set in it. Proven by `tests/build.test.ts` "ships its own faces as
   nclite takes them: each listed face a real woff2 within FONT_BYTES, declared at the top of the sheet, scoped, one listed
-  source each".
-- **Paper, tinted by the bot's colour**: each token is a host property, or a small mix of the bot's accent into one, so the
-  page reads as paper in the bot's colours:
+  source each"; `tests/manifest.test.ts` "lists every face the view ships; the faces and each family’s licence are the
+  files in src/view/fonts, and nothing else is (a build rule: the files must exist)"; and, as rules of the stylesheet,
+  `tests/view/type.test.ts` "every face on offer has its rule: the first is what a root wears with none, each other sets
+  its face, its titles’ and its size", "every family the sheet names is one fonts.css declares, from a file the manifest
+  lists, and no face is declared unused".
+- **A to-do's box is centred on its first line by the line's own height** (GM, 2026-12-15: box and words must line up):
+  the box takes its item's font, so it is `1em` square and `1lh` is the words' line, and it floats from the line's top by
+  `calc((1lh - 1em) / 2)`, into the item's left room, at the writing's left edge (`input.todo`,
+  `src/view/css/writing.css`). No nudge by eye, so it holds in every face at every size. `tests/view/type.test.ts` "a
+  to-do’s box takes its item’s font and is centred on the first line by the line’s own height, with no nudge of its own"
+  holds the rule; the measure on a screen is § Not covered.
+- **The page, in the host's colours**: each token is a host property, or a small mix into one, so the page is the host's
+  own surface with the bot's colours in the type:
 
 | Token | Is | Without the host |
 |---|---|---|
-| `--journal-desk` | `var(--host-canvas)`, untinted: the chat's own ground beside it; the accent marks what is chosen, never a surface (GM, 2026-11-09) | `light-dark(#e6dccb, #13100f)` |
-| `--journal-page` | `var(--host-surface)`, untinted: an accent mixed into a dark ground reads as mud, and the accent marks the type (GM, 2026-11-09) | `light-dark(#fbf6ec, #1c1916)` |
+| `--journal-page` | `var(--host-surface)`, untinted, the ground of the whole pane under the toolbar: an accent mixed into a dark ground reads as mud, and the accent marks the type (GM, 2026-11-09) | `light-dark(#fbf6ec, #1c1916)` |
 | `--journal-field` | `var(--host-surface)`: the ground of a block open for writing | `light-dark(#fffdf8, #25211e)` |
 | `--journal-hover` | `var(--host-surface-sunken)` | `light-dark(#f4ecdf, #25211e)` |
 | `--journal-fresh` | `color-mix(in oklab, var(--journal-page) 90%, var(--host-accent) 10%)`: a block just changed or revealed (22% failed the contrast rule with the host's values: muted text Lc 53.6 in light, links Lc 43.8 in dark) | `light-dark(#f3dfc1, #3b2d22)` |
 | `--journal-rule`, `--journal-field-line` | `var(--host-line)`, `var(--host-line-strong)` | `light-dark(#e4d8c4, #332d29)`, `light-dark(#d8c8b0, #463f3a)` |
 | `--journal-ink`, `--journal-ink-soft` | The writing's inks, **a step lighter** than the host's: `var(--host-ink)` and `var(--host-ink-muted)` each mixed with 12% white (`color-mix(in oklab, … 88%, #fff 12%)`); the muted ink is lifted only in the dark, since on light paper a step lighter falls under Lc 60 | the same mixes of `light-dark(#2a241e, #ece5da)`, `light-dark(#6f5f4a, #c6baac)` |
-| `--journal-chrome-ink`, `--journal-chrome-soft` | The controls on the paper (Add an entry, Add a page, Earlier pages, the writing bar), in the host's own inks, not lifted: `var(--host-ink)`, `var(--host-ink-muted)` | `light-dark(#2a241e, #ece5da)`, `light-dark(#6f5f4a, #c6baac)` |
+| `--journal-chrome-ink`, `--journal-chrome-soft` | The controls on the page (Add an entry, Add a page, Earlier pages, the writing bar), in the host's own inks, not lifted: `var(--host-ink)`, `var(--host-ink-muted)` | `light-dark(#2a241e, #ece5da)`, `light-dark(#6f5f4a, #c6baac)` |
 | `--journal-app-*` (`bg`, `ink`, `line`, `field`, `raised`, `muted`, `line-strong`) | The toolbar, in the host's own grounds and inks: `var(--host-canvas)`, `--host-ink`, `--host-line`, `--host-surface`, `--host-surface-sunken`, `--host-ink-muted`, `--host-line-strong` | the proof's warm values, each a `light-dark()` pair |
 | `--journal-body` | `color-mix(in oklab, var(--journal-ink) 82%, var(--journal-page) 18%)`: the writing, one step softer than the ink, so an entry's title (in the ink) stands over it | the same mix of the Journal's own |
 | `--journal-date-ink`, `--journal-link` | `var(--host-accent-strong)` mixed with 12% white, as the inks are | `light-dark(#8a4320, #f2a77c)`, `light-dark(#9b4519, #ff9a66)` |
@@ -759,35 +854,45 @@ paper as its own look when the host sets none.
 | `--journal-warn`, `--journal-shadow` | The Journal's own, whatever the host sets | the proof's |
 
 Each token is declared on `.journal` with its host form, whose `var()` falls back to the right-hand column. **Contrast**: ink
-and soft ink on desk, page, field, hover and fresh meet APCA Lc 60, date ink and links Lc 45, the second colour Lc 45 on page
-and desk, and a tick Lc 60 on its fill, for the host values of
+and soft ink on page, field, hover and fresh meet APCA Lc 60; the date ink Lc 45 on page and fresh; links Lc 45; the second
+colour Lc 45 on page, field, hover and fresh (a time stands in its entry's line, which is hovered, written in and marked);
+a tick Lc 60 on its fill; and a panel's muted ink Lc 60 on its ground (`--journal-app-muted` on `--journal-app-field`), for the host values of
 nclite's table (the board spec's § Theme and host styling) in light and dark, and for the Journal's own: the mixes stay small
 enough that the host's own pairs carry over, and the controls' inks (`--journal-chrome-ink`, `--journal-chrome-soft`) meet Lc 60 on page,
 field and hover. Proven by JR_04 `tests/view/colours.test.ts` (its own APCA-W3 0.0.98G-4g, a test
 helper): "a host without the second colour sees the marks it saw before: date ink, field line, accent fill", "every pair meets its tier with the host's values and without them, light and dark", "the stylesheet reads only host
 properties of the contract's list", "every rule is under .journal".
 
-- **The sheet**: one sheet of paper on the desk, at most `--journal-sheet-w` wide, its inset `--journal-sheet-pad`, and at
-  least the paper's height, so a day with little on it is still a whole page (in Day, a press anywhere on a day with no page
-  starts writing). Past the
-  last day the desk leaves only `--journal-end`, and the writing bar's height while it is up (`--journal-bar-h`, measured
-  by the bar), so the page never scrolls on into an empty stretch (GM's 161: a fixed 168px once did).
+- **The pane is the page** (GM, 2026-12-15: no sheet on a desk): the scroll area is the page's ground (`.paper`,
+  `--journal-page`), and the writing one centred column, `--journal-measure` (720px) at its widest, `--journal-edge`
+  (28px) from the pane's sides, and at least the pane's height (`.sheet`; in Day, a press anywhere on a day with no page
+  starts writing). Past the last day the page leaves only `--journal-end` (48px), and the writing bar's height while it
+  is up (`--journal-bar-h`, measured by the bar), so the page never scrolls on into an empty stretch (GM's 161: a fixed
+  168px once did).
+- **A day** is written first with its date as a line over it, which every width has room for. **The date stands in the
+  margin** where the root's `data-dates` is not `over` and the pane is 560px wide or more (`&:not([data-dates='over'])`,
+  `@container journal (min-width: 560px)`, `src/view/css/sheet.css`): the day is then two columns, `--journal-rail`
+  (56px) for the date and the rest for everything else, `--journal-rail-gap` (22px) apart, and the date stays in sight
+  while its day scrolls by. A day with no page stays one line either way, the way to start it standing where its
+  writing will.
+- **Compact days** (the root's `data-days`): `--journal-day-pad` and `--journal-entry-gap` close up (a day's room is
+  `--journal-day-gap` over 3.2 either side of its line, entries 0.85em apart), and an entry that is not `open` shows its
+  heading and its first block cut to two lines; the rest keeps its place in the list at no height, so an entry's box
+  stays true for a drag. Writing under way is never put away.
 - **The toolbar does not move as the days change**: the day is one width for every date (`.day-pick`), and Today keeps
   its place, out of sight and out of the tab order, while today is shown.
-- **The phone layout** (the container query `journal (max-width: 559px)`, below which the wide layout leaves too little room for its column of times (GM, 2026-11-09: 899px switched too early)): the sheet is the whole pane, titles and writing
-  all start at the left edge, one column, and every entry opens with a divider in the space between entries: a short solid line
-  in the date ink either side of its time, bold and centred, nearer its title than the entry above (`--journal-divider-over`,
-  `--journal-divider-under`); an entry with no time shows the line alone, as much room under it as over, and a finger's
-  reach: every control of the toolbar and the writing bar, Add an entry / Start this page, a gap's Add a page and Earlier
-  pages, is at least `--journal-tap`
-  (44px, the Journal's own: it cannot read nclite's `--tap-min`) high, the writing bar's one-letter buttons as wide. The desktop
-  layout is unchanged by it.
-- **The entry column**: on the desktop, `--journal-time-w` (the times' margin, as wide as a time, each time starting on
-  the date's left edge, GM 2026-11-09) and `--journal-gutter` place both the entries' grid and Add an entry, whose words
-  start where an entry's writing starts (its padding in the gutter, as a block's). The phone layout has no column: the
-  entries are one, and Add an entry's words start at the left edge, as the writing does. Proven by FIX_01b
-  `tests/view/touch.test.ts`: "every control of the toolbar and the writing bar, and Add an entry, is at least
-  --journal-tap high", "Add an entry starts its words where an entry’s text starts, on both layouts".
+- **The narrow layout** (the container query `journal (max-width: 559px)`; GM, 2026-11-09: 899px switched too early):
+  less room at the sides (`--journal-edge`, 18px) and under the last day (`--journal-end`, 24px), the date always the line
+  over its day, the handle to move an entry at the end of its title's line, and a finger's reach: every control of the
+  toolbar and the writing bar, Add an entry / Start this page, a gap's Add a page and Earlier pages, is at least
+  `--journal-tap` (44px, the Journal's own: it cannot read nclite's `--tap-min`) high, the writing bar's one-letter buttons
+  as wide. The wide layout is unchanged by it.
+- **Add an entry's place**: its words start where an entry's writing starts, its own padding taken back: at the page's
+  left edge, and past the date's margin where a day has one, from the same two measures the day's columns use
+  (`.add-zone`). Proven, as rules of the stylesheet, by `tests/view/touch.test.ts`: "every control of the toolbar and the
+  writing bar, and Add an entry, is at least --journal-tap high", "Add an entry starts its words where an entry’s writing
+  starts: at the left edge, and past the date’s margin where there is one", "the date stands in the margin only from
+  560px, where the narrow layout ends: under it the date is the line over its day".
 
 ## Words
 
@@ -850,6 +955,12 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   handle, line and glide on a real screen. `tests/view/drag.test.ts` holds what drag sends and says, not how it looks.
 - `> ` carrying a quote on (`convert`, `src/view/editor-keys.ts`): `tests/view/dom-tree.test.ts` holds that `> ` is a marker,
   nothing holds what it does under a quote.
+- How the page measures on a real screen: the four faces reading at one size, a to-do's box on its line, a time on its
+  title's baseline or centred on a first line, the date in the margin staying in sight, the gap marker on the line under
+  a day, and a closed entry's two lines under compact days. `tests/view/type.test.ts` and `tests/view/touch.test.ts` hold
+  the rules as written; no test lays them out. Checked by hand on the dev page (`npm run dev`) beside the mock-up
+  (`docs/design/mockup/journal-layout.html`).
+- Compact days for a reader of the page: nothing says that an entry is closed, or that Enter opens it.
 - A saved PDF's pages: `tests/view/pdf.test.ts` holds what is handed to `host.savePdf`; how the host lays it on pages is the
   host's (`docs/specification/plugin-patterns.md`).
 - Moving the notes out of the workspace, a lock, and a journal for more than one person (nclite PLAN, Out of Scope).

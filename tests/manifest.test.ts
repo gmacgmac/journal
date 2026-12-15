@@ -1,10 +1,12 @@
-// The manifest (docs/specification/plugin.md § The manifest): its tools are the engine's own list, and every words key it
-// names is in words.json.
+// The manifest (docs/specification/plugin.md § The manifest): its tools are the engine's own list, every words key it
+// names is in words.json, and the faces it lists are the files beside the view's sheet.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { createEngine } from '../src/engine/engine.ts';
 import { READ_MAX_CHARS, READ_MAX_DAYS } from '../src/engine/tools/index.ts';
-import { CHANGE_WORDS, PLUGIN_ID, manifestOf } from '../src/manifest.ts';
+import { CHANGE_WORDS, FONTS, FONT_LICENCES, PLUGIN_ID, manifestOf } from '../src/manifest.ts';
 import { WORDS } from '../words/words.ts';
 import { scratch } from './fixtures/days.ts';
 
@@ -32,6 +34,14 @@ describe('the manifest', () => {
 		// A tool's description is shown as written, so it holds no placeholder; the limits it states are the code's.
 		for (const d of manifest.tools) assert.ok(!/\{\w+\}/.test(words[d.words]!), d.name);
 		assert.ok(words['journal.tool.read_days']!.includes(`${READ_MAX_DAYS} days and ${READ_MAX_CHARS} characters`));
+	});
+
+	it('lists every face the view ships; the faces and each family’s licence are the files in src/view/fonts, and nothing else is (a build rule: the files must exist)', () => {
+		assert.deepEqual(manifest.view.fonts, FONTS.map((f) => `view/fonts/${f}`));
+		for (const f of FONTS) assert.match(f, /\.woff2$/, f);
+		assert.equal(new Set(FONTS).size, FONTS.length);
+		const held = fs.readdirSync(path.join(import.meta.dirname, '../src/view/fonts')).filter((f) => !f.startsWith('.')).sort();
+		assert.deepEqual(held, [...FONTS, ...FONT_LICENCES].sort());
 	});
 
 	it('every changeWords key starts journal. and is used by a tool', () => {

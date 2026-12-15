@@ -1,4 +1,4 @@
-// THE JOURNAL'S COLOURS (spec § The look): the paper's tokens read only the contract's host properties, and every pair the
+// THE JOURNAL'S COLOURS (spec § The look): the page's tokens read only the contract's host properties, and every pair the
 // page draws meets its APCA tier, light and dark, both with a host's values and with none (the proof's own paper).
 // The tokens are read from the stylesheet itself, so this holds the CSS, never a copy of it.
 import assert from 'node:assert/strict';
@@ -35,20 +35,25 @@ const HOST: Host = {
 
 /** Each pair the page draws, text on ground, and the tier it keeps: the spec's, and the bar's, toast's and range bar's. */
 const PAIRS: [text: string, grounds: string[], lc: number][] = [
+	// The inks: titles, the writing, and the soft ink of the month line, a weekday and the date of a day with no page.
 	...['--journal-ink', '--journal-ink-soft'].map((ink): [string, string[], number] =>
-		[ink, ['--journal-desk', '--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 60]),
-	['--journal-body', ['--journal-desk', '--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 60],
-	['--journal-date-ink', ['--journal-page'], 45],
+		[ink, ['--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 60]),
+	['--journal-body', ['--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 60],
+	// A day's date, its number in the margin or its line over the day: on the page, and on a day just changed or revealed.
+	['--journal-date-ink', ['--journal-page', '--journal-fresh'], 45],
 	['--journal-link', ['--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 45],
 	['--journal-on-fill', ['--journal-fill', '--journal-fill-hover'], 60],
-	// The second colour: times, Today and bullets on the page and the desk; a ticked box's tick on its fill.
-	['--journal-second', ['--journal-page', '--journal-desk'], 45],
+	// The second colour: Today and bullets on the page; a time at the end of its entry's line, which is also the line's
+	// hover, its field while it is written, and its mark when it has just changed; a ticked box's tick on its fill.
+	['--journal-second', ['--journal-page', '--journal-field', '--journal-hover', '--journal-fresh'], 45],
 	['--journal-on-fill', ['--journal-tick'], 60],
 	// The controls on the paper, in the host's own inks (Add an entry, Add a page, Earlier pages, the bar), and the toast.
 	...['--journal-chrome-ink', '--journal-chrome-soft'].map((ink): [string, string[], number] =>
 		[ink, ['--journal-page', '--journal-field', '--journal-hover'], 60]),
 	['--journal-page', ['--journal-ink', '--journal-chrome-ink'], 60],
 	['--journal-app-ink', ['--journal-app-bg', '--journal-app-field'], 60],
+	// A panel under the toolbar (Save as PDF's, the options'): its small names and the choices not chosen.
+	['--journal-app-muted', ['--journal-app-field'], 60],
 	['--journal-focus', ['--journal-page', '--journal-field'], 30],
 ];
 
@@ -62,7 +67,6 @@ describe('the Journal’s colours (worked out from the stylesheet source, as a b
 
 	it('without the host, the paper is the proof’s own, exactly', () => {
 		const own: [string, string][] = [
-			['--journal-desk', 'light-dark(#e6dccb, #13100f)'],
 			['--journal-page', 'light-dark(#fbf6ec, #1c1916)'],
 			['--journal-fresh', 'light-dark(#f3dfc1, #3b2d22)'],
 		];

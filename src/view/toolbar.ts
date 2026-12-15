@@ -1,7 +1,7 @@
-// The bar over the paper, one row at every width: which view (one toggle, the view shown filled in the accent; a press
+// The bar over the page, one row at every width: which view (one toggle, the view shown filled in the accent; a press
 // switches to the other, and on a wide bar a press on the other's name goes there); in Day, the day shown, the days either
-// side and the way back to today; Add a page (a plus and "Page"), which asks which day; and Save as PDF…, when the host can
-// save one. Drawn once per mount; `show` brings it in line with the
+// side and the way back to today; Add a page (a plus and "Page"), which asks which day; Save as PDF…, when the host can
+// save one; and the Journal's own options (`options.ts`). Drawn once per mount; `show` brings it in line with the
 // place. It says what the person asked for through `actions` and decides nothing itself.
 import { shortDate } from './dates.ts';
 import { icon } from './icons.ts';
@@ -16,6 +16,8 @@ export interface ToolbarActions {
 	add(date: string): void;
 	/** Save as PDF's choices under `anchor`; absent when the host cannot save a PDF, and then no control is drawn. */
 	pdf?(anchor: HTMLElement): void;
+	/** The Journal's own options (font, date, days) under `anchor`. */
+	options(anchor: HTMLElement): void;
 	/** Asks for a day under `anchor` (the day's date, or Add a page), then does `then` with it. */
 	pick(anchor: HTMLElement, ask: { value: string; max?: string; align: 'start' | 'end' }, then: (date: string) => void): void;
 }
@@ -50,7 +52,10 @@ export function createToolbar(actions: ToolbarActions): Toolbar {
 	const pdf = actions.pdf === undefined ? null : el('button', [icon('pdf'), el('span', [say('journal.view.pdf.short')], { class: 'add-words' })], {
 		type: 'button', 'data-pdf': '', class: 'pdf', 'aria-label': say('journal.view.pdf.button'), title: say('journal.view.pdf.button'), 'aria-haspopup': 'dialog',
 	});
-	const bar = el('nav', pdf === null ? [views, dayNav, add] : [views, dayNav, add, pdf], {
+	const options = el('button', [say('journal.view.options.short')], {
+		type: 'button', 'data-options': '', class: 'options', 'aria-label': say('journal.view.options.button'), title: say('journal.view.options.button'), 'aria-haspopup': 'dialog',
+	});
+	const bar = el('nav', pdf === null ? [views, dayNav, add, options] : [views, dayNav, add, pdf, options], {
 		class: 'toolbar', 'aria-label': say('journal.view.toolbar.label'),
 	});
 
@@ -72,6 +77,7 @@ export function createToolbar(actions: ToolbarActions): Toolbar {
 			case 'pick': return actions.pick(t, { value: place.date ?? today, align: 'start' }, (date) => actions.go(date));
 		}
 		if (t === pdf) return actions.pdf?.(t);
+		if (t === options) return actions.options(t);
 		// A page is added on a day up to today: the bot may write ahead, the person's Add a page does not.
 		if (t.hasAttribute('data-add')) actions.pick(t, { value: today, max: today, align: 'end' }, (date) => actions.add(date));
 	});

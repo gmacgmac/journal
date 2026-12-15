@@ -8,7 +8,13 @@ import { SEAM } from './seam.ts';
 export const PLUGIN_ID = 'journal';
 
 /** The faces the view's sheet declares (`src/view/fonts.css`), shipped in `view/fonts/` beside the sheet. */
-export const FONTS = ['literata-latin-wght-normal.woff2', 'literata-latin-wght-italic.woff2'];
+export const FONTS = [
+	'figtree-variable.woff2', 'bricolage-grotesque-latin-wght-normal.woff2',
+	'literata-latin-wght-normal.woff2', 'literata-latin-wght-italic.woff2',
+];
+
+/** Each family's licence (all OFL, which asks that its text goes wherever the face goes), beside the faces in `src/view/fonts/`. */
+export const FONT_LICENCES = ['OFL-figtree.txt', 'OFL-bricolage-grotesque.txt', 'OFL-literata.txt'];
 
 /** The words of the change line each kind of write names (docs/specification/plugin.md § Tools, What a write gives). */
 export const CHANGE_WORDS = ['journal.change.entry', 'journal.change.replace', 'journal.change.delete', 'journal.change.insert'];

@@ -1,7 +1,7 @@
 // WHAT IS ON THE SHEET, AND WHERE THE PERSON IS. Two views of one journal:
 //   journal  the running journal, newest first: today, then the days that have a page (the recent week read at once,
 //            older pages a batch at a time as the person scrolls, `feed.ts`); it opens at the top, today
-//   day      one day, alone, for reading or writing a long one; the toolbar steps a day at a time
+//   day      one day, alone under its month, for reading or writing a long one; the toolbar steps a day at a time
 // The place (the view, and the day in it) is kept through the host's store (`place.ts`), so the pane opens where the
 // person left it, and on today once the date has moved on. Every read is numbered, so only the newest draws; writing that
 // is open is saved before the sheet is drawn again, and a sheet that cannot be saved over stays.
@@ -9,7 +9,7 @@ import { addDays, daysBetween, localToday } from '../format/index.ts';
 import type { PluginStore } from '../vendor/plugin-host/plugin-host.ts';
 import { daySection, hasPage, patchDay } from './days.ts';
 import { recentDays, RECENT_DAYS, type Range } from './dates.ts';
-import { layout, PAGE_BATCH, placeSection, sectionsOf } from './feed.ts';
+import { layout, monthLine, PAGE_BATCH, placeSection, sectionsOf } from './feed.ts';
 import { keepPlace, readPlace, type Place } from './place.ts';
 import type { Page } from './session.ts';
 import type { Toolbar } from './toolbar.ts';
@@ -120,7 +120,8 @@ export function createViews(d: ViewsDeps) {
 		if (day === undefined) return (d.notify(r.ok ? say('journal.view.unreadable') : r.reason), false);
 		shown = new Map([[date, day]]);
 		sheet.dataset.view = 'day';
-		sheet.replaceChildren(daySection(day, page.hintId));
+		// Under its month: a day's own date names neither the month, in the margin, nor the year.
+		sheet.replaceChildren(monthLine(date), daySection(day, page.hintId));
 		setPlace({ view: 'day', date });
 		paper.scrollTop = 0;
 		return true;

@@ -1,9 +1,8 @@
-/* THE JOURNAL'S PAPER, IN THE HOST'S COLOURS (spec § The look). Every colour is a token here. Each reads the contract's
+/* THE JOURNAL'S PAGE, IN THE HOST'S COLOURS (spec § The look). Every colour is a token here. Each reads the contract's
    `--host-*` properties, and falls back to the proof's warm paper, both modes in one `light-dark()`, when the host sets
    none. A custom property keeps `light-dark()` unresolved until it is used, so the tokens resolve against the root's
    `color-scheme`, which the host's `--host-color-scheme` sets: the Journal follows the bot's light or dark, live.
-   Desk and page mix a little of the bot's accent into the host's grounds, so the page reads as paper in the bot's
-   colours; an accent left unset mixes the ground with itself, which is the ground. The fresh mark needs the accent: with
+   The page is the host's own surface, untinted; the bot's accent is in the type. The fresh mark needs the accent: with
    none, `--journal-fresh-tint` is invalid and the proof's own mark is used.
    Everything is under `.journal`: every selector, every custom property it sets (`--journal-*`) and its keyframes. */
 
@@ -11,34 +10,43 @@
    A host may have its own `.page`, `.title` or `.bar`; these rules reach only the Journal's. */
 .journal {
 	color-scheme: var(--host-color-scheme, light dark);
-	/* Type: the host's faces and size; the date headings keep the paper's serif. */
 	--journal-scale: var(--host-text-scale, 1);
 	--journal-rem: calc(1rem * var(--journal-scale));
-	/* The writing's size and leading, and one line of it: a time's line is that tall, so it centres on it. */
-	--journal-size: calc(17px * var(--journal-scale));
-	--journal-leading: 1.62;
-	--journal-line: calc(var(--journal-size) * var(--journal-leading));
-	/* On a narrow page, the room over an entry's divider and under it: a time sits nearer its own title; a divider with
-	   no time has as much room under it as over it. */
-	--journal-divider-over: calc(1.13 * var(--journal-size));
-	--journal-divider-under: calc(0.57 * var(--journal-size));
-	/* The times' column beside the writing: as wide as a time, which starts on the date's left edge (GM). The phone layout
-	   has no column: it sets each time on a line of its own. */
-	--journal-time-w: calc(2.75 * var(--journal-rem));
-	--journal-gutter: 18px;
-	/* The least a control is high on the phone layout, for a finger. */
-	--journal-tap: 44px;
-	/* The sheet: its widest, its inset, and the desk left under it past the last day (more while the writing bar is up). */
-	--journal-sheet-w: 880px;
-	--journal-sheet-pad: 44px 52px 56px;
-	/* The date over a day: clearly larger than an entry's title. */
-	--journal-date-size: calc(1.6 * var(--journal-rem));
-	--journal-end: 40px;
 	--journal-font: var(--host-font, system-ui, -apple-system, 'Segoe UI', sans-serif);
 	--journal-mono: var(--host-font-mono, ui-monospace, Menlo, monospace);
-	/* The page's own face first (`src/view/fonts.css`), so the page and its PDFs read the same on every device; the system
-	   serifs after it only cover a character outside its Latin set, or a host that refuses faces. */
+	/* Literata's own stack: the system serifs after it only cover a character outside its Latin set, or a host that
+	   refuses faces. */
 	--journal-serif: "journal-literata", 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, ui-serif, serif;
+	/* THE FACE (`src/view/options.ts` sets `data-face`; the faces are `src/view/fonts.css`): what the writing, an entry's
+	   title and the small labels (dates, times, the month) are set in. Written here for the first face, Figtree with
+	   titles in Bricolage Grotesque, so a root with no `data-face` wears it; the other three follow this block. Each face
+	   has its own `--journal-adj`: the four are drawn at different sizes for the same font-size, and this brings them to
+	   one size on the page. The host's face ends every stack, for a character a face lacks. */
+	--journal-face: "journal-figtree", var(--journal-font);
+	--journal-title-face: "journal-bricolage", "journal-figtree", var(--journal-font);
+	--journal-label: var(--journal-face);
+	--journal-adj: 0.97;
+	/* An entry's title, as many times its writing's size. */
+	--journal-title-scale: 1.12;
+	/* The writing's size and leading, and one line of it. */
+	--journal-size: calc(15px * var(--journal-scale) * var(--journal-adj));
+	--journal-leading: 1.5;
+	--journal-line: calc(var(--journal-size) * var(--journal-leading));
+	/* THE PAGE'S MEASURES. The writing is one column, `--journal-measure` at its widest, `--journal-edge` from the pane's
+	   sides. A day's date stands in a margin `--journal-rail` wide, `--journal-rail-gap` from the writing. Days are
+	   `--journal-day-gap` apart, half of it over the line between two days and half under; entries `--journal-entry-gap`
+	   apart. Compact days (`data-days`, below) close both up. */
+	--journal-measure: 720px;
+	--journal-edge: 28px;
+	--journal-rail: 56px;
+	--journal-rail-gap: 22px;
+	--journal-day-gap: 64px;
+	--journal-day-pad: calc(var(--journal-day-gap) / 2);
+	--journal-entry-gap: 1.3em;
+	/* The least a control is high on the phone layout, for a finger. */
+	--journal-tap: 44px;
+	/* The room left under the last day (more while the writing bar is up). */
+	--journal-end: 48px;
 	/* THE WRITING, ONE STEP LIGHTER (GM, 2026-11-19): the inks and accent the writing is set in (dates, times, titles, body,
 	   links) are the host's mixed with 12% white (`88%, #fff 12%` below), so its rich colours read a step lighter on the
 	   page. Everything else, the buttons, toolbar, bar, fills and focus ring (`--journal-chrome-*`, `--journal-app-*`,
@@ -52,10 +60,8 @@
 	--journal-app-raised: var(--host-surface-sunken, light-dark(#f5eee3, #25211e));
 	--journal-app-muted: var(--host-ink-muted, light-dark(#63523d, #dcd6d2));
 	--journal-app-line-strong: var(--host-line-strong, light-dark(#d8c8b0, #463f3a));
-	/* The paper. */
-	/* The desk is the app's own ground, the chat's beside it, untinted: the accent is for what is chosen, never a surface (GM). */
-	--journal-desk: var(--host-canvas, light-dark(#e6dccb, #13100f));
-	/* The paper is the host's own surface, untinted: an accent mixed into a dark ground reads as mud (GM, 2026-11-09). */
+	/* The page: the whole pane under the toolbar (GM, 2026-12-15: no sheet on a desk). */
+	/* The host's own surface, untinted: an accent mixed into a dark ground reads as mud (GM, 2026-11-09). */
 	--journal-page: var(--host-surface, light-dark(#fbf6ec, #1c1916));
 	--journal-field: var(--host-surface, light-dark(#fffdf8, #25211e));
 	--journal-hover: var(--host-surface-sunken, light-dark(#f4ecdf, #25211e));
@@ -68,7 +74,7 @@
 	/* The muted ink is lifted only in the dark: on light paper a step lighter drops it under Lc 60 (colours.test.ts). */
 	--journal-ink-soft-host: var(--host-ink-muted, light-dark(#6f5f4a, #c6baac));
 	--journal-ink-soft: color-mix(in oklab, var(--journal-ink-soft-host) 88%, light-dark(var(--journal-ink-soft-host), #fff) 12%);
-	/* The controls on the paper (Add an entry, Add a page, Earlier pages, the writing bar): the host's own inks, not lifted. */
+	/* The controls on the page (Add an entry, Add a page, Earlier pages, the writing bar): the host's own inks, not lifted. */
 	--journal-chrome-ink: var(--host-ink, light-dark(#2a241e, #ece5da));
 	--journal-chrome-soft: var(--host-ink-muted, light-dark(#6f5f4a, #c6baac));
 	/* The writing itself, one step softer than the ink, so an entry's title (in the ink) stands over its body. */
@@ -113,6 +119,13 @@
 	position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
 	container: journal / inline-size;
 
+	/* The other three faces. Literata and the app's font keep the labels in the host's face; Literata reads better with
+	   a little more leading. */
+	&[data-face='bricolage'] { --journal-face: "journal-bricolage", var(--journal-font); --journal-title-face: var(--journal-face); --journal-adj: 0.98; }
+	&[data-face='literata'] { --journal-face: var(--journal-serif); --journal-title-face: var(--journal-face); --journal-label: var(--journal-font); --journal-leading: 1.55; --journal-title-scale: 1.06; }
+	&[data-face='app'] { --journal-face: var(--journal-font); --journal-title-face: var(--journal-face); --journal-adj: 0.95; --journal-title-scale: 1.06; }
+	&[data-days='compact'] { --journal-day-pad: calc(var(--journal-day-gap) / 3.2); --journal-entry-gap: 0.85em; }
+
 	* { box-sizing: border-box; }
 	[data-pointer-focus] { --journal-ring: transparent; }
 	/* A host's own element rules reach in (the app sets every h2 small and in capitals); say ours. */
@@ -156,9 +169,9 @@
 	/* The Save as PDF panel, in the date panel's own box: two sections, each under a small name. The colours first, three small
 	   pages side by side, each drawn in its own colours, the chosen one ringed; then what to save, one row each, which
 	   saves at once. */
-	.pdf-menu { display: flex; flex-direction: column; gap: 10px; width: 19em; max-width: 100%; padding: 2px; }
+	.pdf-menu, .options-menu { display: flex; flex-direction: column; gap: 10px; width: 19em; max-width: 100%; padding: 2px; }
 	.pdf-menu > div + div { padding-top: 10px; border-top: 1px solid var(--dp-line); }
-	.pdf-section { margin: 0 6px 6px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dp-muted); }
+	.pdf-section, .options-section { margin: 0 6px 6px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dp-muted); }
 	.pdf-looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 	.pdf-menu .pdf-looks button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; border-radius: 9px; }
 	.pdf-swatch {
@@ -186,4 +199,11 @@
 	.pdf-note { color: var(--dp-muted); font-variant-numeric: tabular-nums; }
 	.pdf-more { display: flex; }
 	.pdf-menu .pdf-choices button:disabled { cursor: default; color: var(--dp-muted); }
+	/* The Journal's own options (options.ts), in the panel Save as PDF's choices use: each a small name over its choices,
+	   two to a row, the one chosen filled as the view shown is. The fill is said for hover too: the panel's own rule for a
+	   button under the pointer would paint over it. */
+	.options-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--dp-line); border-radius: 9px; }
+	.options-menu .options-choices button { padding: 6px 8px; border-radius: 6px; color: var(--dp-muted); white-space: nowrap; }
+	.options-menu .options-choices button:hover { color: var(--dp-ink); }
+	.options-menu .options-choices button[aria-checked='true'], .options-menu .options-choices button[aria-checked='true']:hover:not(:disabled) { color: var(--dp-on-fill); background: var(--dp-fill); }
 }
