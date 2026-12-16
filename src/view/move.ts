@@ -13,9 +13,11 @@ export const entryName = (e: Pick<EntrySpan, 'title' | 'time'>): string => e.tit
 
 /**
  * The edit that moves entry `from` to `slot` on `date`: in front of the entry that is in `slot`, or at the end of the day
- * when `slot` is past the last. Null when it would move nothing or names no place.
+ * when `slot` is past the last. Null when it would move nothing or names no place. Each entry is named by its heading's
+ * key, as the store's `move` reads it, never by its stored id: the two differ once a day's ids are stored.
  */
 export function moveEditOf(date: string, spans: readonly EntrySpan<Block>[], from: number, slot: number): Extract<Edit, { op: 'move' }> | null {
 	if (isStill(from, slot) || spans[from] === undefined || slot < 0 || slot > spans.length) return null;
-	return { op: 'move', date, entry: spans[from].id, blocks: spans[from].blocks.map((b) => b.key), before: spans[slot]?.id ?? null };
+	const head = (e: EntrySpan<Block>) => e.blocks[0]!.key;
+	return { op: 'move', date, entry: head(spans[from]), blocks: spans[from].blocks.map((b) => b.key), before: spans[slot] === undefined ? null : head(spans[slot]) };
 }

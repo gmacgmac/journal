@@ -5,8 +5,6 @@
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Journal (dev)</title>
 	<link rel="stylesheet" href="./dev.css">
-	<!-- A third pane width beside dev.css's two: 400px, the narrowest the page is checked at. -->
-	<style>.dev-pane[data-width='400'] { flex: 0 0 400px; }</style>
 </head>
 <body>
 	<header class="dev-bar">
@@ -29,28 +27,21 @@
 			<label><input type="radio" name="mode" value="dark"> Dark</label>
 		</fieldset>
 		<fieldset>
-			<!-- Shows only while the font chosen in the Journal's own settings (the cog) is Literata: it stands in for that face alone. -->
-			<legend>In place of Literata</legend>
-			<select name="serif" aria-label="A serif in place of Literata, while Literata is the font chosen">
-				<option value="">Literata itself</option>
-				<option value="'Iowan Old Style', serif">Iowan Old Style</option>
-				<option value="Charter, 'Bitstream Charter', serif">Charter</option>
-				<option value="ui-serif, 'New York', serif">New York (Safari and the desktop app only)</option>
-				<option value="Palatino, 'Palatino Linotype', serif">Palatino</option>
-				<option value="Baskerville, 'Baskerville Old Face', serif">Baskerville</option>
-				<option value="'Hoefler Text', serif">Hoefler Text</option>
-				<option value="Georgia, serif">Georgia</option>
-			</select>
-		</fieldset>
-		<fieldset>
 			<legend>Width</legend>
 			<label><input type="radio" name="width" value="wide" checked> Wide</label>
-			<label><input type="radio" name="width" value="narrow"> Narrow (420px pane)</label>
-			<label><input type="radio" name="width" value="400"> 400px pane</label>
+			<label><input type="radio" name="width" value="850"> 850px</label>
+			<label><input type="radio" name="width" value="narrow"> 420px</label>
+			<label><input type="radio" name="width" value="400"> 400px</label>
+		</fieldset>
+		<fieldset>
+			<legend>Header</legend>
+			<label><input type="radio" name="header" value="own" checked> The Journal’s toolbar</label>
+			<label><input type="radio" name="header" value="app"> The app’s (stand-in)</label>
 		</fieldset>
 	</header>
 	<main class="dev-stage">
 		<section class="dev-pane" id="pane">
+			<header class="dev-head" id="head" hidden></header>
 			<div class="dev-root" id="root"></div>
 		</section>
 		<aside class="dev-log" aria-label="What the Journal asked of its host">

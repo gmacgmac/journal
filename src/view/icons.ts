@@ -26,6 +26,11 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** An icon drawn by paths alone, as one string of path data: how the app's header takes a plugin's own icon, which it
+ *  strokes itself on the same 24-unit box. */
+export type PathIcon = { [K in IconName]: (typeof ICONS)[K] extends readonly `M${string}`[] ? K : never }[IconName];
+export const iconPath = (name: PathIcon): string => ICONS[name].join('');
+
 export function icon(name: IconName): SVGSVGElement {
 	const svg = document.createElementNS(SVG, 'svg');
 	for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', class: 'icon', 'aria-hidden': 'true', focusable: 'false' })) svg.setAttribute(k, v);

@@ -1,8 +1,10 @@
 // The page's half of a stand-in host (`npm run dev`, see dev/server.ts): the contract's `PluginHost` for the real
 // `mount`, the way nclite's pane gives it (nclite `app/src/lib/plugins/host.ts`), plus switches to try the Journal in
-// its own colours or a bot's, light or dark, wide or in a narrow pane. Never shipped.
+// its own colours or a bot's, light or dark, at the pane widths it is checked at, and with the app's header (a stand-in,
+// `header.ts`) or with none, when the Journal draws its own toolbar. Never shipped.
 import type { Chip, ConfirmAsk, PluginEvent, PdfAsk, PluginHost } from '../src/vendor/plugin-host/plugin-host.ts';
 import { mount } from '../src/view/view.ts';
+import { standInHeader } from './header.ts';
 import { installOverlayScroll } from './overlay-scroll/overlay-scroll.ts';
 import './overlay-scroll/overlay-scroll.css';
 // The view's own faces, as the built sheet carries them at its top (bin/build-plugin.ts `shipFonts`).
@@ -55,11 +57,6 @@ function dress(): void {
 	pane.style.setProperty('--host-color-scheme', mode);
 	pane.style.setProperty('--host-font', "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif");
 	pane.style.setProperty('--host-font-mono', "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace");
-	// A serif to compare with Literata: set on the Journal's own root, where `--journal-serif` (Literata's stack) is
-	// declared. It shows only while Literata is the font chosen in the Journal's own settings.
-	const serif = $<HTMLSelectElement>('select[name=serif]').value;
-	if (serif === '') root.style.removeProperty('--journal-serif');
-	else root.style.setProperty('--journal-serif', serif);
 	for (const p of COLOUR_PROPS) pane.style.removeProperty(p);
 	if (look !== 'bot') return;
 	const a = ACCENTS[$<HTMLSelectElement>('select[name=accent]').value]!;
@@ -86,13 +83,17 @@ try {
 		else if (el instanceof HTMLSelectElement) el.value = value;
 	}
 } catch { /* a page with no storage starts on the defaults */ }
-$('.dev-bar').addEventListener('change', () => {
-	const form = Object.fromEntries(['look', 'mode', 'width', 'accent', 'serif'].map((n) => [n,
+$('.dev-bar').addEventListener('change', (e) => {
+	const form = Object.fromEntries(['look', 'mode', 'width', 'accent', 'header'].map((n) => [n,
 		(document.querySelector<HTMLInputElement>(`input[name=${n}]:checked`) ?? document.querySelector<HTMLSelectElement>(`select[name=${n}]`))?.value ?? '']));
 	try { localStorage.setItem(SAVED, JSON.stringify(form)); } catch { /* fine */ }
+	// The view reads whether the host has a header once, as it mounts: a page drawn again mounts it in the other host.
+	if ((e.target as HTMLInputElement).name === 'header') return location.reload();
 	dress();
 });
 dress();
+/** The app's header, stood in for, or none: then the Journal draws its own toolbar. */
+const withHeader = $<HTMLInputElement>('input[name=header]:checked').value === 'app';
 
 // ─── The host ────────────────────────────────────────────────────────────────────────────────────────────────────
 const listeners = new Set<(e: PluginEvent) => void>();
@@ -152,7 +153,7 @@ function savePdfAsk(ask: PdfAsk = {}): Promise<void> {
 }
 
 const PREFIX = 'journal-dev-store:';
-const chip = (c: Chip) => `${c.label}${c.detail ? ` (${c.detail})` : ''}`;
+const chip = (c: Chip) => `${c.kind}: ${c.label}${c.detail ? ` (${c.detail})` : ''}`;
 const host: PluginHost = {
 	api: (path, init) => fetch(`/api/journal/${path}`, init),
 	events(listener) {
@@ -192,6 +193,18 @@ const host: PluginHost = {
 	},
 };
 let rechip = false;
+if (withHeader) {
+	const head = $<HTMLElement>('#head');
+	head.hidden = false;
+	pane.dataset.header = '';
+	host.header = standInHeader({
+		bar: head, pane, name: 'Journal', log,
+		add: () => {
+			const c = view.pageChip();
+			log('chat.add', c === null ? 'nothing to add' : chip(c));
+		},
+	});
+}
 
 // The view, on `window.journal` for the console: `journal.pageChip()`, `journal.reveal({ date })`, `journal.leave()`.
 const view = mount(root, host);

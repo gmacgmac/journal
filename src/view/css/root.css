@@ -168,8 +168,8 @@
 	.day-pick .icon { width: 0.85em; height: 0.85em; transform: rotate(90deg); color: var(--journal-app-muted); }
 	/* Day's panel (`createDayPicker`'s `day`): the day before, Today and the day after, over the calendar. */
 	.day-steps { display: flex; gap: 4px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--dp-line); }
-	.journal-dp .day-steps button { flex: 1; padding: 6px 4px; white-space: nowrap; }
-	.journal-dp .day-steps button:disabled { color: var(--dp-muted); cursor: default; }
+	:is(.journal-dp, .journal-inset) .day-steps button { flex: 1; padding: 6px 4px; white-space: nowrap; }
+	:is(.journal-dp, .journal-inset) .day-steps button:disabled { color: var(--dp-muted); cursor: default; }
 	/* An icon is a flat stroke in its text's colour, as tall as a capital and a little more. */
 	.icon { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 	.add-page { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
@@ -218,4 +218,15 @@
 	.options-menu .options-choices button { padding: 6px 8px; border-radius: 6px; color: var(--dp-muted); white-space: nowrap; }
 	.options-menu .options-choices button:hover { color: var(--dp-ink); }
 	.options-menu .options-choices button[aria-checked='true'], .options-menu .options-choices button[aria-checked='true']:hover:not(:disabled) { color: var(--dp-on-fill); background: var(--dp-fill); }
+	/* A PANEL IN THE APP'S HEADER (`header.ts`; `fill`, day-picker.ts): the app's pop-up holds it, with the pane's ground,
+	   edge and shadow. It wears `.journal` for the tokens and every rule under that scope, so here it is laid out as the
+	   pop-up's content, not as a pane: no height of its own, and no size container, which would give it no width in a
+	   pop-up as wide as what it holds. Inside, what `.dp-popover` gives the Journal's own panels (date-pick.css). */
+	&.journal-panel {
+		position: static; display: block; height: auto; container-type: normal;
+		font: 14px/1.3 var(--dp-font); color: var(--dp-ink);
+	}
+	.journal-inset button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--dp-radius); cursor: pointer; }
+	.journal-inset button:hover:not(:disabled, [aria-disabled='true']) { background: var(--dp-hover); }
+	.journal-inset :focus-visible { outline: 2px solid var(--dp-ring); outline-offset: 1px; }
 }

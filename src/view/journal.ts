@@ -9,9 +9,12 @@
 //   host.confirm    from `leave()` (`leave.ts`), and before a whole day is removed
 //   host.savePdf    Save as PDF…, when the host can save one (`pdf.ts`)
 //   host.pageChanged  once the first draw settles, then each time `pageChip()` would answer something else
+//   host.header     where given, the controls as a list the app draws in the pane's header (`header.ts`); without it,
+//                   the Journal's own toolbar (`toolbar.ts`)
 // Inside, the pieces are:
 //   views.ts    what is on the sheet: the running journal (feed.ts) or one day, and the place kept (place.ts)
 //   toolbar.ts  the view, the day, Add a page, Save as PDF and the options: one list made from the place
+//   header.ts   that list in the app's header, the options in the app's cog
 //   options.ts  the face, where the date stands, and compact days: kept, and worn by the root for the stylesheet
 //   days.ts     draws days and patches only what changed
 //   editor.ts   writing in place, with specs.ts (blocks) and drafts.ts (new writing)
@@ -39,7 +42,8 @@ import { createLeave } from './leave.ts';
 import { readReveal } from './reveal.ts';
 import { entryHeadOf, type BlockNode, type Page } from './session.ts';
 import { bodySpec, headingSpec, timeNow } from './specs.ts';
-import { createToolbar } from './toolbar.ts';
+import { createHeader } from './header.ts';
+import { createToolbar, type ToolbarActions } from './toolbar.ts';
 import { createUndo } from './undo.ts';
 import { createViews } from './views.ts';
 import { createRoutes } from './wire.ts';
@@ -47,21 +51,25 @@ import { say } from './words.ts';
 
 export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	const saver = pdfSaverOf(host);
-	const toolbar = createToolbar({
+	const live = { on: true };
+	const actions: ToolbarActions = {
 		view: (v) => void (v === views.place.view ? undefined : v === 'journal' ? views.showJournal() : views.showDay(views.place.date ?? localToday())),
 		go: (date) => void views.showDay(date),
 		add: (date) => void addPage(date),
-		pick: (anchor, ask, then) => picker.calendar(anchor, { ...ask, onPick: then }),
-		day: (anchor, value, then) => picker.day(anchor, value, then),
-		...(saver === null ? {} : { pdf: (anchor: HTMLElement) => pdf!.open(anchor) }),
-		options: (anchor) => options.open(anchor),
-	});
-	const parts = drawView(root, toolbar.el);
+		pick: (at, ask, then) => picker.calendar(at, { ...ask, onPick: then }),
+		day: (at, value, then) => picker.day(at, value, then),
+		...(saver === null ? {} : { pdf: (at) => pdf!.open(at) }),
+		options: (at) => options.open(at),
+	};
+	// The app's header, where the host gives one: then the Journal draws no toolbar row of its own.
+	const header = host.header === undefined ? null : createHeader(host.header, actions, live);
+	const toolbar = header === null ? createToolbar(actions) : null;
+	const controls = header ?? toolbar!;
+	const parts = drawView(root, toolbar?.el ?? null);
 	const { paper, sheet, hintId } = parts;
 	const routes = createRoutes(host.api);
 	const picker = createDayPicker(root, paper, routes, localToday);
 	const options = createOptions({ store: host.store, root, picker });
-	const live = { on: true };
 	const notify = (text: string, tone: 'info' | 'error' = 'error') => void (live.on && host.notify(text, tone));
 	// The marks that add an entry or a day to the chat are drawn on every page; the stylesheet shows them only on a root
 	// that wears this, so a host with nowhere to stage a chip offers none.
@@ -121,7 +129,7 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		toldChip = now;
 		host.pageChanged();
 	}
-	const views = createViews({ paper, sheet, routes, page, toolbar, store: host.store, live, notify, onShow: chipMayHaveChanged });
+	const views = createViews({ paper, sheet, routes, page, controls, store: host.store, live, notify, onShow: chipMayHaveChanged });
 	const undo = createUndo(page, parts.toast, root);
 	/**
 	 * A saved PDF is set in the face the page wears: the element for paper is given the root's `data-face`, which its
@@ -139,7 +147,7 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		saver: inFace(saver), routes, picker, live, notify, store: host.store, source: root,
 		dayOnScreen: () => views.place.date ?? localToday(),
 		today: localToday,
-		busy: (on) => toolbar.saving(on),
+		busy: (on) => controls.saving(on),
 	});
 	const drag = createDrag({ root, paper, sheet, page, day: (date) => views.shown.get(date), undo: (u, label) => undo.push(u, label), live });
 	const offFocus = trackFocusSource(root);
@@ -385,6 +393,7 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		unmount() {
 			// Never asks and never saves (the host called `leave()` first): open writing is closed as it was.
 			live.on = false;
+			header?.dispose();
 			picker.close();
 			page.sessions.current?.discard();
 			offEvents();

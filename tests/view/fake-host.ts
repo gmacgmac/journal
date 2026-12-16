@@ -6,7 +6,7 @@ import { word } from '../../src/engine/words.ts';
 import { dateHeading, dateTitle, daysBetween, entrySpansOf, keyedBlocks, localToday, withoutIds } from '../../src/format/index.ts';
 import type { Block, Day, Edit } from '../../src/seam-types.ts';
 import { plan, undoOf, version } from '../../src/store/index.ts';
-import type { Chip, ConfirmAsk, PluginEvent, PluginHost, Ref } from '../../src/vendor/plugin-host/plugin-host.ts';
+import type { Chip, ConfirmAsk, HeaderEvent, HeaderSpec, PluginEvent, PluginHeader, PluginHost, Ref } from '../../src/vendor/plugin-host/plugin-host.ts';
 import { recentDays } from '../../src/view/dates.ts';
 import { mountJournal } from '../../src/view/journal.ts';
 import { fire, newRoot, settle, type FakeElement } from './fake-dom.ts';
@@ -107,6 +107,38 @@ export function fakeHost() {
 	/** A day file's writing, the ids a save stores set aside: what a test of the page's edits compares (the ids: ids.test.ts). */
 	const written = (date: string): string | undefined => (files.has(date) ? withoutIds(files.get(date)!) : undefined);
 	return { host, files, written, problems, calls, listeners, knobs, emit, dayOf, useStore: (m: Map<string, string>) => void (store = m) };
+}
+
+/**
+ * The app's header as nclite gives one (`PluginHeader`): every list the view sets is kept, and the person's acts are sent
+ * as the host sends them. A panel is opened with an empty element of the pane's, and its `close` (the view's, or the
+ * person's from the app) says `close` and empties the element, once.
+ */
+export function fakeHeader() {
+	const specs: HeaderSpec[] = [];
+	const listeners = new Set<(e: HeaderEvent) => void>();
+	/** The ids of the pop-ups that closed, in order. */
+	const closed: string[] = [];
+	const send = (e: HeaderEvent) => { for (const l of listeners) l(e); };
+	const header: PluginHeader = { set: (spec) => void specs.push(spec), on: (l) => (listeners.add(l), () => void listeners.delete(l)) };
+	return {
+		header, specs, closed, listeners,
+		get last(): HeaderSpec { return specs.at(-1)!; },
+		press: (id: string) => send({ kind: 'press', id }),
+		open(id: string) {
+			const root = document.createElement('div');
+			let shut = false;
+			const close = () => {
+				if (shut) return;
+				shut = true;
+				closed.push(id);
+				send({ kind: 'close', id });
+				root.replaceChildren();
+			};
+			send({ kind: 'open', id, root, close });
+			return { root, close, get shut() { return shut; } };
+		},
+	};
 }
 
 /** A journal mounted on a fake host, its first read drawn. */

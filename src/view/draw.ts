@@ -1,4 +1,5 @@
-// The Journal's own markup, drawn inside the root its host gives it: the toolbar (`toolbar.ts`), the paper and its one
+// The Journal's own markup, drawn inside the root its host gives it: the toolbar (`toolbar.ts`) unless the app's header
+// holds the controls (`header.ts`), the paper and its one
 // sheet, the writing bar and the toast. Nothing outside the root is touched, and nothing here is shared between mounts: even the writing
 // hint's id is this mount's own, so two journals in one page never point at each other's.
 import { icon } from './icons.ts';
@@ -50,8 +51,8 @@ export interface Drawn {
 /** A fresh id for this mount's hint, so ids never collide across mounts. No counter: nothing kept in the module. */
 const freshId = () => `journal-hint-${Math.random().toString(36).slice(2, 10)}`;
 
-/** Draw the view into `root` and hand back the parts the mount wires up. */
-export function drawView(root: HTMLElement, toolbar: HTMLElement): Drawn {
+/** Draw the view into `root` and hand back the parts the mount wires up. `toolbar` null: no toolbar row. */
+export function drawView(root: HTMLElement, toolbar: HTMLElement | null): Drawn {
 	const hintId = freshId();
 	const sheet = el('div', [], { class: 'sheet' });
 	const paper = el('div', [sheet], { class: 'paper' });
@@ -60,6 +61,6 @@ export function drawView(root: HTMLElement, toolbar: HTMLElement): Drawn {
 	const toast = el('div', [el('span'), undo], { class: 'toast', role: 'status', 'aria-live': 'polite', hidden: '' });
 	const writing = bar();
 	root.classList.add('journal');
-	root.replaceChildren(el('div', [toolbar], { class: 'journal-tools' }), paper, hint, writing, toast);
+	root.replaceChildren(...(toolbar === null ? [] : [el('div', [toolbar], { class: 'journal-tools' })]), paper, hint, writing, toast);
 	return { paper, sheet, bar: writing, toast, hintId };
 }

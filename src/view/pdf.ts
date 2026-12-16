@@ -14,7 +14,7 @@ import { MAX_PAGES, MAX_RANGE_DAYS, addDays, dateTitle, entryOf } from '../forma
 import { HOST_PROPERTIES, type PluginHost, type PluginStore, type PdfAsk, type PrintLook } from '../vendor/plugin-host/plugin-host.ts';
 import { hasPage, writingOf } from './days.ts';
 import { dayMonth, shortDate } from './dates.ts';
-import type { DayPicker } from './day-picker.ts';
+import type { At, DayPicker } from './day-picker.ts';
 import { icon } from './icons.ts';
 import { el, renderMarkdown } from './render.ts';
 import type { Day, Routes } from './wire.ts';
@@ -251,8 +251,11 @@ export function createSavePdf(d: SavePdfDeps) {
 		}
 	}
 
-	/** The panel under the Save as PDF… button: the colours first, then what to save, which saves at once. */
-	function open(anchor: HTMLElement): void {
+	/**
+	 * The panel from the Save as PDF… control, under the Journal's own button or in the app's header's pop-up: the colours
+	 * first, then what to save, which saves at once. A range asks its two days in the same place.
+	 */
+	function open(at: At): void {
 		const day = d.dayOnScreen();
 		const choice = (words: string, kind: string, note: Node) =>
 			el('button', [el('span', [words]), note], { type: 'button', 'data-choice': kind });
@@ -276,15 +279,15 @@ export function createSavePdf(d: SavePdfDeps) {
 			if (kind === 'all') return void run({ kind: 'all' });
 			// A range: the first day, then the last, no later than today and no earlier than the first.
 			const today = d.today();
-			d.picker.calendar(anchor, {
+			d.picker.calendar(at, {
 				value: day, max: today, align: 'end', label: say('journal.view.pdf.from'),
-				onPick: (from) => d.picker.calendar(anchor, {
+				onPick: (from) => d.picker.calendar(at, {
 					value: from > day ? from : day, min: from, max: today, align: 'end', label: say('journal.view.pdf.to'),
 					onPick: (to) => void run({ kind: 'range', from, to }),
 				}),
 			});
 		});
-		d.picker.panel(anchor, menu, say('journal.view.pdf.menu'), () => choices.querySelector<HTMLElement>('button')?.focus());
+		d.picker.panel(at, menu, say('journal.view.pdf.menu'), () => choices.querySelector<HTMLElement>('button')?.focus());
 	}
 
 	return { open };

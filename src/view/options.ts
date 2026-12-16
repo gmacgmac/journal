@@ -2,9 +2,11 @@
 // are compact. Kept per bot on this device through the host's `store`, as the place is (`place.ts`): a convenience the
 // store may lose, and then the defaults answer. The page wears them as three attributes on its root, which the
 // stylesheet reads (`src/view/css/root.css`, `sheet.css`), so a change shows at once and nothing is drawn again.
-// The panel that offers them is the Journal's own: the app's header draws no control for a plugin's options.
+// The panel that offers them is the Journal's own: under its toolbar's cog, or, where the app's header has a cog of its
+// own, in the part of that cog's pop-up the app keeps for the Journal (`header.ts`). The app offers plugins no choice
+// menu of its own, so the choices are drawn here either way.
 import type { PluginStore } from '../vendor/plugin-host/plugin-host.ts';
-import type { DayPicker } from './day-picker.ts';
+import type { At, DayPicker } from './day-picker.ts';
 import { el } from './render.ts';
 import { say, type ViewWord } from './words.ts';
 
@@ -114,14 +116,14 @@ export function createOptions(d: OptionsDeps) {
 
 	return {
 		get now(): Options { return now; },
-		/** The panel under `anchor` (the toolbar's control): Font, Date and Days. A second press on the control closes it. */
-		open(anchor: HTMLElement): void {
+		/** The panel at `at` (the toolbar's cog, or the app's cog's part for the Journal): Font, Date and Days. */
+		open(at: At): void {
 			const menu = el('div', [
 				group('face', 'journal.view.options.font', FACES, FACE_WORDS),
 				group('date', 'journal.view.options.date', DATE_PLACES, DATE_WORDS),
 				group('days', 'journal.view.options.days', DENSITIES, DAYS_WORDS),
 			], { class: 'options-menu' });
-			d.picker.panel(anchor, menu, say('journal.view.options.button'), () => menu.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
+			d.picker.panel(at, menu, say('journal.view.options.button'), () => menu.querySelector<HTMLElement>('[aria-checked="true"]')?.focus());
 		},
 	};
 }

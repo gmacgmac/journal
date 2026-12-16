@@ -3,29 +3,32 @@
 // the day picker, the days either side and Today (`createDayPicker`'s `day`); Add a page (a plus and "Page"), which asks
 // which day; Save as PDF…, when the host can save one; and the Journal's own options (`options.ts`), a cog. Short of room,
 // Page and PDF drop their words and the day stacks its weekday over its date, inside its own height (phone.css).
-// THE CONTROLS ARE ONE LIST MADE FROM THE PLACE (`controlsOf`), so the same list can be handed to the app's header. Each
+// THE CONTROLS ARE ONE LIST MADE FROM THE PLACE (`controlsOf`): the same list goes to the app's header where the host
+// has one (`header.ts`), and then this bar is not drawn at all. Each
 // control is drawn once, and `show` brings it in line with the list: a control never leaves the bar while the person may
 // be on it, and none changes height when another comes or goes. The bar says what the person asked for through `actions`
 // and decides nothing itself.
 import { WEEKDAYS } from '../format/index.ts';
 import { dayMonth } from './dates.ts';
+import type { At } from './day-picker.ts';
 import { icon } from './icons.ts';
 import type { Place, View } from './place.ts';
 import { el } from './render.ts';
 import { say, type ViewWord } from './words.ts';
 
+/** What the person asked for, from this bar or from the app's header: each panel opens `at` the control's own place. */
 export interface ToolbarActions {
 	view(view: View): void;
 	go(date: string): void;
 	add(date: string): void;
-	/** Save as PDF's choices under `anchor`; absent when the host cannot save a PDF, and then no control is drawn. */
-	pdf?(anchor: HTMLElement): void;
-	/** The Journal's own options (font, date, days) under `anchor`. */
-	options(anchor: HTMLElement): void;
-	/** Asks for a day under `anchor` (Add a page), then does `then` with it. */
-	pick(anchor: HTMLElement, ask: { value: string; max?: string; align: 'start' | 'end' }, then: (date: string) => void): void;
-	/** Day's panel under `anchor`: the day picker, the days either side of `value` and Today; `then` goes to the one chosen. */
-	day(anchor: HTMLElement, value: string, then: (date: string) => void): void;
+	/** Save as PDF's choices; absent when the host cannot save a PDF, and then no control is drawn. */
+	pdf?(at: At): void;
+	/** The Journal's own options (font, date, days). */
+	options(at: At): void;
+	/** Asks for a day (Add a page), then does `then` with it. */
+	pick(at: At, ask: { value: string; max?: string; align: 'start' | 'end' }, then: (date: string) => void): void;
+	/** Day's panel: the day picker, the days either side of `value` and Today; `then` goes to the one chosen. */
+	day(at: At, value: string, then: (date: string) => void): void;
 }
 
 /** One control of the bar, as the place makes it: what it shows and what a reader of the page hears. */
@@ -35,15 +38,22 @@ export type ToolbarControl =
 	| { kind: 'page' | 'pdf'; word: string; name: string }
 	| { kind: 'options'; name: string };
 
-export interface Toolbar {
-	el: HTMLElement;
+/** The Journal's controls, wherever they are drawn: told the place each time it changes. */
+export interface Controls {
 	show(place: Place, today: string): void;
 	/** A PDF is being saved: its control waits. */
 	saving(on: boolean): void;
 }
 
+export interface Toolbar extends Controls {
+	el: HTMLElement;
+}
+
 const VIEW_WORDS: Record<View, ViewWord> = { journal: 'journal.view.views.journal', day: 'journal.view.views.day' };
-const other = (view: View): View => (view === 'journal' ? 'day' : 'journal');
+export const other = (view: View): View => (view === 'journal' ? 'day' : 'journal');
+
+/** Add a page asks for a day up to today: the bot may write ahead, the person's Add a page does not. */
+export const pageAsk = (today: string) => ({ value: today, max: today, align: 'end' as const });
 
 /** The bar's controls, in order, for `place` on `today`: the day only in Day, Save as PDF only when the host can save one. */
 export function controlsOf(place: Place, today: string, can: { pdf: boolean }): ToolbarControl[] {
@@ -90,8 +100,7 @@ export function createToolbar(actions: ToolbarActions): Toolbar {
 		if (t === day && place.view === 'day') return actions.day(day, place.date, (d) => actions.go(d));
 		if (t === pdf && pdf !== null) return actions.pdf?.(pdf);
 		if (t === options) return actions.options(options);
-		// A page is added on a day up to today: the bot may write ahead, the person's Add a page does not.
-		if (t === add) actions.pick(add, { value: today, max: today, align: 'end' }, (d) => actions.add(d));
+		if (t === add) actions.pick(add, pageAsk(today), (d) => actions.add(d));
 	});
 
 	const api: Toolbar = {

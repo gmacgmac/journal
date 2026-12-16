@@ -12,8 +12,55 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; backgrou
 .dev-stage { flex: 1; min-height: 0; display: flex; gap: 16px; padding: 16px; }
 /* The pane: a definite size, as nclite's `.root` gives one (position absolute, inset 0, in a sized body). */
 .dev-pane { position: relative; flex: 1; min-width: 0; border: 1px solid light-dark(#d4d4d4, #2a2a2a); border-radius: 6px; overflow: hidden; }
+/* The widths the page is checked at, beside the wide one. */
+.dev-pane[data-width='850'] { flex: 0 0 850px; }
 .dev-pane[data-width='narrow'] { flex: 0 0 420px; }
+.dev-pane[data-width='400'] { flex: 0 0 400px; }
 .dev-root { position: absolute; inset: 0; isolation: isolate; }
+
+/* THE APP'S HEADER, STOOD IN FOR (header.ts): one row of one height over the Journal's root, in the pane's colours
+   (the dev bar's, or a fallback near nclite's warm palette). Its controls are one height, and nothing in one grows it. */
+.dev-pane { --dev-head-h: 44px; color-scheme: var(--host-color-scheme, light dark); }
+.dev-pane[data-header] .dev-root { top: var(--dev-head-h); }
+.dev-head {
+	position: absolute; inset: 0 0 auto; height: var(--dev-head-h); display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 0 10px;
+	overflow: hidden; font: 13px/1.2 var(--host-font, system-ui, sans-serif);
+	color: var(--host-ink, light-dark(#141414, #fafafa)); background: var(--host-canvas, light-dark(#faf6ef, #13100f));
+	border-bottom: 1px solid var(--host-line, light-dark(#e9ddcc, #332d29));
+}
+.dev-head[hidden] { display: none; }
+.dev-head > * { flex: none; }
+.dev-head-name { margin-right: auto; font-weight: 600; }
+.dev-head-items { display: flex; align-items: center; gap: 6px; }
+.dev-head-rule { width: 1px; height: 18px; background: var(--host-line-strong, light-dark(#d8c8b0, #463f3a)); }
+.dev-hc {
+	display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; min-width: 30px; padding: 0 10px;
+	font: inherit; white-space: nowrap; color: inherit; background: transparent; border: 1px solid var(--host-line, light-dark(#e9ddcc, #332d29)); border-radius: 7px; cursor: pointer;
+}
+.dev-hc[hidden] { display: none; }
+.dev-hc:hover:not(:disabled) { background: var(--host-surface-sunken, light-dark(#f5eee3, #25211e)); }
+.dev-hc:disabled { opacity: 0.5; cursor: progress; }
+.dev-hc.primary { background: color-mix(in srgb, var(--host-accent, #e86a38) 16%, transparent); border-color: color-mix(in srgb, var(--host-accent, #e86a38) 45%, transparent); }
+.dev-hc svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.dev-hc-words { display: inline-flex; align-items: baseline; gap: 0.3em; }
+.dev-hc-detail { font-variant-numeric: tabular-nums; }
+/* Short of room: words go, the icon stays; a detail stacks under its label, two short lines in the same height. */
+.dev-hc[data-fit='icon'] { padding: 0; width: 30px; }
+.dev-hc[data-fit='icon'] .dev-hc-words { display: none; }
+.dev-hc[data-fit='stacked'] .dev-hc-words { flex-direction: column; align-items: center; gap: 0; font-size: 11px; line-height: 1.1; }
+.dev-hc-group { display: inline-flex; }
+.dev-hc-group > .dev-hc + .dev-hc { margin-left: -1px; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.dev-hc-group > .dev-hc:has(+ .dev-hc) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.dev-cog, .dev-add { padding: 0; width: 30px; }
+.dev-hc:focus-visible { outline: 2px solid var(--host-accent, #e86a38); outline-offset: 2px; }
+/* A header pop-up: in the pane, under its control, in the pane's colours, the plugin's element inside it. */
+.dev-pop {
+	position: absolute; z-index: 30; overflow: auto; padding: 10px; min-width: 200px;
+	color: var(--host-ink, light-dark(#141414, #fafafa)); background: var(--host-surface, light-dark(#fffdfa, #1c1916));
+	border: 1px solid var(--host-line, light-dark(#e9ddcc, #332d29)); border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+.dev-pop-name { margin: 0 4px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+.dev-pop-note { max-width: 18em; margin: 0 4px 12px; font-size: 12px; opacity: 0.8; }
 
 .dev-log { flex: 0 0 260px; min-height: 0; overflow: auto; font-size: 12px; }
 .dev-log h2 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: light-dark(#777, #888); }

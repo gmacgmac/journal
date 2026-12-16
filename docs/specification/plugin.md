@@ -51,7 +51,9 @@ Two folders of this repo are copies of nclite's files, never edited here, and th
   built against, so held by structure**: nclite pins the Journal's seam in its row and compiles its host against this repo's
   `plugin.d.ts`. Its `vendored.json` entry records what this build was made against and is never compared, so a change to the
   contract that is not breaking needs no rebuild here; one that is breaking fails nclite's app check until this repo is
-  synced, `SEAM` is raised, and the Journal is rebuilt and vendored.
+  synced, `SEAM` is raised, and the Journal is rebuilt and vendored. Every optional member the view uses (`savePdf`,
+  `header`) is looked for as it mounts, so the Journal runs on a host that gives less, drawing its own controls instead
+  (§ The view).
 
 Each folder has a `SHA256.json` (file name to sha256), written by `npm run sync:nclite -- <nclite checkout>`
 (`bin/sync-nclite.ts`). The build writes `vendored.json` from the two manifests, keyed by nclite's path:
@@ -687,8 +689,8 @@ module-level variable holds a day, a session, a listener or a timer, so two moun
   on the page's own ground, and the next month's line comes up over it; a day brought to the top, as when the pane opens
   on the day it was left on (`find`), stops under it, so that day's month is what shows, and the place kept is the first
   day below it (`scrolled`, `src/view/views.ts`). The stylesheet's, § The look.
-- **Day**, one day alone under its month's line (`drawDay`, `src/view/views.ts`), for a long day. The toolbar's day opens
-  its panel: the day before, Today and the day after, over the calendar (`DayPicker.day`, `src/view/day-picker.ts`). A
+- **Day**, one day alone under its month's line (`drawDay`, `src/view/views.ts`), for a long day. The day beside the view
+  toggle (in the toolbar, or in the app's header) opens its panel: the day before, Today and the day after, over the calendar (`DayPicker.day`, `src/view/day-picker.ts`). A
   step goes there and keeps the panel open on the new day, focus on the step pressed (on Today, once there, the
   calendar), so the days can be walked; Today waits, unpressable, while today is shown; a day picked in the calendar goes
   there and closes it.
@@ -718,7 +720,8 @@ The toolbar's control (`[data-options]`) is a cog (`cog`, `src/view/icons.ts`) w
 settings" for a reader of the page and as its hint (`journal.view.options.button`); it opens them in the panel Save as
 PDF's choices use (`createOptions`, `DayPicker.panel`):
 Font, Date and Days, each a radio group whose arrows move the choice. The panel stays open after a choice, to try
-another; a second press on the control closes it. Proven by `tests/view/options.test.ts`: "the toolbar’s control for
+another; a second press on the control closes it. In a host with a header, the same panel fills the part of the app's
+cog the app keeps for the Journal (The app's header, below). Proven by `tests/view/options.test.ts`: "the toolbar’s control for
 them is a cog, with no word on it, named for a reader of the page", "the first time: Figtree with
 titles in Bricolage, the date in the margin, days open", "come back as they were kept", "a value that is missing or not
 one on offer answers its default, each by itself; a store that throws is ignored", "the root wears them from the first
@@ -752,7 +755,9 @@ with its entries open; one the bot brings is not".
 README; no dependencies, nothing imported from the Journal, its words all the Journal's): a month calendar under Add a page
 (up to today) and in Day's panel (above), dotting the days that have a page (read a month at a time through `GET days`), and a strip
 of days for a gap. One panel at a time, inside the view's root; it closes on a pick, Escape, a press outside (that press is not also a click on what lies under it), focus leaving
-it, the paper scrolling, or its own button pressed again. The package's sheet is nested under `.journal` by the build
+it, the paper scrolling, or its own button pressed again. A panel opened from the app's header is instead put in the
+element the header hands over (a `Slot`, `fill`), which the app places and closes; a step in it (a day either side, a
+range's second day) fills the same pop-up, and a pick closes it only when nothing took its place (below). The package's sheet is nested under `.journal` by the build
 (`bin/scope-css.ts`), and its `--dp-*` tokens are set from the Journal's. Proven by `tests/ui/date-pick.test.ts` and the
 mount tests "Add a page asks which day…" and "a gap of one day adds a page there at once; a longer gap offers its days,
 newest first".
@@ -763,8 +768,8 @@ arrows and its word the view shown, which a press swaps (`.views`); in Day, the 
 today) and its day and month, one size and style, which opens Day's panel (`.day-pick`, above); Add a page, a flat plus
 (`src/view/icons.ts`) and "Page"; Save as PDF, its icon and "PDF"; and the Journal's own options, a cog (above). **The
 controls are one list made from the place** (`controlsOf`, `ToolbarControl`), so the same list can go to the app's
-header (FE_05); each is drawn once and `show` brings it in line, so a control never leaves the bar while focus may be on
-it. Every control is `--journal-tool-h` high (32px, at every width) and nothing in one may grow it, so
+header where the host gives one (below), and then this toolbar is not drawn; each is drawn once and `show` brings it in
+line, so a control never leaves the bar while focus may be on it. Every control is `--journal-tool-h` high (32px, at every width) and nothing in one may grow it, so
 no control changes height or pushes a neighbour taller when the day comes or goes. On a narrow pane
 (`src/view/css/phone.css`) Page, PDF and the cog are their icons alone (named "Add a page", "Save as PDF…" and "Journal
 settings" either way), each as wide as it is high, and the day stacks its weekday over its date, centred, inside its
@@ -775,6 +780,39 @@ the row never wraps, wide or narrow", "short of room the day stacks its weekday 
 mount tests "the view toggle is one control whose word is the view shown, and a press swaps Journal and Day", "Day shows
 one day; its panel steps a day at a time, staying open, and comes back to today". The heights on a screen are § Not
 covered.
+
+**The app's header** (`src/view/header.ts`; D11 to D13, GM 2026-12-14; nclite `docs/plugins.md` § Panes). Where the host
+gives `header`, the view hands it the toolbar's list (`headerSpecOf`, from `controlsOf`) and draws no toolbar row: the
+app draws the controls in the pane's header, in its own control style, and fits them (words go, a detail stacks, the row
+never wraps or grows). The list is set as the view mounts and again whenever the place changes (`createHeader`'s `show`)
+or a PDF starts or ends; never from `unmount` or after it. Its items:
+
+| Item | Kind | Is |
+|---|---|---|
+| `view` | `button`, `primary`, group `view` | The view toggle: its label the view shown, its icon the swap's arrows; a press shows the other |
+| `day` | `panel`, group `view` | In Day only, joined to the toggle: the weekday ("Today" on today) as its label, the day and month as its `detail`, which the app stacks under it when room is short; it opens Day's panel |
+| `page` | `panel` | "Page", the plus: the calendar up to today; the day picked gets a new entry |
+| `pdf` | `panel` | "PDF", its icon, only when the host can save one, `disabled` while one is being saved: Save as PDF's panel |
+
+Its icons are the Journal's own (`iconPath`, `src/view/icons.ts`), given as path data, which the app strokes itself. The
+list asks for the cog's part for the Journal (`options: true`): `open` with `HEADER_OPTIONS_ID` fills it with the
+Journal's own options (above), drawn by the Journal since the app offers plugins no choice menu of its own. **Add to chat
+is off** (`addToChat: false`, D10): an entry and a day offer it on the page. Each panel is filled in the element `open`
+hands over, inside its own `.journal` box (`journal-panel`, so the sheet reaches it in the app's pop-up and its tokens are
+the pane's), and forgotten on `close`; what each control does is the toolbar's (`ToolbarActions`). A close the view asks
+for (a pick, Save) waits a microtask and shuts the pop-up only if nothing filled it meanwhile, so a step stays in one
+pop-up. Proven by `tests/view/header.test.ts`: "in Journal: the toggle, filled, its word the view shown; Page; PDF when
+the host can save one; the options in the cog; no Add to chat", "in Day: the day joined to the toggle, its weekday the
+label and its day and month the part the app may stack", "while a PDF is being saved, its control waits", "every list is
+inside the header’s bounds, so the app drops nothing of it", "draws no toolbar row of its own: the app’s header has the
+list, set from the start", "the toggle shows the other view, and the list is set again with the day joined to it, and
+without it on the way back", "the day’s panel is filled in the app’s pop-up: a step goes there and keeps it open; a day
+picked goes there and closes it", "Page asks which day in its pop-up, closes it, and opens a new entry on that day",
+"PDF’s choices fill its pop-up; a range asks its two days in that same pop-up, and saving closes it", "the Journal’s own
+options fill the app’s cog’s part for it: a choice shows at once and is kept; the pop-up stays", "once unmounted, the
+header is never set again and what it sends does nothing", and, with no header, "draws its own toolbar, as before: the
+toggle, Page and the cog". How the app draws and fits the list is the app's; the dev page has a stand-in header
+(`dev/header.ts`), and nclite checks its own.
 
 **The writing bar is one row at every width** (`src/view/draw.ts`, GM 2026-11-09): B, I, Link, To-do (icons), Add title, No
 time or Add time, then Add to chat (a send icon and "Chat"; on a narrow pane the icon alone), in a strip
@@ -989,6 +1027,7 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `savePdf` | Optional: `savePdf({ title, content, look })`, once a choice is pressed in the Save as PDF panel (above); a rejection is said through `notify`, a cancel is not. Feature-detected through `pdfSaverOf`. The deprecated alias `print` is not used |
 | `imageRoute` | Nothing |
 | `pageChanged` | Called once the first draw settles, then each time `pageChip()` would answer otherwise; never from `unmount` or after (§ below, `pageChip()`) |
+| `header` | Optional: `set` with the toolbar's list, Add to chat off and the cog's part asked for; `on` for a press, an `open` (a panel filled) and a `close` (forgotten), its listener removed by `unmount` (The app's header, above). Without it, the Journal's own toolbar |
 
 **What it gives back** (`PluginView`):
 
@@ -997,7 +1036,7 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `unmount()` | Removes every listener and timer it added, empties `root` and takes its class off. Never asks and never saves: the host calls `leave()` first |
 | `unsaved()` | True while a block open for writing holds text other than what was saved |
 | `leave()` | Nothing unsaved: true at once. Else saves it: saved, true. Refused, or not answered within half the contract's `VIEW_ANSWER_MS` (`LEAVE_SAVE_MS = VIEW_ANSWER_MS / 2`, from the contract copy, never a number of its own): asks through `confirm` ("Your writing wasn't saved", the reason, "Discard it"), true when discarded, false to keep writing, focus back in the block. So it always answers, or opens the pane's confirm, within the host's wait. A call while one is asking gets the same answer. If the host gave up and closed it anyway, nothing after `unmount` acts |
-| `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days"; for one day, "Sat 7 Nov" and "1 day" (`daysChip`, § Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused. Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
+| `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days"; for one day, "Sat 7 Nov" and "1 day" (`daysChip`, § Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused (a host with `header` is asked to draw no Add to chat; one without it may). Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
 | `reveal(ref)` | (`readReveal`, `src/view/reveal.ts`) `{ date }`, `{ date, key }` or `{ date, entry }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key`, or the heading of the entry with that id (opening its entry, under compact days), or the day when that is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves |
 
 A block's chip is `{ kind: 'block', ref: { date, key }, label: "Sat 7 Nov · 21:30 · Walk", detail: <the block's first 72
@@ -1180,7 +1219,7 @@ a value filled in. Nothing the person or the bot reads is written in the code. T
 | `journal.change.entry`, `.replace`, `.delete`, `.insert`, `.remove` | "Added an entry to {subject}", "Changed writing on {subject}", "Removed writing from {subject}", "Added writing to {subject}", "Removed an entry from {subject}" | nclite's change line |
 | `journal.chip.*` | A chip's `where` ("Journal, {title}, {entry}"; "Journal, {title}"; "Journal, {from} to {to}") and each refusal's reason (`gone`, `too-long`, and `entry-too-long` for an entry) | The bot; the person, under a refused chip |
 | `journal.problem.*` | Each rule a day breaks (`checkDay`), each route problem | The person, the bot |
-| `journal.view.*` | The toolbar (the views, the day, Add a page, Save as PDF and its panel, the Journal's own options and their panel), the line under a day (Entry, an entry timed now, Add a page) and Earlier pages, an entry's and a day's marks (a plus before an entry, a time for it, Add to chat, the control that opens and closes it, Remove this day, the handle to move it), the writing bar, Undo and its toast, a block's and the range's chip labels, the leave question, a reveal it cannot show, a page that breaks the rules | The person |
+| `journal.view.*` | The toolbar and the app's header's list (the views, the day, Add a page, Save as PDF and its panel, the Journal's own options and their panel), the line under a day (Entry, an entry timed now, Add a page) and Earlier pages, an entry's and a day's marks (a plus before an entry, a time for it, Add to chat, the control that opens and closes it, Remove this day, the handle to move it), the writing bar, Undo and its toast, a block's and the range's chip labels, the leave question, a reveal it cannot show, a page that breaks the rules | The person |
 
 `words/words.ts` is the one home of `WORDS` and `fill`; the engine's `word()` and the view's `say()` both read it. The engine
 bundles `words.json` at build, the view bundle carries the whole file, and the folder ships the same file, so they cannot
@@ -1239,6 +1278,10 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   stays at the top and a reopened pane shows its day's month; the toolbar and its toggle are one height in Journal and in
   Day at 848, 560, 460, 360 and 340px, one row. Whether a first block runs past two lines is measured only in a browser
   (`hidesMore`): the fake DOM lays nothing out.
+- The app's header on a screen: how nclite draws and fits the list, its pop-ups and its cog are nclite's, checked there
+  when it vendors the Journal. FE_05 saw the list in the dev page's stand-in (`dev/header.ts`, which fits by the rule
+  § Panes states, with no More list) at 850 and 400px, light and dark: every control worked from the header, the row did
+  not wrap, and the header (44px) and the toggle (30px) kept their heights between Journal and Day.
 - Where Delete's bin, at the field's bottom right, lies over the next block's first line (its 8px above the edge and its
   30px height reach 22px below it): measured by FIX_08 on the dev page, see its notes. No test holds it.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and

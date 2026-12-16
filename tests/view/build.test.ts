@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { build } from 'vite';
+import { headerSpecOf } from '../../src/view/header.ts';
 import { viewBuild } from '../../vite.config.ts';
 import { topLevel, withoutComments } from './css.ts';
 
@@ -58,9 +59,13 @@ describe('the built view', () => {
 		assert.doesNotMatch(js, /\bfetch\(|XMLHttpRequest|EventSource|localStorage/);
 	});
 
-	it('names no fixed id: every id is made per mount', () => {
+	it('names no fixed element id (a build rule, read from the output): every id is made per mount', () => {
 		const ids = preludes(css).filter((p) => p.includes('#'));
 		assert.deepEqual(ids, []);
-		assert.ok(!/\bid:\s*["'`][\w-]+["'`]/.test(js), 'the view names a fixed id');
+		// The app's header's items carry ids too (`headerSpecOf`): the Journal's keys for its controls in the app's list,
+		// never an element's id on the page.
+		const header = new Set(headerSpecOf({ view: 'day', date: '2026-12-16' }, '2026-12-16', { pdf: true }).items.map((i) => i.id));
+		const fixed = [...js.matchAll(/\bid:\s*["'`]([\w-]+)["'`]/g)].map((m) => m[1]!).filter((id) => !header.has(id));
+		assert.deepEqual(fixed, [], 'the view names a fixed id');
 	});
 });

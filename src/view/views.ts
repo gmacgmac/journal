@@ -12,7 +12,7 @@ import { recentDays, RECENT_DAYS, type Range } from './dates.ts';
 import { layout, monthLine, PAGE_BATCH, placeSection, sectionsOf } from './feed.ts';
 import { keepPlace, readPlace, type Place } from './place.ts';
 import type { Page } from './session.ts';
-import type { Toolbar } from './toolbar.ts';
+import type { Controls } from './toolbar.ts';
 import type { Day, Routes } from './wire.ts';
 import { say } from './words.ts';
 
@@ -26,7 +26,8 @@ export interface ViewsDeps {
 	sheet: HTMLElement;
 	routes: Routes;
 	page: Page;
-	toolbar: Toolbar;
+	/** The Journal's controls: its own toolbar, or the app's header. */
+	controls: Controls;
 	store: PluginStore;
 	live: { on: boolean };
 	notify(text: string, tone?: 'info' | 'error'): void;
@@ -35,7 +36,7 @@ export interface ViewsDeps {
 }
 
 export function createViews(d: ViewsDeps) {
-	const { paper, sheet, routes, page, toolbar } = d;
+	const { paper, sheet, routes, page, controls } = d;
 	let place: Place = readPlace(d.store, localToday());
 	let shown = new Map<string, Day>();
 	/** The running journal: the first of its recent days, and where to read older pages on from (null: none left). */
@@ -53,7 +54,7 @@ export function createViews(d: ViewsDeps) {
 		place = p;
 		const today = localToday();
 		keepPlace(d.store, p, today);
-		toolbar.show(p, today);
+		controls.show(p, today);
 		d.onShow();
 	}
 
