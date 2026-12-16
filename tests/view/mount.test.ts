@@ -27,9 +27,9 @@ describe('mount', () => {
 		assert.deepEqual(m.calls.gets, [daysQuery(from, to), pagesQuery(from)]);
 		assert.deepEqual(dates(m.root), [to, addDays(to, -2)]);
 		assert.deepEqual(m.view.pageChip()?.ref, { from, to });
-		assert.ok(q(m.root, '.view-opt[data-view="journal"]').classList.contains('on'), 'the view shown is the filled one');
+		assert.equal(q(m.root, '.views').textContent, 'Journal', 'the toggle’s word is the view shown');
 		assert.equal(q(m.root, '.views').getAttribute('aria-label'), say('journal.view.views.switch', { now: 'Journal', other: 'Day' }));
-		assert.ok(q(m.root, '.day-nav').hidden, 'stepping a day is Day’s');
+		assert.ok(q(m.root, '.day-pick').hidden, 'the day is Day’s');
 		m.view.unmount();
 	});
 
@@ -98,38 +98,37 @@ describe('mount', () => {
 		m.view.unmount();
 	});
 
-	it('the view toggle switches to the other view from anywhere on it, and to a view named on it', async () => {
+	it('the view toggle is one control whose word is the view shown, and a press swaps Journal and Day', async () => {
 		const m = await mounted();
-		fire(q(m.root, '.views'), 'click');
+		const toggle = q(m.root, '.views');
+		fire(toggle, 'click');
 		await settle();
-		assert.ok(q(m.root, '.view-opt[data-view="day"]').classList.contains('on'));
-		fire(q(m.root, '.view-opt[data-view="day"]'), 'click');
+		assert.equal(toggle.textContent, 'Day');
+		assert.equal(toggle.getAttribute('aria-label'), say('journal.view.views.switch', { now: 'Day', other: 'Journal' }));
+		assert.ok(!q(m.root, '.day-pick').hidden, 'in Day, the day beside it');
+		fire(toggle, 'click');
 		await settle();
-		assert.ok(q(m.root, '.view-opt[data-view="journal"]').classList.contains('on'), 'a press on the view shown switches too');
-		fire(q(m.root, '.view-opt[data-view="day"]'), 'click');
-		await settle();
-		fire(q(m.root, '.view-opt[data-view="journal"]'), 'click');
-		await settle();
-		assert.ok(q(m.root, '.view-opt[data-view="journal"]').classList.contains('on'));
+		assert.equal(toggle.textContent, 'Journal');
+		assert.equal(q(m.root, '.views'), toggle, 'the same control: focus on it stays');
 		m.view.unmount();
 	});
 
-	it('Day shows one day, steps a day at a time and comes back to today', async () => {
+	it('Day shows one day; its panel steps a day at a time, staying open, and comes back to today', async () => {
 		const today = localToday();
 		const m = await mounted();
 		fire(q(m.root, '[data-view="day"]'), 'click');
 		await settle();
 		assert.deepEqual(dates(m.root), [today]);
-		assert.ok(!q(m.root, '.day-nav').hidden);
-		const toToday = q(m.root, '[data-nav="today"]');
-		assert.ok(toToday.classList.contains('away'), 'on today already: kept in its place, out of sight');
-		assert.equal(toToday.getAttribute('aria-hidden'), 'true');
+		assert.deepEqual([q(m.root, '.pick-wd').textContent, q(m.root, '.pick-dm').textContent], [say('journal.view.today'), dayMonth(today)]);
+		fire(q(m.root, '[data-nav="pick"]'), 'click');
+		assert.ok(q(m.root, '.dp-popover .dp-calendar'), 'the day picker, under the days either side and Today');
+		assert.ok(q(m.root, '[data-nav="today"]').disabled, 'on today already');
 		fire(q(m.root, '[data-nav="prev"]'), 'click');
 		await settle();
 		assert.deepEqual(dates(m.root), [addDays(today, -1)]);
 		assert.deepEqual(m.view.pageChip()?.ref, { from: addDays(today, -1), to: addDays(today, -1) });
-		assert.ok(!toToday.classList.contains('away'));
-		assert.equal(toToday.getAttribute('aria-hidden'), null);
+		assert.equal(q(m.root, '.pick-dm').textContent, dayMonth(addDays(today, -1)));
+		assert.ok(!q(m.root, '[data-nav="today"]').disabled, 'still open, on the new day');
 		fire(q(m.root, '[data-nav="today"]'), 'click');
 		await settle();
 		assert.deepEqual(dates(m.root), [today]);
@@ -153,6 +152,7 @@ describe('mount', () => {
 		const a = await mounted((h) => h.useStore(store));
 		fire(q(a.root, '[data-view="day"]'), 'click');
 		await settle();
+		fire(q(a.root, '[data-nav="pick"]'), 'click');
 		fire(q(a.root, '[data-nav="prev"]'), 'click');
 		await settle();
 		a.view.unmount();

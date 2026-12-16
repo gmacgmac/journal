@@ -74,6 +74,19 @@ describe('focus stays in the page (FIX_06)', () => {
 		m.view.unmount();
 	});
 
+	it('after the first tick on a day with no stored ids, focus is on the same box, though the save stored them', async () => {
+		const { from } = recent();
+		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 08:00 · List', '- [ ] one\n- [ ] two')));
+		const boxes = () => [...m.root.querySelectorAll('input.todo')] as unknown as FakeElement[];
+		const second = boxes()[1]!;
+		second.checked = true;
+		fire(second, 'click');
+		await settle();
+		assert.match(m.files.get(from)!, /^## 08:00 · List <!-- id:[^ ]+ -->$/m, 'the save stored the entry’s id');
+		assert.equal(active(), boxes()[1], 'the box drawn again, at the same place');
+		m.view.unmount();
+	});
+
 	it('after an undo that removed its block, focus is inside the page, on the block before it', async () => {
 		const { from } = recent();
 		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 00:01 · Walk <!-- id:1f3a9c0e-0 -->', 'One.')));

@@ -21,7 +21,7 @@
 	/* Delete, on the top right corner of the block being written in (bar.ts places it in its day's coordinates). */
 	.block-bin {
 		position: absolute; right: 0; z-index: 3; transform: translate(45%, -45%);
-		display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0;
+		display: inline-flex; align-items: center; justify-content: center; width: var(--journal-bin); height: var(--journal-bin); padding: 0;
 		color: var(--journal-chrome-soft); background: var(--journal-page); border: 1px solid var(--journal-field-line); border-radius: 50%; cursor: pointer;
 	}
 	.block-bin:hover { color: var(--journal-warn); border-color: currentColor; }
@@ -30,8 +30,8 @@
 	/* Seen at 30px, pressed anywhere in 44 (the tap size). */
 	.block-bin::before { content: ''; position: absolute; inset: -7px; }
 	/* Where the page has room beside the writing (its 720px column and 43px either side), Delete stands in the side
-	   margin by the block's first line, clear of the ring: on the corner it covers an entry's time, which ends that
-	   line. A narrower pane has no such room and keeps the corner. */
+	   margin by the block's first line, clear of the ring. A narrower pane has no such room and keeps the corner, and
+	   what ends the line there moves aside for it (writing.css). */
 	@container journal (min-width: 808px) { .block-bin { transform: translate(calc(100% + 13px), -4px); } }
 	.bar-link { margin-top: 8px; }
 	.bar-link label { display: flex; flex: 1; align-items: center; gap: 8px; }

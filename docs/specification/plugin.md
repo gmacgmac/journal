@@ -683,9 +683,15 @@ module-level variable holds a day, a session, a listener or a timer, so two moun
   first, `STRIP_DAYS` (7) at most, then Other day… for the calendar held to the gap. A day not shown that gains a page, from anyone, is drawn in.
   Over the first day, and over each day in another month than the day above it, a line names the month and, only there,
   the year (`monthLine`, `layout`, `src/view/feed.ts`); a line that is still right is kept through a relayout, as an
-  Add a page is.
-- **Day**, one day alone under its month's line (`drawDay`, `src/view/views.ts`), for a long day: `‹` and `›` step a day,
-  the date opens the calendar, and Today comes back.
+  Add a page is. **The month stays in sight** (P7): its line stays at the top of the pane while its days scroll under it,
+  on the page's own ground, and the next month's line comes up over it; a day brought to the top, as when the pane opens
+  on the day it was left on (`find`), stops under it, so that day's month is what shows, and the place kept is the first
+  day below it (`scrolled`, `src/view/views.ts`). The stylesheet's, § The look.
+- **Day**, one day alone under its month's line (`drawDay`, `src/view/views.ts`), for a long day. The toolbar's day opens
+  its panel: the day before, Today and the day after, over the calendar (`DayPicker.day`, `src/view/day-picker.ts`). A
+  step goes there and keeps the panel open on the new day, focus on the step pressed (on Today, once there, the
+  calendar), so the days can be walked; Today waits, unpressable, while today is shown; a day picked in the calendar goes
+  there and closes it.
 
 **A day's date** (`dayHeading`, `src/view/days.ts`) is drawn both ways it can stand, and the stylesheet shows one
 (`data-dates`, § The look): in the margin, the day's number over its weekday, which reads Today on today; over the day,
@@ -719,38 +725,56 @@ one on offer answers its default, each by itself; a store that throws is ignored
 draw; a choice in the panel shows at once, is kept, and is worn by the next mount", "each option is a radio group: an
 arrow moves the choice, round from the last to the first".
 
-**Compact days** (`openEntry`, `src/view/days.ts`). With `days` `compact`, an entry that is not open shows its heading and
-the first two lines of its first block (the stylesheet's, § The look). **A press on a closed entry, or Enter, only opens
+**Compact days** (`openEntry`, `closeEntry`, `src/view/days.ts`). With `days` `compact`, an entry that is not open shows its heading and
+the first two lines of its first block (the stylesheet's, § The look). **Every entry ends its line with one control that
+opens and closes it** (`.entry-open`, a button whose `aria-expanded` says which, named "All of {entry}",
+`journal.view.entry.whole`), in the Tab order and there with no hover. It is seen only on an entry that has more than it
+shows (`has-more`, `markOpen`): a block past its first, a second part of that block, or a first part longer than two
+lines, which is measured, and measured again when the page's width or type changes (`markEntries`, a `ResizeObserver` on
+the sheet in `src/view/journal.ts`); every entry keeps its room, so nothing on its line moves when the measure says so.
+**Esc**, with focus in an open entry and nothing being written, closes it and puts focus on its control. **A press on a closed entry, or Enter, only opens
 it and writes nothing; once open, a press writes there** as it does everywhere else, so reading never starts an editor
 by accident. A box in the two lines shown still ticks and leaves the entry closed, and a link still opens. An open entry's
 heading and blocks wear `open`; a block that joins an open entry is open. An entry the person's own change puts on the
 page is open, so what they have just written is not put away; one the bot adds is not (`patchDay`, its `fresh`). A
-`reveal` of a block opens its entry. Nothing closes an entry again short of the journal being drawn again. A page that
-breaks the rules is shown whole. Proven by `tests/view/compact.test.ts`: "a press on a closed entry opens it and writes
-nothing; a press on it once open writes there", "Enter does the same from the keys: the first opens the entry, the second
-writes", "a box in a closed entry still ticks, and leaves it closed", "a reveal of a block opens its entry, so there is
-something to show", "with days open, a press writes at once"; and `tests/view/days.test.ts` "a first drawing opens
+`reveal` of a block opens its entry. A page that breaks the rules is shown whole. Proven by
+`tests/view/compact.test.ts`: "a press on a closed entry opens it and writes nothing; a press on it once open writes
+there", "Enter does the same from the keys: the first opens the entry, the second writes", "a box in a closed entry still
+ticks, and leaves it closed", "a reveal of a block opens its entry, so there is something to show", "each entry ends its
+line with one control that opens and closes it, saying so; an entry with nothing more to show has none to see", "Esc
+closes the open entry focus is in, and focus goes to its control; while writing, Esc is the writing’s", "with days open,
+a press writes at once"; and `tests/view/days.test.ts` "a first drawing opens
 nothing; an entry the person’s own change adds is open with its blocks; the bot’s is not", "openEntry opens a closed entry
 from any of its blocks, once; a block that joins an open entry is open", "a page the person’s own change brings is drawn
 with its entries open; one the bot brings is not".
 
 **Asking for a day** (`src/view/day-picker.ts`, GM 2026-11-09) uses the date-pick package, `src/ui/date-pick/` (its own
 README; no dependencies, nothing imported from the Journal, its words all the Journal's): a month calendar under Add a page
-(up to today) and Day's date, dotting the days that have a page (read a month at a time through `GET days`), and a strip
+(up to today) and in Day's panel (above), dotting the days that have a page (read a month at a time through `GET days`), and a strip
 of days for a gap. One panel at a time, inside the view's root; it closes on a pick, Escape, a press outside, focus leaving
 it, the paper scrolling, or its own button pressed again. The package's sheet is nested under `.journal` by the build
 (`bin/scope-css.ts`), and its `--dp-*` tokens are set from the Journal's. Proven by `tests/ui/date-pick.test.ts` and the
 mount tests "Add a page asks which day…" and "a gap of one day adds a page there at once; a longer gap offers its days,
 newest first".
 
-**The toolbar** (`src/view/toolbar.ts`): the view toggle, the view shown filled as Done is (`--journal-fill`, white on it; a
-press switches to the other view, and a press on the other view's name goes there), both names always shown and never
-wrapped (`.toolbar .views`, laid out in full so a host's button rules cannot stack them); in Day, the day's controls; Add a
-page, a flat plus (`src/view/icons.ts`) and "Page"; Save as PDF, its icon and "PDF"; and the Journal's own options,
-a cog (above). One row on a wide pane. On a narrow
-one (`src/view/css/phone.css`) Add a page and Save as PDF show their icons alone (named "Add a page" and "Save as PDF…"
-either way), each as wide as a finger needs, as the cog is, and in Day the day's controls take a second row, centred under the first. CSS only, held by no test (§ Not
-covered).
+**The toolbar** (`src/view/toolbar.ts`, D13, D17) is one row of one height at every width down to 340px, in Journal and in
+Day, as the mock-up's header is: the view toggle, one control filled as Done is (`--journal-fill`, white on it), its
+arrows and its word the view shown, which a press swaps (`.views`); in Day, the day beside it, its weekday ("Today" on
+today) and its day and month, one size and style, which opens Day's panel (`.day-pick`, above); Add a page, a flat plus
+(`src/view/icons.ts`) and "Page"; Save as PDF, its icon and "PDF"; and the Journal's own options, a cog (above). **The
+controls are one list made from the place** (`controlsOf`, `ToolbarControl`), so the same list can go to the app's
+header (FE_05); each is drawn once and `show` brings it in line, so a control never leaves the bar while focus may be on
+it. Every control is `--journal-tool-h` high (32px; on a narrow pane `--journal-tap`) and nothing in one may grow it, so
+no control changes height or pushes a neighbour taller when the day comes or goes. On a narrow pane
+(`src/view/css/phone.css`) Page, PDF and the cog are their icons alone (named "Add a page", "Save as PDF…" and "Journal
+settings" either way), each as wide as a finger needs, and the day stacks its weekday over its date, centred, inside its
+own height. Proven by `tests/view/toolbar.test.ts` ("in Journal: the toggle, its word the view shown, then Page, PDF when
+the host can save one, and the cog", "in Day: the day beside the toggle, its weekday and its date as two parts, so either
+can stack over the other", and, as rules of the stylesheet, "every control of the toolbar is the bar’s one height, and
+the row never wraps, wide or narrow", "short of room the day stacks its weekday over its date, one size, centred") and the
+mount tests "the view toggle is one control whose word is the view shown, and a press swaps Journal and Day", "Day shows
+one day; its panel steps a day at a time, staying open, and comes back to today". The heights on a screen are § Not
+covered.
 
 **The writing bar is one row at every width** (`src/view/draw.ts`, GM 2026-11-09): B, I, Link, To-do (icons), Add title, No
 time or Add time, then Add to chat (a send icon and "Chat"; on a narrow pane the icon alone), in a strip
@@ -760,6 +784,12 @@ strokes in the text's colour. **Delete is a bin on the block being written in**,
 GM 2026-11-09: where the eye already is, not in the bar), seen at 30px and pressed in 44; it goes when the writing closes.
 In a pane 808px wide or more it stands beside that corner, in the page's side margin, clear of an entry's time, which ends
 the block's first line (`.block-bin`, `src/view/css/bar.css`); a narrower pane has no room there and keeps the corner.
+**There the bin covers nothing** (P5, `src/view/css/writing.css`): while an entry's heading, or the first block under it,
+is written in, Add to chat (put away then; the bar offers it) goes to the end of the entry's line, under the bin, and
+what stood after it (the time, + time, the open control) moves left into its room; the title keeps its width and
+nothing else moves. Add to chat's room is kept on an entry's line even where the host has no chat, so it is always
+there. A new entry's time keeps the bin's room from the start (`--journal-bin`). Proven, as rules of the stylesheet, by
+`tests/view/adding.test.ts` "Delete’s bin covers nothing: …"; measured by FIX_07 (§ Not covered).
 
 **An entry with or without a time.** A new entry's time, when it has one, is filled in with now; the writing bar's No time
 takes it off (the title then opens, and holds the entry) and Add time puts it back; an entry's heading, opened for writing,
@@ -980,7 +1010,9 @@ cannot go to the chat (the view says so).
 **Keys.** A key the view acts on is `preventDefault`ed inside `root`; it uses no capture-phase listener on the window or the
 document. Undo is `Cmd/Ctrl+Z` only while focus is in `root`, and not in writing (a to-do's box is not writing).
 After a tick or an undo, focus stays in the page (`focusAt`, `tick`, `src/view/journal.ts`): on the block or box it was on, else
-the last block of its day before it, else the day, else the sheet. Proven by `tests/view/focus.test.ts`, "focus stays in the page".
+the last block of its day before it, else the day, else the sheet. After a tick the block is found again by its place
+among its day's blocks, not by its offset, since the first save of a day that holds no stored ids writes them and moves
+every offset after them. Proven by `tests/view/focus.test.ts`, "focus stays in the page".
 
 **The focus ring shows only for Tab** (GM, 2026-11-09; the board's pointer focus). What a pointer press focused carries
 `data-pointer-focus`, and every ring reads `--journal-ring`, which is transparent on it, so a modifier or another key
@@ -994,7 +1026,7 @@ Proven by `tests/view/` (pure parts, and the whole mount on its fake DOM, `tests
 not drawn: today is one line that says so, and Add a page, at the end of the line under it, stands for the rest", "a recent day that gains a page is drawn
 in, from its event or from a catch-up, and the gap round it splits", "the writing bar is one row: its tools in a strip that
 scrolls, Done outside it, every icon named; Delete is a bin on the block", "before the recent days, only days with a page, Add a page under each day whose next is not the day before, and Earlier
-pages while more are left", "an Add a page that did not change is kept through a relayout, so focus on it stays (review 2026-11-09)", "Day shows one day, steps a day at a time and comes back to today", "the place is kept per bot:
+pages while more are left", "an Add a page that did not change is kept through a relayout, so focus on it stays (review 2026-11-09)", "Day shows one day; its panel steps a day at a time, staying open, and comes back to today", "the place is kept per bot:
 the next mount opens where the last one was, and on today once the date moves on", "Add a page asks which day and opens a new
 entry on it, in its place; left unwritten, the day goes again", "a gap of one day adds a page there at once; a longer gap offers its days, newest first", "an event
 of { date } reads a day shown again, draws a new older page in, and ignores the rest"; `tests/view/place.test.ts`;
@@ -1114,9 +1146,13 @@ properties of the contract's list", "every rule is under .journal".
 - **Compact days** (the root's `data-days`): `--journal-day-pad` and `--journal-entry-gap` close up (a day's room is
   `--journal-day-gap` over 3.2 either side of its line, entries 0.85em apart), and an entry that is not `open` shows its
   heading and its first block cut to two lines; the rest keeps its place in the list at no height, so an entry's box
-  stays true for a drag. Writing under way is never put away.
-- **The toolbar does not move as the days change**: the day is one width for every date (`.day-pick`), and Today keeps
-  its place, out of sight and out of the tab order, while today is shown.
+  stays true for a drag. Writing under way is never put away. The open control is a chevron at the line's end, down
+  while closed and up once open (`.entry-open`).
+- **The month line stays at the top** of the running journal (`.sheet[data-view='journal'] > .month-line`, sticky, on
+  `--journal-page`, its ground reaching 48px either side of the column), `--journal-month-h` high; the paper keeps that
+  much at its top when it brings a day there (`scroll-padding-top`), and the date in the margin stays in sight 14px under
+  it. The paper is its own stacking context, so the line passes over every mark on the page. In Day it scrolls with its day.
+- **The toolbar does not move as the days change**: the day is one width for every date on a wide pane (`.day-pick`).
 - **The narrow layout** (the container query `journal (max-width: 559px)`; GM, 2026-11-09: 899px switched too early):
   less room at the sides (`--journal-edge`, 18px) and under the last day (`--journal-end`, 24px), the date always the line
   over its day, the handle to move an entry at the end of its title's line, and a finger's reach: every control of the
@@ -1144,7 +1180,7 @@ a value filled in. Nothing the person or the bot reads is written in the code. T
 | `journal.change.entry`, `.replace`, `.delete`, `.insert`, `.remove` | "Added an entry to {subject}", "Changed writing on {subject}", "Removed writing from {subject}", "Added writing to {subject}", "Removed an entry from {subject}" | nclite's change line |
 | `journal.chip.*` | A chip's `where` ("Journal, {title}, {entry}"; "Journal, {title}"; "Journal, {from} to {to}") and each refusal's reason (`gone`, `too-long`, and `entry-too-long` for an entry) | The bot; the person, under a refused chip |
 | `journal.problem.*` | Each rule a day breaks (`checkDay`), each route problem | The person, the bot |
-| `journal.view.*` | The toolbar (the views, the day, Add a page, Save as PDF and its panel, the Journal's own options and their panel), the line under a day (Entry, an entry timed now, Add a page) and Earlier pages, an entry's and a day's marks (a plus before an entry, a time for it, Add to chat, Remove this day, the handle to move it), the writing bar, Undo and its toast, a block's and the range's chip labels, the leave question, a reveal it cannot show, a page that breaks the rules | The person |
+| `journal.view.*` | The toolbar (the views, the day, Add a page, Save as PDF and its panel, the Journal's own options and their panel), the line under a day (Entry, an entry timed now, Add a page) and Earlier pages, an entry's and a day's marks (a plus before an entry, a time for it, Add to chat, the control that opens and closes it, Remove this day, the handle to move it), the writing bar, Undo and its toast, a block's and the range's chip labels, the leave question, a reveal it cannot show, a page that breaks the rules | The person |
 
 `words/words.ts` is the one home of `WORDS` and `fill`; the engine's `word()` and the view's `say()` both read it. The engine
 bundles `words.json` at build, the view bundle carries the whole file, and the folder ships the same file, so they cannot
@@ -1199,10 +1235,11 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   title's baseline or centred on a first line, the date in the margin staying in sight, Add a page at the end of the line
   under a day, and a closed entry's two lines under compact days. `tests/view/type.test.ts` and `tests/view/touch.test.ts` hold
   the rules as written; no test lays them out. Checked by hand on the dev page (`npm run dev`) beside the mock-up
-  (`docs/design/mockup/journal-layout.html`).
-- Compact days for a reader of the page: nothing says that an entry is closed, or that Enter opens it. To the eye, an
-  entry whose first block fits in two lines shows no sign of the blocks put away under it (the rule cuts a first block
-  to two lines and gives the rest no height: `&[data-days='compact']`, `src/view/css/sheet.css`).
+  (`docs/design/mockup/journal-layout.html`). FIX_07 measured there, light and dark, in each face: Delete's bin and the
+  time do not overlap at 848, 560 and 400px (a timed title, an untitled timed entry, a new timed entry); the month line
+  stays at the top and a reopened pane shows its day's month; the toolbar and its toggle are one height in Journal and in
+  Day at 848, 560, 460, 360 and 340px, one row. Whether a first block runs past two lines is measured only in a browser
+  (`hidesMore`): the fake DOM lays nothing out.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and
   shown as text by a renderer that has raw HTML turned off, and in any editor of the source. Nothing in this repo holds
   how another app shows a day file.

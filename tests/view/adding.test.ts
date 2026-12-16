@@ -61,7 +61,7 @@ describe('the line under a day (GM, 2026-12-15)', () => {
 		assert.deepEqual(controls(to).map((c) => c[1]), ['false', 'true'], 'today with no page: the same two, and no day skipped under it');
 		assert.deepEqual(controls(b).map((c) => c[1]), ['false', 'true'], 'the last day shown has no day under it');
 		// One day alone: its line, and no page to add.
-		fire(q(m.root, '.view-opt[data-view="day"]'), 'click');
+		fire(q(m.root, '.views'), 'click');
 		await settle();
 		assert.deepEqual(all(m.root, '.add-zone > button').map((x) => x.getAttribute('data-timed')), ['false', 'true']);
 		m.view.unmount();
@@ -455,7 +455,7 @@ describe('reaching the controls: a pointer, a finger, the keys (GM, 2026-12-15)'
 		const m = await mounted((h) => (two(h), h.files.set(addDays(to, -5), fileOf(addDays(to, -5), '## 08:00', 'Then.'))));
 		const controls = all(m.root, '.add-zone > button, .entry-head > button, .day-marks > button, .day > header > button');
 		assert.deepEqual([...new Set(controls.map((c) => c.className))].sort(),
-			['add-entry', 'add-time', 'day-remove', 'drag-handle', 'entry-insert', 'gap-add', 'to-chat']);
+			['add-entry', 'add-time', 'day-remove', 'drag-handle', 'entry-insert', 'entry-open', 'gap-add', 'to-chat']);
 		for (const c of controls) {
 			assert.deepEqual([c.tagName, c.getAttribute('type')], ['BUTTON', 'button'], c.className);
 			const name = c.getAttribute('aria-label') ?? c.textContent;
@@ -494,6 +494,20 @@ describe('how the controls show (a stylesheet check, read from the source: no br
 
 	it('Add to chat is not drawn on a root that does not say the host’s chat can take a chip', () => {
 		assert.deepEqual(valuesOf(CSS, '&:not([data-chat]) .to-chat', 'display'), ['none']);
+	});
+
+	it('Delete’s bin covers nothing: under 808px, while an entry’s heading or its first block is written in, Add to chat goes under the bin and what ended the line moves into its room, which is kept where the host has no chat', () => {
+		const corner = inside(CSS, CSS.indexOf('@container journal (max-width: 807px)'));
+		assert.match(corner, /\.entry-head:is\(\.editing, :has\(\+ \.block\.editing\)\) > \.to-chat \{ order: 9; visibility: hidden; \}/);
+		assert.deepEqual(valuesOf(corner, '.entry-draft .time', 'margin-right'), ['calc(var(--journal-bin) - 4px)']);
+		assert.deepEqual(valuesOf(CSS, '&:not([data-chat]) .entry-head > .to-chat', 'visibility'), ['hidden']);
+	});
+
+	it('in the running journal the month line stays at the top on the page’s ground, and a day brought to the top stops under it; in Day it scrolls', () => {
+		const line = ".sheet[data-view='journal'] > .month-line";
+		assert.deepEqual([valuesOf(CSS, line, 'position'), valuesOf(CSS, line, 'background')], [['sticky'], ['var(--journal-page)']]);
+		assert.deepEqual(valuesOf(CSS, ".paper:has(> .sheet[data-view='journal'])", 'scroll-padding-top'), ['var(--journal-month-h)']);
+		assert.deepEqual(valuesOf(CSS, '.month-line', 'position'), []);
 	});
 
 	it('where nothing hovers, a day’s controls show on the day revealed, or under a keyboard’s focus, and take no press until then', () => {

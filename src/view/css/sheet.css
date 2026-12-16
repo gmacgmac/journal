@@ -1,22 +1,30 @@
 .journal {
-	/* The options' control in the toolbar (`createToolbar`, toolbar.ts) is its cog alone, centred in the button and in
-	   the muted ink, as the mock-up draws it. */
-	.toolbar .options { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; color: var(--journal-app-muted); }
-	.toolbar .options:hover { color: var(--journal-app-ink); }
-
 	/* ─── The page ──────────────────────────────────────────────────────────────
 	   The pane is the page (GM, 2026-12-15): the scroll area is the page's ground and the writing one centred column on
 	   it. Past the last day only `--journal-end`, and the room the writing bar needs while it is up (161: a fixed room
 	   once left an empty stretch under the last day). */
-	.paper { flex: 1; min-height: 0; overflow: auto; scroll-padding-bottom: calc(var(--journal-bar-h, 0px) + 32px); padding: 4px var(--journal-edge) calc(var(--journal-bar-h, 0px) + var(--journal-end)); background: var(--journal-page); color: var(--journal-body); }
+	.paper { flex: 1; min-height: 0; overflow: auto; isolation: isolate; scroll-padding-bottom: calc(var(--journal-bar-h, 0px) + 32px); padding: 4px var(--journal-edge) calc(var(--journal-bar-h, 0px) + var(--journal-end)); background: var(--journal-page); color: var(--journal-body); }
 	/* At least the whole pane high: in Day, a day with no page is a blank page to press anywhere on. */
 	.sheet { min-width: 0; max-width: var(--journal-measure); min-height: 100%; margin: 0 auto; }
 
-	/* Where the month changes (`layout`, feed.ts): the month and, only here, the year. */
+	/* Where the month changes (`layout`, feed.ts): the month and, only here, the year. `--journal-month-h` is its height:
+	   its room over the words, the words, and its room and line under them. */
 	.month-line {
-		margin: 26px 0 0; padding-bottom: 10px; font: 600 calc(11.5px * var(--journal-scale))/1.2 var(--journal-label);
+		margin: 12px 0 0; padding: 14px 0 10px; font: 600 calc(11.5px * var(--journal-scale))/1.2 var(--journal-label);
 		letter-spacing: 0.09em; text-transform: uppercase; color: var(--journal-ink-soft); border-bottom: 1px solid var(--journal-rule);
 	}
+	/* THE MONTH STAYS IN SIGHT (P7): in the running journal its line stays at the top of the pane while its days scroll
+	   under it, on the page's own ground so no writing shows through, and the next month's line comes up over it. A day
+	   brought to the top (`find`, views.ts) stops under it, and the date in the margin stays in sight under it
+	   (below). The paper is its own stacking context, so the line is over every mark on the page and under the bars. In
+	   Day the line stands over its one day and scrolls with it.
+	   It stops at the pane's very top, over the paper's own 4px there, and its ground reaches 48px either side of the
+	   column, past every mark that stands beside the writing (the bin's 43px is the widest), as its days pass under it. */
+	.sheet[data-view='journal'] > .month-line {
+		position: sticky; top: -4px; z-index: 4; background: var(--journal-page);
+		box-shadow: -48px 0 var(--journal-page), 48px 0 var(--journal-page);
+	}
+	.paper:has(> .sheet[data-view='journal']) { scroll-padding-top: var(--journal-month-h); }
 
 	/* ─── A day ─────────────────────────────────────────────────────────────────
 	   Its date, its entries, and a line under it. Written first with the date as one line over the day, which every
@@ -58,6 +66,8 @@
 	}
 	/* Add to chat, on an entry and by a date, is offered only where the host's chat can take it (`canStage`, chips.ts). */
 	&:not([data-chat]) .to-chat { display: none; }
+	/* On an entry's line its room is kept, unseen: the bin's way aside is to take it (writing.css). */
+	&:not([data-chat]) .entry-head > .to-chat { display: inline-flex; visibility: hidden; }
 
 	/* THE DATE IN THE MARGIN (`data-dates`, options.ts): the day is two columns, the date in the first and everything
 	   else following the second by itself. A pane under 560px has no room for a margin and keeps the line, whatever is
@@ -66,6 +76,9 @@
 		@container journal (min-width: 560px) {
 			.day { grid-template-columns: var(--journal-rail) minmax(0, 1fr); column-gap: var(--journal-rail-gap); }
 			.day > header, .day.gap.drafting > header { position: sticky; top: 14px; display: block; margin: 0; }
+			/* 14px under the month line that stays at the top: a sticky top counts from inside the paper's 4px, which the
+			   line covers. */
+			.sheet[data-view='journal'] > .day > header { top: calc(var(--journal-month-h) + 10px); }
 			/* A broken day's note sits over its entries, both beside the date. */
 			.day.broken > header { grid-row: span 2; }
 			.day-line { display: none; }
@@ -173,5 +186,24 @@
 		> .entry-head + .block:not(.entry-head, .open, .draft, .editing) > :first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 		> .entry-head + .block:not(.entry-head, .open, .draft, .editing) > :not(:first-child),
 		> .entry-head ~ .block:not(.entry-head) + .block:not(.entry-head, .open, .draft, .editing) { visibility: hidden; height: 0; margin: 0; padding: 0; overflow: hidden; }
+		/* The entry's own control, last on its line (`.entry-open`, days.ts): a chevron that points down while the entry
+		   is closed and up once open. It is drawn only on an entry that has more than it shows (`has-more`), and is
+		   always there, not only when pointed at: it is the sign that there is more. Every entry keeps its room, so none
+		   of its line moves when the measure says it has more. */
+		> .entry-head > .entry-open {
+			position: relative; display: inline-flex; flex: none; order: 4; align-items: center; justify-content: center; align-self: center;
+			width: 22px; height: 22px; margin-left: 4px; padding: 0; visibility: hidden;
+			color: var(--journal-chrome-soft); background: none; border: 0; border-radius: 6px; cursor: pointer;
+		}
+		> .entry-head.has-title > .entry-open { align-self: flex-start; height: calc(var(--journal-title-scale) * var(--journal-line)); margin-left: -10px; }
+		> .entry-head.has-more > .entry-open { visibility: visible; }
+		> .entry-head > .entry-open:hover { color: var(--journal-chrome-ink); background: var(--journal-hover); }
+		> .entry-head > .entry-open:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 1px; }
+		> .entry-head > .entry-open .icon { width: 15px; height: 15px; transform: rotate(90deg); }
+		> .entry-head.open > .entry-open .icon { transform: rotate(-90deg); }
 	}
+	/* With days open, every entry is whole: there is nothing to open. */
+	.entry-head > .entry-open { display: none; }
+	/* Where nothing hovers, a finger's press reaches a little past the drawing. */
+	@media (hover: none) { .entry-head > .entry-open::after { content: ''; position: absolute; inset: -8px; } }
 }

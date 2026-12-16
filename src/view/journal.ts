@@ -11,7 +11,7 @@
 //   host.pageChanged  once the first draw settles, then each time `pageChip()` would answer something else
 // Inside, the pieces are:
 //   views.ts    what is on the sheet: the running journal (feed.ts) or one day, and the place kept (place.ts)
-//   toolbar.ts  the view, the day, Add a page, Save as PDF and the options
+//   toolbar.ts  the view, the day, Add a page, Save as PDF and the options: one list made from the place
 //   options.ts  the face, where the date stands, and compact days: kept, and worn by the root for the stylesheet
 //   days.ts     draws days and patches only what changed
 //   editor.ts   writing in place, with specs.ts (blocks) and drafts.ts (new writing)
@@ -19,7 +19,7 @@
 //   bar.ts      the writing bar
 // and `page` below is what every writing session talks to. Everything a mount knows lives in this call: two mounts in
 // one page share nothing, and once unmounted nothing that answers late acts.
-import { addDays, entryOf, isDate, localToday } from '../format/index.ts';
+import { entryOf, isDate, localToday } from '../format/index.ts';
 import { blocksMarkdown } from '../vendor/markdown/index.ts';
 import type { PluginHost, PluginView } from '../vendor/plugin-host/plugin-host.ts';
 import { createBar } from './bar.ts';
@@ -28,7 +28,7 @@ import { placeCaret } from './caret.ts';
 import { blockChip, canStage, daysChip, entryChips } from './chips.ts';
 import { readBlocks } from './dom-tree.ts';
 import { draftAfter, entryDraft, type EntryPlace } from './drafts.ts';
-import { openEntry, tellTime, writingOf } from './days.ts';
+import { closeEntry, markEntries, openEntry, tellTime, writingOf } from './days.ts';
 import { createDrag } from './drag.ts';
 import { createOptions } from './options.ts';
 import { createSavePdf, pdfSaverOf, type PdfSaver } from './pdf.ts';
@@ -49,10 +49,10 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	const saver = pdfSaverOf(host);
 	const toolbar = createToolbar({
 		view: (v) => void (v === views.place.view ? undefined : v === 'journal' ? views.showJournal() : views.showDay(views.place.date ?? localToday())),
-		step: (n) => void views.showDay(addDays(views.place.date ?? localToday(), n)),
 		go: (date) => void views.showDay(date),
 		add: (date) => void addPage(date),
 		pick: (anchor, ask, then) => picker.calendar(anchor, { ...ask, onPick: then }),
+		day: (anchor, value, then) => picker.day(anchor, value, then),
 		...(saver === null ? {} : { pdf: (anchor: HTMLElement) => pdf!.open(anchor) }),
 		options: (anchor) => options.open(anchor),
 	});
@@ -145,16 +145,23 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	const offFocus = trackFocusSource(root);
 	const { unsaved, leave } = createLeave(page, (ask) => host.confirm(ask), live);
 
+	/** A day's blocks as saved, in order: what a draft is not. */
+	const writtenIn = (entries: Element) => [...entries.children].filter((n) => n.classList.contains('block') && !n.classList.contains('draft'));
+
 	/** Ticking a to-do outside the editor saves at once, read back from the page like any edit. */
 	async function tick(box: HTMLInputElement): Promise<void> {
 		const node = box.closest<BlockNode>('.block')!;
 		const after = blocksMarkdown(readBlocks(node));
 		const { date, start, end } = node.dataset;
 		const at = [...node.querySelectorAll('input.todo')].indexOf(box);
+		// The block is found again by its place among its day's blocks, not by its offset: the first save of a day that
+		// holds no stored ids writes them (`idShift`, editor.ts, counts the same move for the caret), and a tick adds no block.
+		const entries = node.parentElement!;
+		const nth = writtenIn(entries).indexOf(node);
 		const r = await page.edit({ op: 'replace', date: date!, start: Number(start), end: Number(end), before: node._text ?? '', after });
 		if (r.day) page.patch(r.day, false);
 		// The block is drawn again, so the box that had focus is a new one: focus goes to the one at its place.
-		const same = page.blockAt(date!, Number(start))?.querySelectorAll<HTMLInputElement>('input.todo')[at];
+		const same = writtenIn(entries)[nth]?.querySelectorAll<HTMLInputElement>('input.todo')[at];
 		if (same !== undefined) same.focus();
 		else page.focusAt(date!, Number(start));
 		if (r.ok) undo.push(r.undo, say(box.checked ? 'journal.view.ticked' : 'journal.view.unticked'));
@@ -283,6 +290,12 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		if (insert !== null) return addEntry(insert.closest<HTMLElement>('.day')!, { time: null, before: insert.closest<BlockNode>('.entry-head') });
 		const addTime = t.closest<HTMLElement>('.add-time');
 		if (addTime !== null) return giveTime(addTime.closest<BlockNode>('.entry-head')!);
+		// Compact days: the entry's own control opens it, or closes it again.
+		const toggle = t.closest<HTMLElement>('.entry-open');
+		if (toggle !== null) {
+			const head = toggle.closest<BlockNode>('.entry-head')!;
+			return void (closeEntry(head) || openEntry(head));
+		}
 		const node = t.closest<BlockNode>('.block');
 		if (node === null || isEditing(node) || t.closest('a') !== null) return;
 		if (t.matches('input.todo')) return void tick(t as HTMLInputElement);
@@ -293,6 +306,16 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	sheet.addEventListener('keydown', (e) => {
 		const t = e.target as BlockNode;
 		if (drag.busy || t.closest?.('.drag-handle') != null) return;
+		// Compact days: Esc closes the open entry focus is in, when nothing is being written; focus goes to its control, since
+		// what had it may now be put away.
+		if (e.key === 'Escape' && !e.defaultPrevented && options.now.days === 'compact' && page.sessions.current === null) {
+			const block = t.closest?.<BlockNode>('.block');
+			if (block == null || !closeEntry(block)) return;
+			e.preventDefault();
+			const head = entryHeadOf(block)!;
+			(head.classList.contains('has-more') ? head.querySelector<HTMLElement>(':scope > .entry-open')! : head).focus();
+			return;
+		}
 		// A key the writing already took (its Enter can close this very block) is not a request to open it.
 		if (e.defaultPrevented || e.key !== 'Enter' || !t.classList?.contains('block') || isEditing(t)) return;
 		if (t.closest('.day.broken') !== null) return;
@@ -326,6 +349,9 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 	});
 	const onScroll = () => views.scrolled();
 	paper.addEventListener('scroll', onScroll, { passive: true });
+	// What two lines hold changes with the page's width and type: each entry's `has-more` is measured again (`markEntries`).
+	const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => markEntries(sheet)) : null;
+	resized?.observe(sheet);
 
 	const offEvents = host.events(({ ref }) => {
 		if (Object.keys(ref).length === 0) return void views.reread();
@@ -367,6 +393,7 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 			views.dispose();
 			offFocus();
 			paper.removeEventListener('scroll', onScroll);
+			resized?.disconnect();
 			root.replaceChildren();
 			root.classList.remove('journal');
 			root.removeAttribute('data-chat');

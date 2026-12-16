@@ -15,18 +15,14 @@
 		.entry-head > .entry-insert { left: -18px; width: 16px; }
 		/* A finger's reach: every control of the two bars, and Add an entry, at least --journal-tap high. */
 		.toolbar button, .toolbar input, .bar button, .bar-link input, .add-entry, .gap-add, .feed-more { min-height: var(--journal-tap); }
-		/* A narrow pane: the toggle keeps both views, closer set (GM, 2026-11-20: one name alone read as a broken toggle), and
-		   Add a page and Save as PDF are their icons. In Day, the day's own controls take a second row, centred under the
-		   first: there is no room for them beside the toggle, and squeezed they would wrap anyway. */
-		.toolbar { flex-wrap: wrap; row-gap: 6px; }
-		.toolbar .day-nav { order: 1; flex: 1 0 100%; justify-content: center; }
-		.toolbar button { padding: 4px 10px; }
-		.view-opt { min-width: 0; padding: 3px 9px; }
+		/* A narrow pane: one row still (D13). Page, PDF and the cog are their icons; the toggle keeps its word; in Day, the
+		   day stacks its weekday over its date, one size and style, centred, inside the control's own height. */
+		.toolbar { --journal-tool-h: var(--journal-tap); gap: 4px; }
+		.toolbar button { padding: 0 9px; }
 		.add-words { display: none; }
-		.add-page { min-width: var(--journal-tap); justify-content: center; padding: 4px; }
-		.toolbar .pdf, .toolbar .options { min-width: var(--journal-tap); justify-content: center; padding: 4px; }
-		.day-nav [data-nav='prev'], .day-nav [data-nav='next'] { min-width: 36px; }
-		.toolbar .day-pick { width: 6.8em; }
+		.add-page, .toolbar .pdf, .toolbar .options { width: var(--journal-tap); padding: 0; }
+		.toolbar .day-pick { width: auto; min-width: 5.4em; padding: 0 6px 0 9px; }
+		.day-name { flex-direction: column; align-items: center; gap: 0; font-size: calc(13px * var(--journal-scale)); line-height: 1.2; }
 		.bar button { min-width: var(--journal-tap); }
 		/* Narrow: Add to chat is its icon alone, its name on the button for readers. */
 		.bar [data-act='ask'] .word { display: none; }

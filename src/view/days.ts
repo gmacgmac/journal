@@ -80,6 +80,11 @@ export function blockElement(date: string, b: Block, hintId: string): BlockNode 
 		if (entry.time === null) {
 			node.append(mark('add-time', [icon('plus'), say('journal.view.add.time')], say('journal.view.add.timeLabel', { entry: name })));
 		}
+		// Compact days (`options.ts`): last on the line, the one way to open the entry and close it again (`markOpen` says
+		// whether it is open, and whether it has more to show; the stylesheet draws it only then).
+		const toggle = mark('entry-open', [icon('chevron')], say('journal.view.entry.whole', { entry: name }));
+		toggle.setAttribute('aria-expanded', 'false');
+		node.append(toggle);
 	} else {
 		node.dataset.kind = parseMarkdown(b.text)[0]?.kind ?? 'paragraph';
 		node.append(...renderMarkdown(b.text));
@@ -144,23 +149,63 @@ export function daySection(day: Day, hintId: string, today = localToday()): HTML
  * heading and blocks wear `open`, which the compact rules read (sheet.css); with days open the mark changes nothing.
  * HOW A PRESS TO OPEN DIFFERS FROM A PRESS TO WRITE: on a closed entry a press, or Enter, only opens it and writes
  * nothing, so reading never starts an editor by accident; once open, a press writes there as it does everywhere else.
- * A box in the two lines shown still ticks, and a link still opens. Nothing closes an entry again.
+ * A box in the two lines shown still ticks, and a link still opens. The entry's own control (`.entry-open`) and Esc
+ * close it again (`closeEntry`).
  */
 export function openEntry(node: BlockNode): boolean {
+	return setOpen(node, true);
+}
+
+/** Closes the entry `node` is in, when it is open, and says whether it did. */
+export function closeEntry(node: BlockNode): boolean {
+	return setOpen(node, false);
+}
+
+function setOpen(node: BlockNode, open: boolean): boolean {
 	const head = entryHeadOf(node);
-	if (head === null || head.classList.contains('open')) return false;
-	head.classList.add('open');
+	if (head === null || head.classList.contains('open') === open) return false;
+	head.classList.toggle('open', open);
 	markOpen(head.parentElement!);
 	return true;
 }
 
-/** Each block wears its entry's `open`, read from the heading above it: a block that joins an open entry is open. */
+/**
+ * Each block wears its entry's `open`, read from the heading above it: a block that joins an open entry is open. Each
+ * heading says so on its control (`aria-expanded`), and wears `has-more` when compact days would put part of its entry
+ * away (`hidesMore`).
+ */
 function markOpen(entries: Element): void {
 	let open = false;
 	for (const node of entries.children) {
-		if (node.classList.contains('entry-head')) open = node.classList.contains('open');
-		else node.classList.toggle('open', open);
+		if (!node.classList.contains('entry-head')) {
+			node.classList.toggle('open', open);
+			continue;
+		}
+		open = node.classList.contains('open');
+		node.classList.toggle('has-more', hidesMore(node));
+		node.querySelector(':scope > .entry-open')?.setAttribute('aria-expanded', String(open));
 	}
+}
+
+/**
+ * Whether compact days put part of the entry headed by `head` away: a block past its first, or past the first part of
+ * that block, or a first part longer than the two lines shown. The last is a measure, so it is taken again whenever the
+ * page's width or type may have changed it (`markEntries`); with nothing laid out, as in a test, it is never so.
+ */
+function hidesMore(head: Element): boolean {
+	const blocks: Element[] = [];
+	for (let n = head.nextElementSibling; n !== null && !n.classList.contains('entry-head'); n = n.nextElementSibling) {
+		if (!n.classList.contains('draft')) blocks.push(n);
+	}
+	if (blocks.length > 1 || (blocks[0]?.children.length ?? 0) > 1) return true;
+	const lead = blocks[0]?.firstElementChild;
+	if (lead == null || typeof getComputedStyle !== 'function') return false;
+	return lead.scrollHeight > 2 * parseFloat(getComputedStyle(lead).lineHeight) + 1;
+}
+
+/** Every day on `sheet` marked again (`markOpen`): after the page's width or type changed what two lines hold. */
+export function markEntries(sheet: Element): void {
+	for (const entries of sheet.querySelectorAll(':scope > .day > .entries')) markOpen(entries);
 }
 
 /**

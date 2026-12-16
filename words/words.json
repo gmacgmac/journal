@@ -181,6 +181,7 @@
 	"journal.view.add.before": "Add an entry before {entry}",
 	"journal.view.add.time": "Time",
 	"journal.view.add.timeLabel": "Give {entry} a time",
+	"journal.view.entry.whole": "All of {entry}",
 	"journal.view.day.start": "Start this page",
 	"journal.view.day.startToday": "Start today’s page",
 	"journal.view.day.remove": "Remove this day",

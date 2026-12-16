@@ -43,15 +43,16 @@ describe('pageChanged', () => {
 		fire(q(m.root, '[data-view="day"]'), 'click');
 		await settle();
 		said(2, one(today), 'Journal to Day');
+		fire(q(m.root, '[data-nav="pick"]'), 'click');
 		fire(q(m.root, '[data-nav="prev"]'), 'click');
 		await settle();
 		said(3, one(addDays(today, -1)), 'a day back');
-		fire(q(m.root, '[data-nav="pick"]'), 'click');
 		await pickDay(m.root, addDays(today, -9));
 		said(4, one(addDays(today, -9)), 'a day picked');
 		fire(q(m.root, '[data-add]'), 'click');
 		await pickDay(m.root, addDays(today, -3));
 		said(5, one(addDays(today, -3)), 'Add a page jumps to its day');
+		fire(q(m.root, '[data-nav="pick"]'), 'click');
 		fire(q(m.root, '[data-nav="today"]'), 'click');
 		await settle();
 		said(6, one(today), 'back to today');

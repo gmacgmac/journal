@@ -1,7 +1,7 @@
 // WHAT IS ON THE SHEET, AND WHERE THE PERSON IS. Two views of one journal:
 //   journal  the running journal, newest first: today, then the days that have a page (the recent week read at once,
 //            older pages a batch at a time as the person scrolls, `feed.ts`); it opens at the top, today
-//   day      one day, alone under its month, for reading or writing a long one; the toolbar steps a day at a time
+//   day      one day, alone under its month, for reading or writing a long one; the day's panel steps a day at a time
 // The place (the view, and the day in it) is kept through the host's store (`place.ts`), so the pane opens where the
 // person left it, and on today once the date has moved on. Every read is numbered, so only the newest draws; writing that
 // is open is saved before the sheet is drawn again, and a sheet that cannot be saved over stays.
@@ -242,7 +242,8 @@ export function createViews(d: ViewsDeps) {
 		clearTimeout(topTimer);
 		topTimer = setTimeout(() => {
 			if (place.view !== 'journal') return;
-			const edge = paper.getBoundingClientRect().top;
+			// The top is under the month line that stays there (`scroll-padding-top`, sheet.css): a day hidden by it is not the place.
+			const edge = paper.getBoundingClientRect().top + (typeof getComputedStyle === 'function' ? parseFloat(getComputedStyle(paper).scrollPaddingTop) || 0 : 0);
 			const first = sectionsOf(sheet).find((s) => s.getBoundingClientRect().bottom > edge + 1);
 			const top = paper.scrollTop < 8 ? null : (first?.dataset.date ?? null);
 			if (top !== place.date) setPlace({ view: 'journal', date: top });

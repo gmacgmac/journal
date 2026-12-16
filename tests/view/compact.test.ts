@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { fire, installDom, settle, type FakeElement } from './fake-dom.ts';
 import { fakeHost, fileOf, mounted, recent } from './fake-host.ts';
+import { say } from '../../src/view/words.ts';
 
 const blocks = (root: HTMLElement) => [...root.querySelectorAll('.block')] as unknown as FakeElement[];
 const compact = (h: ReturnType<typeof fakeHost>) => h.host.store.set('options', JSON.stringify({ days: 'compact' }));
@@ -58,6 +59,43 @@ describe('compact days', () => {
 		m.view.reveal({ date: to, key: two!.getAttribute('data-key')! });
 		await settle();
 		assert.ok(head!.classList.contains('open') && two!.classList.contains('open'));
+		m.view.unmount();
+	});
+
+	it('each entry ends its line with one control that opens and closes it, saying so; an entry with nothing more to show has none to see', async () => {
+		const { to } = recent();
+		const m = await mounted((h) => (h.files.set(to, fileOf(to, '## 08:00 · Walk', 'One.', 'Two.', '## 09:00 · Tea', 'Only.')), compact(h)));
+		const [walk, , , tea] = blocks(m.root);
+		const control = (head: FakeElement) => head.querySelector(':scope > .entry-open') as unknown as FakeElement;
+		assert.equal([...walk!.children].at(-1), control(walk!), 'last on its line');
+		assert.deepEqual([walk, tea].map((h) => h!.classList.contains('has-more')), [true, false], 'Tea shows all it has');
+		assert.equal(control(walk!).getAttribute('aria-label'), say('journal.view.entry.whole', { entry: 'Walk' }));
+		assert.equal(control(walk!).getAttribute('aria-expanded'), 'false');
+		fire(control(walk!), 'click');
+		assert.ok(walk!.classList.contains('open'));
+		assert.equal(control(walk!).getAttribute('aria-expanded'), 'true');
+		assert.equal(editing(m.root), 0, 'it writes nothing');
+		fire(control(walk!), 'click');
+		assert.ok(!walk!.classList.contains('open'), 'a second press closes it');
+		assert.equal(control(walk!).getAttribute('aria-expanded'), 'false');
+		assert.deepEqual(m.calls.edits, []);
+		m.view.unmount();
+	});
+
+	it('Esc closes the open entry focus is in, and focus goes to its control; while writing, Esc is the writing’s', async () => {
+		const { to } = recent();
+		const m = await mounted((h) => (h.files.set(to, fileOf(to, '## 08:00 · Walk', 'One.', 'Two.')), compact(h)));
+		const [head, one] = blocks(m.root);
+		fire(one!, 'click');
+		assert.ok(head!.classList.contains('open'));
+		fire(one!, 'keydown', { key: 'Escape' });
+		assert.ok(!head!.classList.contains('open'));
+		assert.equal(document.activeElement, head!.querySelector('.entry-open'));
+		fire(one!, 'click');
+		fire(one!, 'click');
+		assert.ok(one!.classList.contains('editing'));
+		const esc = fire(head!, 'keydown', { key: 'Escape' });
+		assert.ok(head!.classList.contains('open') && !esc.defaultPrevented, 'an entry being written in stays open');
 		m.view.unmount();
 	});
 

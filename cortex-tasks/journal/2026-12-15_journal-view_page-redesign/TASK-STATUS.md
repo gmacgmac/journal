@@ -49,7 +49,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 5 | FE_05 | 5 | strong | no | Plugin engineer on a host contract — use what the host gives, exactly as documented, and keep working on a host that gives less. | [The app's header and cog](./FE_05_app-header-and-cog.md) | Blocked | Waits on nclite's `2026-12-15_botvolt-app_plugin-pane-header-and-appearance` and a re-vendor |
 | 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Completed | Run 1 (FE_05 not built). Gates green; D1 to D10, D15, D16 met; doc audit done, nothing owed. One request blocks the entry chip in nclite: `reveal` does not read its ref. Three new questions for GM |
 | 7 | FIX_06 | 7 | standard | no | — | [A sent entry chip shows; focus stays in the page](./FIX_06_reveal-focus-and-words.md) | Completed | An entry chip reveals; focus kept after a tick, an undo and Esc; 411 tests (was 401+) |
-| 8 | FIX_07 | 8 | strong | no | Interaction designer for writing tools — nothing a person is looking at is ever covered, lost from sight, or moved by a control arriving. | [Bin, compact days, month line, toolbar height](./FIX_07_bin-compact-month-and-toolbar.md) | Pending | |
+| 8 | FIX_07 | 8 | strong | no | Interaction designer for writing tools — nothing a person is looking at is ever covered, lost from sight, or moved by a control arriving. | [Bin, compact days, month line, toolbar height](./FIX_07_bin-compact-month-and-toolbar.md) | Completed | Four findings closed, each measured on the dev page; FIX_06-N1 handled; 420 tests |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
 
@@ -102,7 +102,7 @@ The model each task ran on, and why (PLAN.md D19).
 | FE_01-R2 | FE_01 | `src/view/icons.ts`, `src/view/toolbar.ts`, `words/words.json` — a cog icon for the options control in place of the word; blocking | FE_02 | Done |
 | FE_01-R3 | FE_01 | `src/view/css/drag.css` — seat the drag handle in the 22px gutter; the lifted copy in the chosen face | FE_02 | Done |
 | FE_01-R4 | FE_01 | `dev/index.html` — the Serif switch no longer fits; add a 400px width | FE_02 (file granted by the planner) | Done |
-| FE_02-R1 | FE_02 | `src/view/css/root.css` — move the cog's two `.toolbar .options` rules there from the top of `sheet.css` | FE_05 | Open |
+| FE_02-R1 | FE_02 | `src/view/css/root.css` — move the cog's two `.toolbar .options` rules there from the top of `sheet.css` | FE_05 | Done |
 | FE_02-R2 | FE_02 | `docs/specification/plugin.md` § References, § Routes, § Words, § Not covered — four claims stale (who makes block and days chips; `range` as an undo only; two mentions of the gap marker) | VERIFY_01 (doc audit) | Done |
 | FE_02-R3 | FE_02 | `src/view/specs.ts` (`timeSwitch`, `headingSpec`) or `src/view/editor.ts` (`act`) — the bar's Add time on a saved untimed entry shows a time that cannot be typed in | FMT_03 (`editor.ts` granted by the planner) | Done |
 | FE_02-R4 | FE_02 | `dev/host.ts` (`dress`), `dev/dev.css` — take the Serif switch out; hold the 400px width with the others | FE_05 (`dev/dev.css` granted by the planner) | Open |
@@ -124,7 +124,7 @@ The model each task ran on, and why (PLAN.md D19).
 | VERIFY_01-R2 | VERIFY_01 | `src/view/journal.ts` (`tick`), `src/view/undo.ts` (`undoLast`) — focus is lost after a tick and after an undo, so the next Cmd+Z is not heard | FIX_06 | Done |
 | VERIFY_01-R3 | VERIFY_01 | `src/view/drafts.ts` (`entryDraft`'s `restore`) — after Esc on an empty new page, focus goes nowhere | FIX_06 | Done |
 | VERIFY_01-R4 | VERIFY_01 | `src/engine/tools/write.ts` (`storeRefusal`), `src/format/blocks.ts` (header) — three comments no longer true | FIX_06 | Done |
-| FIX_06-N1 | FIX_06 | `src/view/journal.ts` (`tick`) — on a day with no stored ids, the first tick's save stores them and moves every offset, so focus lands on the entry's heading and not the box | FIX_07 | Open |
+| FIX_06-N1 | FIX_06 | `src/view/journal.ts` (`tick`) — on a day with no stored ids, the first tick's save stores them and moves every offset, so focus lands on the entry's heading and not the box | FIX_07 | Done |
 
 **Status Values**: `Open` | `Done` | `Closed`
 
@@ -204,8 +204,18 @@ _Notes:_ All eight steps done, test first, 411 tests green, `npm run check` and 
 ---
 
 ### FIX_07: Bin, compact days, month line, toolbar height
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed  
+_Notes:_ Gates green (420 tests, `tsc`, the build). Measured on the dev page, light and dark, each face. Full notes: the task file.
+- **Bin**: under 808px, while a heading or its first block is written in, Add to chat goes under the bin and the time
+  (+ time, the open control) moves into its room; the title keeps its width. Its room is kept where the host has no chat.
+- **Compact**: `.entry-open` ends each entry's line (`aria-expanded`, `journal.view.entry.whole`), seen only with
+  `has-more` (measured; `markEntries` on resize); Esc closes.
+- **Month**: sticky in the running journal; `--journal-month-h`, `scroll-padding-top`; the margin date sits under it.
+- **Toolbar, for FE_05**: `controlsOf(place, today, { pdf })` (`src/view/toolbar.ts`) is the one list (`ToolbarControl`:
+  `view`, `day` with `weekday` and `dayMonth`, `page`, `pdf`, `options`); Day's panel is `DayPicker.day`. The toggle's
+  `data-view` names the view a press shows. FE_02-R1 (the cog's rules into `root.css`) done here.
+- **FIX_06-N1**: `tick` finds the block by its place among the day's blocks; test on a day with no id markers.
+
 
 ---
 
