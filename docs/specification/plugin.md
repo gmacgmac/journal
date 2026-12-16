@@ -780,13 +780,14 @@ covered.
 time or Add time, then Add to chat (a send icon and "Chat"; on a narrow pane the icon alone), in a strip
 that scrolls sideways when it does not fit, its right edge faded while more lies past it; Done stays at the end, outside the
 strip. Every icon's button is named for readers (`aria-label`) and hinted (`title`). The icons are the Journal's own, flat
-strokes in the text's colour. **Delete is a bin on the block being written in**, at its bottom right (`src/view/bar.ts` `placeBin`; GM 2026-12-16: less
+strokes in the text's colour. **Delete is a bin on the field being written in**, at its bottom right (`src/view/bar.ts` `placeBin`; GM 2026-12-16: less
 likely to get in the way, and nothing at the line's end has to move for it), seen at 30px and pressed in 44; it goes
-when the writing closes. Its top sits 8px above the block's bottom edge and it stands 45% past its right edge, so it
-hangs below the ring; in a pane 808px wide or more it stands in the page's side margin with its bottom level with that
-edge (`.block-bin`, `src/view/css/bar.css`). The time, + time, the open control and Add to chat stay where they stand
+when the writing closes. The field is the block, or, in an entry's heading, the title or the time, whichever has focus
+(the bin moves when focus does). Its top sits 8px above the field's bottom edge and it stands 45% past its right edge, so
+it hangs below the ring, at every pane width; it is see-through (opacity 0.8) until pointed at, focused or pressed, and
+full where nothing can hover (`.block-bin`, `src/view/css/bar.css`). The time, + time, the open control and Add to chat stay where they stand
 while a block is written in. Proven, as rules of the stylesheet, by `tests/view/steady.test.ts` and, for where it is
-placed, `tests/view/mount.test.ts` "Delete’s bin is placed by the bottom edge of the block written in…". Where it still
+placed, `tests/view/bin.test.ts` and `tests/view/mount.test.ts` "Delete’s bin is placed by the bottom edge of the block written in…". Where it still
 lies over writing is § Not covered.
 
 **An entry with or without a time.** A new entry's time, when it has one, is filled in with now; the writing bar's No time
@@ -1238,7 +1239,7 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   stays at the top and a reopened pane shows its day's month; the toolbar and its toggle are one height in Journal and in
   Day at 848, 560, 460, 360 and 340px, one row. Whether a first block runs past two lines is measured only in a browser
   (`hidesMore`): the fake DOM lays nothing out.
-- Where Delete's bin, at the block's bottom right, lies over the next block's first line (its 8px above the edge and its
+- Where Delete's bin, at the field's bottom right, lies over the next block's first line (its 8px above the edge and its
   30px height reach 22px below it): measured by FIX_08 on the dev page, see its notes. No test holds it.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and
   shown as text by a renderer that has raw HTML turned off, and in any editor of the source. Nothing in this repo holds

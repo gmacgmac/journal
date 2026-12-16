@@ -49,17 +49,22 @@ until pointed at.
 
 _Written in full by the executor. Never capped. Re-run? Add a `### Run N` block below the last one._
 
-**Status**: Pending  
-**Completed**: YYYY-MM-DD HH:MM
+**Status**: Completed  
+**Completed**: 2026-12-16
 
 ### Changes Made
-- 
+- `src/view/bar.ts` `placeBin`: the field is the title or time holding focus (found through `document.activeElement`), else the block; sets `left` from its right edge and `top` from its bottom edge in the day's coordinates. `showBar` listens for `focusin` on the session's node (aborted by the next `showBar` and by `hideBar`) so it places again when focus moves between title and time.
+- `src/view/css/bar.css` `.block-bin`: `right: 0` gone, `transform: translate(-55%, -8px)` (right edge 45% past the corner), the 808px `@container` rule removed, opacity 0.8 at rest and 1 on `:hover`/`:focus-visible`/`:active`, always 1 under `(hover: none)`, `transition: opacity 120ms`, none under `prefers-reduced-motion`.
+- `tests/view/bin.test.ts` (new, 4 tests); `tests/view/steady.test.ts` bin test now states the one rule at every width; `docs/specification/plugin.md` (§ The view, § Not covered) updated.
 
 ### Checks and Results
-- 
+- `npm test` 431 pass (427 before), `npm run check` clean, `npm run build:plugin` ok.
+- Failing first: the new tests failed before each step (left/top not set from the field, no see-through opacity, 808px rule present).
+- Dev page 127.0.0.1:5193 (real browser, pointer clicks): title written in, bin centre 1.5px left of the title's right edge, top 8.0px above its bottom edge; after a click on the time, the same against the time's field; opacity 0.35 at rest (measured before the ruling); Esc removed the bin. `dev/data/` unchanged (`diff -r` clean). Not seen: other widths (990, 848, 560, 400) in the browser (layout does not enter the placement, the stylesheet has no width rule for the bin), hover and `hover: none` (held by the stylesheet test only).
 
 ### Caught Beyond the Brief
-- None / [what you noticed that this task didn't ask about]
+- Focus events do not fire in a page without focus (the browser tab's `document.hasFocus()` was false until clicked with the pointer), so scripted `.focus()` calls never moved the bin there; a real focus does.
+- FIX_08-O1 (bin over the next block's first line under 808px) is not re-measured here; the bin is now nearer the field's own corner for headings, which may change it.
 
 ### Deviations from Plan
-- None / [Describe if any, and why approved]
+- Step 3's rest opacity is 0.8, not 0.35: owner's ruling, relayed by the orchestrator. The test holds 0.8.

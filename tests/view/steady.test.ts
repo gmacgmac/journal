@@ -1,4 +1,4 @@
-// FIX_08 (D20 to D23), held as rules of the stylesheet: no browser lays it out here, so each test says it reads the
+// FIX_08 (D20 to D23; the bin's place moved to the field by FIX_09), held as rules of the stylesheet: no browser lays it out here, so each test says it reads the
 // source. What a browser measured is in the task's notes.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -29,10 +29,8 @@ describe('the bars keep one size (a stylesheet check, read from the source)', ()
 });
 
 describe('Delete’s bin hangs below the block, and nothing moves for it (a stylesheet check, read from the source)', () => {
-	it('on the block’s bottom right: 8px above its bottom edge, 45% past its right edge; from 808px in the side margin with its bottom level with the edge', () => {
-		const wide = inside(CSS, CSS.indexOf('@container journal (min-width: 808px)'));
-		assert.deepEqual(valuesOf(CSS.replace(wide, ''), '.block-bin', 'transform'), ['translate(45%, -8px)']);
-		assert.deepEqual(valuesOf(wide, '.block-bin', 'transform'), ['translate(calc(100% + 13px), -100%)']);
+	it('on the field’s bottom right: 8px above its bottom edge, 45% past its right edge, at every width (bin.test.ts holds the rest)', () => {
+		assert.deepEqual(valuesOf(CSS, '.block-bin', 'transform'), ['translate(-55%, -8px)']);
 	});
 
 	it('what ends an entry’s line does not move aside for it: no rule keeps or takes Add to chat’s room while writing', () => {

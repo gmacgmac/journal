@@ -33,19 +33,26 @@ export function createBar(bar: HTMLElement): Bar {
 	let session: Session | null = null;
 	let restore = () => {};
 
-	/** Delete, on the block being written in, not in the bar. At its bottom right (GM, 2026-12-16): the line's end holds
-	 *  the time and what moves with it, and nothing there moves for the bin. */
+	/** Delete, on the field being written in, not in the bar. At its bottom right corner, at every width (GM, 2026-12-16):
+	 *  the line's end holds the time and what moves with it, and nothing there moves for the bin. */
 	const bin = el('button', [icon('trash')], {
 		type: 'button', class: 'block-bin', 'data-act': 'remove', 'aria-label': say('journal.view.bar.remove'), title: say('journal.view.bar.remove'),
 	});
-	/** Puts the bin at the bottom edge of `node`, in its day's coordinates (the day is the bin's positioned parent); the
-	 *  rest of its place is in bar.css. */
+	/** Puts the bin at the bottom right corner of the field being written in, in its day's coordinates (the day is the
+	 *  bin's positioned parent); the rest of its place is in bar.css. An entry's heading has two fields, each with its own
+	 *  ring: the one holding focus. Any other block is its own field. */
 	function placeBin(node: HTMLElement): void {
 		const day = node.closest<HTMLElement>('.day');
 		if (day === null) return bin.remove();
 		day.append(bin);
-		bin.style.top = `${node.getBoundingClientRect().bottom - day.getBoundingClientRect().top}px`;
+		const at = bin.ownerDocument.activeElement;
+		const field = [...node.querySelectorAll<HTMLElement>('.title, .time')].find((f) => f.contains(at)) ?? node;
+		const box = field.getBoundingClientRect();
+		const from = day.getBoundingClientRect();
+		bin.style.left = `${box.right - from.left}px`;
+		bin.style.top = `${box.bottom - from.top}px`;
 	}
+	let moving = new AbortController();
 	const strip = bar.querySelector<HTMLElement>('.bar-scroll')!;
 	/** Marks the tools' strip while more of it lies past its right edge, so the edge fades and says there is more. */
 	const more = () => strip.classList.toggle('more', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
@@ -69,11 +76,16 @@ export function createBar(bar: HTMLElement): Bar {
 			linkForm.hidden = true;
 			strip.scrollLeft = 0;
 			placeBin(s.node);
+			// Focus moving between an entry's title and its time moves the field the bin stands by.
+			moving.abort();
+			moving = new AbortController();
+			s.node.addEventListener('focusin', () => placeBin(s.node), { signal: moving.signal });
 			api.say();
 		},
 		hideBar(s) {
 			if (s !== undefined && s !== session) return;
 			session = null;
+			moving.abort();
 			bar.hidden = true;
 			bin.remove();
 			room();

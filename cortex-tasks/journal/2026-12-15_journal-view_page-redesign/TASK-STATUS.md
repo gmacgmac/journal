@@ -51,7 +51,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 7 | FIX_06 | 7 | standard | no | — | [A sent entry chip shows; focus stays in the page](./FIX_06_reveal-focus-and-words.md) | Completed | An entry chip reveals; focus kept after a tick, an undo and Esc; 411 tests (was 401+) |
 | 8 | FIX_07 | 8 | strong | no | Interaction designer for writing tools — nothing a person is looking at is ever covered, lost from sight, or moved by a control arriving. | [Bin, compact days, month line, toolbar height](./FIX_07_bin-compact-month-and-toolbar.md) | Completed | Four findings closed, each measured on the dev page; FIX_06-N1 handled; 420 tests |
 | 9 | FIX_08 | 9 | standard | no | — | [Delete below the block, bars that keep their size](./FIX_08_bin-below-and-steady-bars.md) | Completed | Five steps done, 427 tests. Bin at the block's bottom right lies over the next block's first line under 808px when a heading is written in (the card's stop-if; not moved) |
-| 10 | FIX_09 | 10 | standard | no | — | [Delete by the field being written in](./FIX_09_bin-by-its-field.md) | Pending | |
+| 10 | FIX_09 | 10 | standard | no | — | [Delete by the field being written in](./FIX_09_bin-by-its-field.md) | Completed | Four steps done, 431 tests. Bin at the corner of the focused field (title, time, or block) at every width, 0.8 at rest |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
 
@@ -132,7 +132,7 @@ The model each task ran on, and why (PLAN.md D19).
 | VERIFY_01-R5 | VERIFY_01 run 2 | `src/view/css/sheet.css` (`.month-line`), `src/view/css/bar.css` (`.block-bin`) — the sticky month line covers the top of Delete's bin when the block written in sits just under it (caused by FIX_07) | FIX_08 | Done |
 | VERIFY_01-R6 | VERIFY_01 run 2 | `src/view/css/writing.css`, `bar.css` — below 808px the bin lies over the last letter of the edited block's own first line when it runs to the edge, and over descenders of the line above | FIX_08 | Done |
 | VERIFY_01-R7 | VERIFY_01 run 2 | `src/view/css/writing.css` (`.entry-head:not(.has-title)`) — an untitled entry after another untitled entry sets its time 16.9px below its line (older than this set's fixes) | FIX_08 | Done |
-| FIX_08-O1 | FIX_08 | `src/view/css/bar.css` (`.block-bin`) — under 808px, while a heading is written in, the bin lies over the end of the next block's first line (8 to 11px across; 3 to 7 blocks per width) | FIX_09 (GM, 2026-12-16: the bin by its field, see-through at rest) | Open |
+| FIX_08-O1 | FIX_08 | `src/view/css/bar.css` (`.block-bin`) — under 808px, while a heading is written in, the bin lies over the end of the next block's first line (8 to 11px across; 3 to 7 blocks per width) | FIX_09 (GM, 2026-12-16: the bin by its field, see-through at rest) | Closed (GM, 2026-12-16: "I think it's fine", with the bin by its field and 20% transparent) |
 
 **Status Values**: `Open` | `Done` | `Closed`
 
@@ -234,8 +234,8 @@ _Notes:_ Bin at the block's bottom right (`placeBin`); FIX_07's aside rules remo
 ---
 
 ### FIX_09: Delete by the field being written in
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed  
+_Notes:_ Bin by the focused field's corner (title, time or block), same at every width, 0.8 at rest and 1 on hover, focus, press or no-hover devices. 431 tests, check and build green; measured on the dev page for title and time (centre 1.5px inside the right edge, top 8px above the bottom). FIX_08-O1 not re-measured: for you to close or keep.
 
 ---
 

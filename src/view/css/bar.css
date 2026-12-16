@@ -18,21 +18,23 @@
 	.bar button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
 	.bar button:has(> .icon:only-child) { padding: 5px 8px; }
 	.bar button[hidden] { display: none; }
-	/* Delete, at the bottom right of the block being written in (bar.ts sets its top to the block's bottom edge in its
-	   day's coordinates): 8px up from that edge, so it hangs below the ring and covers no writing. */
+	/* Delete, at the bottom right corner of the field being written in, at every width (bar.ts sets its left and top to
+	   that field's right and bottom edges in its day's coordinates): its right edge 45% of its width past the corner, its top
+	   8px above the bottom edge, so it hangs below the ring and covers no writing. See-through at rest so it does not
+	   draw the eye from the writing; where nothing can hover it stays full, as nothing could bring it up. */
 	.block-bin {
-		position: absolute; right: 0; z-index: 3; transform: translate(45%, -8px);
+		position: absolute; z-index: 3; transform: translate(-55%, -8px); opacity: 0.8; transition: opacity 120ms;
 		display: inline-flex; align-items: center; justify-content: center; width: var(--journal-bin); height: var(--journal-bin); padding: 0;
 		color: var(--journal-chrome-soft); background: var(--journal-page); border: 1px solid var(--journal-field-line); border-radius: 50%; cursor: pointer;
 	}
+	.block-bin:is(:hover, :focus-visible, :active) { opacity: 1; }
+	@media (hover: none) { .block-bin { opacity: 1; } }
+	@media (prefers-reduced-motion: reduce) { .block-bin { transition: none; } }
 	.block-bin:hover { color: var(--journal-warn); border-color: currentColor; }
 	.block-bin:focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 2px; }
 	.block-bin .icon { width: 16px; height: 16px; }
 	/* Seen at 30px, pressed anywhere in 44 (the tap size). */
 	.block-bin::before { content: ''; position: absolute; inset: -7px; }
-	/* Where the page has room beside the writing (its 720px column and 43px either side), Delete stands in the side
-	   margin, its bottom level with the block's bottom edge, clear of the ring. */
-	@container journal (min-width: 808px) { .block-bin { transform: translate(calc(100% + 13px), -100%); } }
 	.bar-link { margin-top: 8px; }
 	.bar-link label { display: flex; flex: 1; align-items: center; gap: 8px; }
 	.bar-link input { flex: 1; min-height: 34px; padding: 4px 8px; font: inherit; color: var(--journal-chrome-ink); background: var(--journal-field); border: 1px solid var(--journal-field-line); border-radius: 7px; }
