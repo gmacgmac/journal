@@ -24,6 +24,17 @@ Colours and light or dark per pane are the app's (D14): the Journal already foll
 
 **Read FE_01's and FE_02's notes in TASK-STATUS.md before starting.**
 
+**Unblocked (planner, 2026-12-16).** nclite's header landed on its `main`; the contract is synced here at nclite
+`087dec8c7` (commit `1d45f33`), and step 1 is done. Before building, read in nclite's checkout (`/Users/dev/AI/nclite`,
+read only, never edited): `docs/plugins.md` § Panes (how the header behaves) and the `/patterns` entries "Pane header
+controls" and "Pane settings" (how it looks: `app/src/routes/patterns/pattern-index-plugins.ts`, `PluginHeaderDemos.svelte`). What nclite told us:
+- The app's themed dropdown is not offered to plugins yet: the Journal draws its own options menus inside the cog's
+  section (the `HEADER_OPTIONS_ID` panel), in the pane's `--host-*` colours. FE_01's cog pop-up is the model.
+- The stand-in header on the dev page follows nclite's behaviour as § Panes describes it: one row, one height, icons
+  alone when room is short. It is a stand-in, not a copy of nclite's component.
+- **In nclite itself** is checked by nclite's agent after it vendors the Journal again, not here: this task proves every
+  Validation line on the dev page, and leaves the nclite lines to that re-vendor.
+
 ---
 
 ## Inputs
