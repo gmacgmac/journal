@@ -100,7 +100,8 @@ GM's rulings, 2026-12-14 and 2026-12-15, quoted.
   selected item. So that needs to be resolved." At its bottom right at every width (planner: the side-margin seat goes,
   as it is as far from the field as the screenshot showed).
 - D25. "when the icon is visible but not hovered, then it's about 40% transparent, maybe 30%... when you hover it,
-  then it goes full... on touch devices, it would just show anyway." Built at 0.35.
+  then it goes full... on touch devices, it would just show anyway." Then: "Maybe just 20% transparent is correct."
+  Built at opacity 0.8 (the planner first read "40% transparent" as 0.35 opacity; that was wrong).
 
 **Planner's proposals, not ruled.** Follow them unless there is a reason not to; a change that alters what a person or
 a bot sees goes to GM first.
