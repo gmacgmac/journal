@@ -96,6 +96,12 @@ GM's rulings, 2026-12-14 and 2026-12-15, quoted.
 - D23. "the buttons at the bottom, the toolbar, they get much taller on small screens, which is not looking good."
   One size at every width; a touch area only where the pointer is coarse, and unseen.
 
+- D24. The bin by the field being written in: "the delete icon is showing nowhere near the actual text field for the
+  selected item. So that needs to be resolved." At its bottom right at every width (planner: the side-margin seat goes,
+  as it is as far from the field as the screenshot showed).
+- D25. "when the icon is visible but not hovered, then it's about 40% transparent, maybe 30%... when you hover it,
+  then it goes full... on touch devices, it would just show anyway." Built at 0.35.
+
 **Planner's proposals, not ruled.** Follow them unless there is a reason not to; a change that alters what a person or
 a bot sees goes to GM first.
 - P1. The id is a hidden comment at the end of the heading line (`## 09:30 · Title <!-- id -->`): every Markdown
