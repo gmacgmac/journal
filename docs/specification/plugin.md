@@ -454,9 +454,8 @@ ever made, or refuses it, never throws:
 | An event's `ref` | `{ date }`, or `{}`: a pass with many changes, or the host's own catch-up | `watch` |
 | A change line's `reveal` | `{ date, key }`, `key` the changed block's new key, absent for a removal | The tools |
 
-`resolve` answers each chip's ref (below). The view's `reveal` reads `{ date }`, `{ date, key }` and `{ from, to }`
-(`readReveal`, `src/view/reveal.ts`); it does not read an `entry` chip's `{ date, entry }` yet, and says so through
-`notify` as it does for any ref it cannot show (§ Not covered).
+`resolve` answers each chip's ref (below). The view's `reveal` reads `{ date }`, `{ date, key }`, `{ date, entry }` (an
+`entry` chip's) and `{ from, to }` (`readReveal`, `src/view/reveal.ts`); any other shape is said through `notify`.
 
 ### Resolve
 
@@ -806,7 +805,7 @@ time’s", "when the page has moved under it, the refusal says so in the page’
 place as it now is".
 
 **A time for an entry that has none** (`giveTime`, `src/view/journal.ts`; GM, 2026-12-15): pointing at an entry with no
-time shows **+ time** where a time would stand (`journal.view.add.time`, named "Give {entry} a time"). A press opens the
+time shows **+ Time** where a time would stand (`journal.view.add.time`, named "Give {entry} a time"). A press opens the
 entry's heading for writing with the time now in the time's place and the caret in it, so it can be put right before it
 is saved. It is saved as any change to a heading is (a `replace`); the entry then stands in time order (§ Routes) and has
 no handle, a timed entry's place being its time. Proven by `tests/view/adding.test.ts` "+ time opens the entry’s heading
@@ -815,7 +814,8 @@ with the time now in its place, ready to be typed over; saved, the entry has its
 **Nothing empty is left behind** (GM, 2026-12-15; `entryDraft`'s `read` and `restore`): a new entry or page is on the page
 only, until it has words. Closed with none, by Esc, by Done or by focus leaving it, it saves nothing and is taken off
 again, and a day put on the journal only to write in goes with it. Closed from inside (Esc, or Done), focus goes to the
-writing just above, or to the day's way to start, so a keyboard keeps its place; focus that had already gone elsewhere
+writing just above, or to the day's way to start, or, when the day goes with the draft, to the nearest day left, so a
+keyboard keeps its place; focus that had already gone elsewhere
 stays where it went. Proven by `tests/view/adding.test.ts`, one test
 for each way in: "Entry, on the line under a day: left with no words, it goes away by Esc, by Done and when focus leaves
 it, and nothing is saved", and the same sentence for "the entry timed now, on the line under a day", "the plus between two
@@ -969,7 +969,7 @@ saves; a to-do ticks and saves at once; Undo is a toast inside `root`.
 | `unsaved()` | True while a block open for writing holds text other than what was saved |
 | `leave()` | Nothing unsaved: true at once. Else saves it: saved, true. Refused, or not answered within half the contract's `VIEW_ANSWER_MS` (`LEAVE_SAVE_MS = VIEW_ANSWER_MS / 2`, from the contract copy, never a number of its own): asks through `confirm` ("Your writing wasn't saved", the reason, "Discard it"), true when discarded, false to keep writing, focus back in the block. So it always answers, or opens the pane's confirm, within the host's wait. A call while one is asking gets the same answer. If the host gave up and closed it anyway, nothing after `unmount` acts |
 | `pageChip()` | A `days` chip for the recent days on the running journal, or the one day in Day: label "3 Nov – 9 Nov", detail "7 days"; for one day, "Sat 7 Nov" and "1 day" (`daysChip`, § Words). Never more than `resolve` takes: null when the days in it hold more than `CHIP_TEXT_CHARS` of text (an older page shown below does not count), so the header's Add to chat has nothing to add rather than a chip that would be refused. Null, never a throw, until the first draw has put days on the sheet ("pageChip asked before the first draw settles is null and throws nothing (the host asks as the pane opens)"). It is synchronous and cheap: the host asks it again after every `host.pageChanged()`, which the view calls once the first draw settles, read or refused, and then whenever `pageChip()` would answer otherwise (another view or day, a day picked or added to, days grown past `CHIP_TEXT_CHARS` or back under, the journal drawn round a new today), never for what the chip does not show (an older batch, a scroll), never once unmounted (nclite item 160). Proven by `tests/view/page-changed.test.ts` |
-| `reveal(ref)` | (`readReveal`, `src/view/reveal.ts`) `{ date }` or `{ date, key }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key` (opening its entry, under compact days), or the day when the key is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves: an `entry` chip's `{ date, entry }` is such a ref today (§ Not covered) |
+| `reveal(ref)` | (`readReveal`, `src/view/reveal.ts`) `{ date }`, `{ date, key }` or `{ date, entry }`: brings the day onto the sheet (in its place on the running journal, or alone in Day) and marks the block with `key`, or the heading of the entry with that id (opening its entry, under compact days), or the day when that is gone; `{ from, to }`: brings the pages of that range onto the running journal and marks the newest. A ref of another shape, or a date that is not one, is said through `notify`, and nothing moves |
 
 A block's chip is `{ kind: 'block', ref: { date, key }, label: "Sat 7 Nov · 21:30 · Walk", detail: <the block's first 72
 characters, flattened> }`, inside the contract's `CHIP_LIMITS`; an entry's Add to chat stages one `entry` chip,
@@ -978,7 +978,9 @@ day's a `days` chip for that day (Add to chat, on an entry and by a date, above)
 cannot go to the chat (the view says so).
 
 **Keys.** A key the view acts on is `preventDefault`ed inside `root`; it uses no capture-phase listener on the window or the
-document. Undo is `Cmd/Ctrl+Z` only while focus is in `root`.
+document. Undo is `Cmd/Ctrl+Z` only while focus is in `root`, and not in writing (a to-do's box is not writing).
+After a tick or an undo, focus stays in the page (`focusAt`, `tick`, `src/view/journal.ts`): on the block or box it was on, else
+the last block of its day before it, else the day, else the sheet. Proven by `tests/view/focus.test.ts`, "focus stays in the page".
 
 **The focus ring shows only for Tab** (GM, 2026-11-09; the board's pointer focus). What a pointer press focused carries
 `data-pointer-focus`, and every ring reads `--journal-ring`, which is transparent on it, so a modifier or another key
@@ -999,7 +1001,7 @@ of { date } reads a day shown again, draws a new older page in, and ignores the 
 `tests/view/dates.test.ts` "the recent days are the last seven, ending on today, across a month and a year"; JR_04 "a block's
 Add to chat calls chat.add with a chip inside CHIP_LIMITS", "a days chip is null for a range longer than CHIP_DAYS, so the
 header never offers one resolve would refuse", "pageChip counts only the days of its range: an older page shown below does
-not make it too long", "a reveal of each ref shape the Journal has made is understood, and any other is said through notify"
+not make it too long", "a reveal of each ref shape the Journal has made is understood, and any other is said through notify", "a reveal of an entry chip’s ref marks that entry’s heading, and the day when the entry is gone"
 (the shapes `readReveal` reads; an `entry` chip's ref is not among them, § Not covered),
 "leave saves, and asks nothing when the save lands", "a refused save asks through confirm: keep writing answers false and the words stay", "a save slower than LEAVE_SAVE_MS asks, inside the host’s wait; a second call gets the same answer", "an event of {}
 reads every day shown again, in place". In a real browser, by nclite's smoke rows for the Journal (INT_01): opens on the
@@ -1201,9 +1203,6 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
 - Compact days for a reader of the page: nothing says that an entry is closed, or that Enter opens it. To the eye, an
   entry whose first block fits in two lines shows no sign of the blocks put away under it (the rule cuts a first block
   to two lines and gives the rest no height: `&[data-days='compact']`, `src/view/css/sheet.css`).
-- A sent `entry` chip's ref (`{ date, entry }`, § References) given to `reveal`: `readReveal` (`src/view/reveal.ts`) does
-  not read it, so the view says it cannot show it (`journal.view.reveal.unknown`) where a `block` chip's ref is shown. No
-  test holds an entry chip's reveal.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and
   shown as text by a renderer that has raw HTML turned off, and in any editor of the source. Nothing in this repo holds
   how another app shows a day file.

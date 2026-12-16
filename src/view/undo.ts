@@ -52,7 +52,8 @@ export function createUndo(page: UndoPage, toast: HTMLElement, scope: HTMLElemen
 
 	function onKey(e: KeyboardEvent): void {
 		const t = e.target as HTMLElement;
-		const writing = t.isContentEditable || ['INPUT', 'TEXTAREA'].includes(t.tagName);
+		// A to-do's box is a control, not writing: ⌘Z is heard while it has focus.
+		const writing = t.isContentEditable || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.getAttribute('type') !== 'checkbox');
 		if (e.defaultPrevented || writing || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
 		e.preventDefault();
 		void undoLast();

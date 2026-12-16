@@ -262,6 +262,22 @@ describe('nothing empty is left behind (GM, 2026-12-15)', () => {
 		});
 	}
 
+	for (const [way, control] of WAYS) {
+		it(`${way}: Esc on it with no words leaves focus on a control of a day that remains`, async () => {
+			const m = await mounted((h) => {
+				h.files.set(day, fileOf(day, '## 08:00 · Walk', 'Cold.', '## Notes', 'Some.'));
+				h.files.set(older, fileOf(older, '## 08:00', 'Then.'));
+			});
+			fire(control(m), 'click');
+			await settle();
+			fire(active(), 'keydown', { key: 'Escape' });
+			await settle();
+			assert.ok(m.root.contains(active() as unknown as Node), 'focus is on the page, not on a node taken off it');
+			assert.notEqual(active(), m.root);
+			m.view.unmount();
+		});
+	}
+
 	it('left by the keys, focus goes back to the writing just above, or to the day’s way to start: a keyboard keeps its place; focus that went elsewhere stays there', async () => {
 		const m = await mounted((h) => h.files.set(day, fileOf(day, '## 08:00 · Walk', 'Cold.', '## Notes', 'Some.')));
 		fire(q(heads(m, day)[1]!, '.entry-insert'), 'click');

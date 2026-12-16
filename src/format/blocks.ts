@@ -3,7 +3,8 @@
 //
 // THE ID MARKER, DECLARED ONCE (GM, 2026-12-15). An entry keeps its id in the file, as a comment that ends its heading line:
 //   ## 09:30 · Title <!-- id:1f3a9c0e-0 -->
-// A Markdown viewer shows none of it, and the line stays a heading with no app at all. The marker belongs to the line and
+// A viewer that treats an HTML comment as a comment shows none of it; one with raw HTML turned off shows it as text at
+// the heading's end. The line stays a heading with no app at all. The marker belongs to the line and
 // not to the writing: a heading's block is given without it (`blocksOf`), so nothing that shows, keys, edits or sends a
 // block ever holds one, and an edit of the heading's words leaves it where it is. Only this file knows its form.
 import { parseMarkdownSpans } from '../vendor/markdown/index.ts';

@@ -3,10 +3,11 @@
 // never thrown at:
 //   { date }         an event, or a change line whose block went
 //   { date, key }    a block chip, or a change line
+//   { date, entry }  an entry chip: the entry's stored id
 //   { from, to }     a days chip
-import { isDate, KEY_RE } from '../format/index.ts';
+import { ID_RE, isDate, KEY_RE } from '../format/index.ts';
 
-export type Reveal = { date: string; key: string | null } | { from: string; to: string };
+export type Reveal = { date: string; key: string | null } | { date: string; entry: string } | { from: string; to: string };
 
 const keysAre = (ref: object, ...names: string[]) => {
 	const keys = Object.keys(ref).sort();
@@ -19,6 +20,7 @@ export function readReveal(ref: unknown): Reveal | null {
 	const r = ref as Record<string, unknown>;
 	if (keysAre(r, 'date') && isDate(r.date)) return { date: r.date, key: null };
 	if (keysAre(r, 'date', 'key') && isDate(r.date) && typeof r.key === 'string' && KEY_RE.test(r.key)) return { date: r.date, key: r.key };
+	if (keysAre(r, 'date', 'entry') && isDate(r.date) && typeof r.entry === 'string' && ID_RE.test(r.entry)) return { date: r.date, entry: r.entry };
 	if (keysAre(r, 'from', 'to') && isDate(r.from) && isDate(r.to) && r.from <= r.to) return { from: r.from, to: r.to };
 	return null;
 }

@@ -179,7 +179,7 @@
 	"journal.view.day.addTimed": "Add an entry at {time}",
 	"journal.view.add.entry": "Entry",
 	"journal.view.add.before": "Add an entry before {entry}",
-	"journal.view.add.time": "time",
+	"journal.view.add.time": "Time",
 	"journal.view.add.timeLabel": "Give {entry} a time",
 	"journal.view.day.start": "Start this page",
 	"journal.view.day.startToday": "Start today’s page",

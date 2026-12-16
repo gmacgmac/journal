@@ -79,7 +79,14 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		undo: (u, label) => undo.push(u, label),
 		relayout: () => void (live.on && views.relayout()),
 		blockAt: (date, start) => sheet.querySelector<BlockNode>(`.block[data-date="${date}"][data-start="${start}"]:not(.draft)`),
-		focusAt: (date, start) => page.blockAt(date, start)?.focus(),
+		// Focus is never left on nothing: the block, else the last one of its day before it, else the day, else the sheet.
+		focusAt(date, start) {
+			const day = sheet.querySelector<HTMLElement>(`.day[data-date="${date}"]`);
+			const earlier = day === null ? [] : [...day.querySelectorAll<BlockNode>('.block:not(.draft)')].filter((b) => Number(b.dataset.start) < start);
+			const target = page.blockAt(date, start) ?? earlier.at(-1) ?? day ?? sheet;
+			if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+			target.focus();
+		},
 		open(node, at = 'end') {
 			if (node.classList.contains('draft')) return null;
 			return startSession(node, page, node.classList.contains('entry-head') ? headingSpec(node) : bodySpec(node), at);
@@ -143,8 +150,13 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		const node = box.closest<BlockNode>('.block')!;
 		const after = blocksMarkdown(readBlocks(node));
 		const { date, start, end } = node.dataset;
+		const at = [...node.querySelectorAll('input.todo')].indexOf(box);
 		const r = await page.edit({ op: 'replace', date: date!, start: Number(start), end: Number(end), before: node._text ?? '', after });
 		if (r.day) page.patch(r.day, false);
+		// The block is drawn again, so the box that had focus is a new one: focus goes to the one at its place.
+		const same = page.blockAt(date!, Number(start))?.querySelectorAll<HTMLInputElement>('input.todo')[at];
+		if (same !== undefined) same.focus();
+		else page.focusAt(date!, Number(start));
 		if (r.ok) undo.push(r.undo, say(box.checked ? 'journal.view.ticked' : 'journal.view.unticked'));
 		else {
 			box.checked = !box.checked;
@@ -320,15 +332,15 @@ export function mountJournal(root: HTMLElement, host: PluginHost): PluginView {
 		if (typeof ref.date === 'string' && isDate(ref.date)) void views.changed(ref.date);
 	});
 
-	/** Shows what `ref` names and marks it: the block with its key, or its day when the key is gone. */
+	/** Shows what `ref` names and marks it: the block with its key, the entry by its heading, or the day when that is gone. */
 	async function reveal(ref: unknown): Promise<void> {
 		const r = readReveal(ref);
 		if (r === null) return notify(say('journal.view.reveal.unknown'), 'info');
 		const one = 'from' in r ? (r.from === r.to ? r.from : null) : r.date;
 		const section = one !== null ? await views.reach(one) : await views.reachRange(r as { from: string; to: string });
 		if (section === null) return;
-		const key = 'key' in r ? r.key : null;
-		const block = key !== null ? sheet.querySelector<BlockNode>(`.block[data-date="${one}"][data-key="${key}"]`) : null;
+		const [attr, id] = 'entry' in r ? ['entry', r.entry] : 'key' in r && r.key !== null ? ['key', r.key] : [null, null];
+		const block = attr !== null ? sheet.querySelector<BlockNode>(`.block[data-date="${one}"][data-${attr}="${id}"]`) : null;
 		// Under compact days the block may be put away: its entry opens, so there is something to show.
 		if (block !== null) openEntry(block);
 		const target = block ?? section;

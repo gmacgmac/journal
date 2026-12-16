@@ -48,7 +48,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 4 | API_04 | 4 | strong | no | Tool designer for AI agents — an agent working from memory must succeed on the first call, and a refusal must say what to do next. | [Entry-level tools](./API_04_entry-level-tools.md) | Completed | Gates green. Two things to rule or do: `delete_block` now refuses a heading that has writing under it, and the entry chip is live only once `API_04_engine-days.patch` (this folder) is applied to `src/engine/days.ts`, which this task does not own |
 | 5 | FE_05 | 5 | strong | no | Plugin engineer on a host contract — use what the host gives, exactly as documented, and keep working on a host that gives less. | [The app's header and cog](./FE_05_app-header-and-cog.md) | Blocked | Waits on nclite's `2026-12-15_botvolt-app_plugin-pane-header-and-appearance` and a re-vendor |
 | 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Completed | Run 1 (FE_05 not built). Gates green; D1 to D10, D15, D16 met; doc audit done, nothing owed. One request blocks the entry chip in nclite: `reveal` does not read its ref. Three new questions for GM |
-| 7 | FIX_06 | 7 | standard | no | — | [A sent entry chip shows; focus stays in the page](./FIX_06_reveal-focus-and-words.md) | Pending | |
+| 7 | FIX_06 | 7 | standard | no | — | [A sent entry chip shows; focus stays in the page](./FIX_06_reveal-focus-and-words.md) | Completed | An entry chip reveals; focus kept after a tick, an undo and Esc; 411 tests (was 401+) |
 | 8 | FIX_07 | 8 | strong | no | Interaction designer for writing tools — nothing a person is looking at is ever covered, lost from sight, or moved by a control arriving. | [Bin, compact days, month line, toolbar height](./FIX_07_bin-compact-month-and-toolbar.md) | Pending | |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
@@ -120,10 +120,11 @@ The model each task ran on, and why (PLAN.md D19).
 | API_04-R4 | API_04 | `dev/host.ts` (`chip`) — log a chip's kind | FE_05 | Open |
 | FE_01-R5 | FE_01 | `docs/specification/plugin-patterns.md` § Fonts names Literata alone | VERIFY_01 (doc audit) | Done |
 | FE_01-R6 | FE_01 | `docs/specification/plugin.md` § The folder has no `view/fonts/` row; § The look's opening says the sheet has no `@font-face` | VERIFY_01 (doc audit) | Done |
-| VERIFY_01-R1 | VERIFY_01 | `src/view/reveal.ts` (`readReveal`), `src/view/journal.ts` (`reveal`), `tests/view/reveal.test.ts` — a sent `entry` chip cannot be shown; blocking before nclite vendors the entry chip | FIX_06 | Open |
-| VERIFY_01-R2 | VERIFY_01 | `src/view/journal.ts` (`tick`), `src/view/undo.ts` (`undoLast`) — focus is lost after a tick and after an undo, so the next Cmd+Z is not heard | FIX_06 | Open |
-| VERIFY_01-R3 | VERIFY_01 | `src/view/drafts.ts` (`entryDraft`'s `restore`) — after Esc on an empty new page, focus goes nowhere | FIX_06 | Open |
-| VERIFY_01-R4 | VERIFY_01 | `src/engine/tools/write.ts` (`storeRefusal`), `src/format/blocks.ts` (header) — three comments no longer true | FIX_06 | Open |
+| VERIFY_01-R1 | VERIFY_01 | `src/view/reveal.ts` (`readReveal`), `src/view/journal.ts` (`reveal`), `tests/view/reveal.test.ts` — a sent `entry` chip cannot be shown; blocking before nclite vendors the entry chip | FIX_06 | Done |
+| VERIFY_01-R2 | VERIFY_01 | `src/view/journal.ts` (`tick`), `src/view/undo.ts` (`undoLast`) — focus is lost after a tick and after an undo, so the next Cmd+Z is not heard | FIX_06 | Done |
+| VERIFY_01-R3 | VERIFY_01 | `src/view/drafts.ts` (`entryDraft`'s `restore`) — after Esc on an empty new page, focus goes nowhere | FIX_06 | Done |
+| VERIFY_01-R4 | VERIFY_01 | `src/engine/tools/write.ts` (`storeRefusal`), `src/format/blocks.ts` (header) — three comments no longer true | FIX_06 | Done |
+| FIX_06-N1 | FIX_06 | `src/view/journal.ts` (`tick`) — on a day with no stored ids, the first tick's save stores them and moves every offset, so focus lands on the entry's heading and not the box | FIX_07 | Open |
 
 **Status Values**: `Open` | `Done` | `Closed`
 
@@ -197,8 +198,8 @@ _Notes:_
 ---
 
 ### FIX_06: A sent entry chip shows; focus stays in the page
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed  
+_Notes:_ All eight steps done, test first, 411 tests green, `npm run check` and `npm run build:plugin` green. Two reads of the Card to know: (1) the block "now at the same `date` and `start`" after a tick is only the same block when the heading already holds its stored id; a first save of a legacy file adds the marker and moves `start`, so focus then falls to the last block before it (step 5's rule). (2) `restore` keeps the existing target (the writing above, or the day's way to start) when it is still on the page, and uses step 6's order only after it. One doc claim outside the two named sections was made untrue and fixed: the § Not covered bullet on an entry chip's reveal is removed. Step 7 found one comment, not two, that said the bot never sends `remove`; the one beside it (`changed`) was reworded too.
 
 ---
 

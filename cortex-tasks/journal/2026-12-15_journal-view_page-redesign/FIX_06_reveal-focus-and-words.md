@@ -59,17 +59,22 @@ comments and one label say what is true.
 
 _Written in full by the executor. Never capped. Re-run? Add a `### Run N` block below the last one._
 
-**Status**: Pending  
-**Completed**: YYYY-MM-DD HH:MM
+**Status**: Completed  
+**Completed**: 2026-12-16 00:00
 
 ### Changes Made
-- 
+- `src/view/reveal.ts`: `readReveal` reads `{ date, entry }` (`ID_RE`); `Reveal` and the header list gain it.
+- `src/view/journal.ts`: `reveal` marks the heading `.block[data-entry]` of an entry ref (opens its entry), the day when gone. `tick` notes the box's index and focuses the box at it after the patch, else `focusAt`. `focusAt` falls back: block, last earlier block of the day, the day, the sheet (`tabindex="-1"` when it has none).
+- `src/view/undo.ts` (`onKey`): a checkbox is not writing.
+- `src/view/drafts.ts` (`restore`): when focus was inside, the old target if still on the page, else the first control of the day's section, the next day's, the previous day's, else the sheet.
+- Comments: `src/engine/tools/write.ts` (`storeRefusal`), `src/format/blocks.ts` header. Label: `words/words.json` `journal.view.add.time` is now `Time`.
+- `docs/specification/plugin.md`: § References, the `reveal` row, § Keys, the nothing-empty paragraph, `+ Time`, the test list; the § Not covered bullet on an entry chip's reveal removed.
 
 ### Checks and Results
-- 
+- Failing first: 7 tests failed before the steps. After: `npm test` 411 pass, 0 fail (401 before); `npm run check` and `npm run build:plugin` green.
 
 ### Caught Beyond the Brief
-- None / [what you noticed that this task didn't ask about]
+- After a tick on a legacy file (heading with no stored id) the first save adds the marker and shifts `start`, so the same-start lookup misses; focus lands on the heading. The test uses a heading that already holds its id.
 
 ### Deviations from Plan
-- None / [Describe if any, and why approved]
+- None

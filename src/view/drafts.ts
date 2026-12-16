@@ -125,11 +125,18 @@ export function entryDraft(section: HTMLElement, host: Page, { time: at = timeNo
 			// Closed from inside with nothing written: focus goes to the writing just above, or to the day's way to start,
 			// so a keyboard keeps its place on the page. Focus that had already gone elsewhere is left where it went.
 			const back = held ? (node.previousElementSibling ?? section.querySelector('.add-entry')) : null;
+			const [sheet, after, before] = [section.parentElement, section.nextElementSibling, section.previousElementSibling];
 			node.remove();
 			// A day put on the journal only to write in, left unwritten, goes again (GM, 2026-11-09).
 			section.classList.remove('drafting', 'placed');
 			host.relayout();
-			if (back?.isConnected) (back as HTMLElement).focus({ preventScroll: true });
+			if (!held) return;
+			// The day may be gone with its draft: focus then goes to the nearest day, and never to a node taken off the page.
+			const control = (day: Element | null) => (day?.isConnected ? day.querySelector<HTMLElement>('button, [tabindex]') : null);
+			const target = (back?.isConnected ? (back as HTMLElement) : null) ?? control(section) ?? control(after) ?? control(before) ?? sheet;
+			if (target === null || !target.isConnected) return;
+			if (target === sheet && !target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+			target.focus({ preventScroll: true });
 		},
 		landing({ edit, res }) {
 			const blocks = res.day.blocks;

@@ -77,6 +77,19 @@ describe('undo', () => {
 		u.undo.dispose();
 	});
 
+	it('⌘Z with focus on a to-do’s box undoes: a checkbox is not writing', async () => {
+		const u = setup();
+		u.undo.push(undoEdit(1));
+		const box = el('input', [], { type: 'checkbox', class: 'todo' });
+		const field = el('input', [], { type: 'text' });
+		u.root.append(box, field);
+		assert.ok(!fire(field, 'keydown', { key: 'z', metaKey: true }).defaultPrevented, 'a text field keeps its own undo');
+		assert.ok(fire(box, 'keydown', { key: 'z', metaKey: true }).defaultPrevented);
+		await settle();
+		assert.deepEqual(u.calls.edits, [undoEdit(1)]);
+		u.undo.dispose();
+	});
+
 	it('a ⌘Z another handler already took is left alone', async () => {
 		const u = setup();
 		u.undo.push(undoEdit(1));

@@ -17,7 +17,10 @@ describe('reveal', () => {
 		assert.deepEqual(readReveal({ date: '2026-11-07' }), { date: '2026-11-07', key: null });
 		assert.deepEqual(readReveal({ date: '2026-11-07', key: '9c1f02ab-0' }), { date: '2026-11-07', key: '9c1f02ab-0' });
 		assert.deepEqual(readReveal({ from: '2026-11-02', to: '2026-11-08' }), { from: '2026-11-02', to: '2026-11-08' });
+		assert.deepEqual(readReveal({ date: '2026-11-07', entry: '9c1f02ab-0' }), { date: '2026-11-07', entry: '9c1f02ab-0' });
 		for (const bad of [
+			{ date: '2026-11-07', entry: 'nope' }, { date: '2026-11-07', entry: 7 }, { date: '2026-02-30', entry: '9c1f02ab-0' },
+			{ date: '2026-11-07', entry: '9c1f02ab-0', key: '9c1f02ab-0' }, { entry: '9c1f02ab-0' },
 			null, 'a', [], {}, { date: '2026-02-30' }, { date: '2026-11-07', key: 'nope' }, { date: 20261107 },
 			{ from: '2026-11-08', to: '2026-11-02' }, { date: '2026-11-07', extra: true }, { from: '2026-11-02' },
 			{ board: 'b1', head: 3 },
@@ -71,6 +74,23 @@ describe('reveal', () => {
 		assert.deepEqual(m.calls.notes, [0, 1, 2].map(() => [say('journal.view.reveal.unknown'), 'info']));
 		assert.equal(m.calls.gets.length, gets);
 		assert.deepEqual(m.view.pageChip()?.ref, { from: older[2], to: older[2] });
+		m.view.unmount();
+	});
+
+	it('a reveal of an entry chip’s ref marks that entry’s heading, and the day when the entry is gone', async () => {
+		const { from } = recent();
+		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 08:00 · Walk', 'One.', '## 09:00 · Tea', 'Two.')));
+		const [walk, tea] = m.dayOf(from).blocks.filter((b) => b.id !== undefined);
+		m.view.reveal({ date: from, entry: tea!.id! });
+		await settle();
+		const heading = (id: string) => m.root.querySelector(`.block[data-date="${from}"][data-entry="${id}"]`)!;
+		assert.ok(heading(tea!.id!).classList.contains('fresh'));
+		assert.ok(!heading(walk!.id!).classList.contains('fresh'));
+		assert.ok(!m.root.querySelector(`.day[data-date="${from}"]`)!.classList.contains('fresh'));
+		m.view.reveal({ date: from, entry: '00000000-0' });
+		await settle();
+		assert.ok(m.root.querySelector(`.day[data-date="${from}"]`)!.classList.contains('fresh'));
+		assert.deepEqual(m.calls.notes, []);
 		m.view.unmount();
 	});
 });
