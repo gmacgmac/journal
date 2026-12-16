@@ -87,6 +87,15 @@ GM's rulings, 2026-12-14 and 2026-12-15, quoted.
 - D19. Models: the planner picks, per task, the least capable model that will do it well, and records the model and the
   reason at dispatch (TASK-STATUS.md § Dispatch record). The top tier needs a named reason.
 
+**After the second verification (2026-12-16)**
+- D20. Delete's bin: "Put the bin at the bottom right of the box. Less likely to get in the way... I don't want to go
+  up because then the time will shift. And if we put it on the bottom, then at least the time can stay as it is."
+  Replaces P5.
+- D21. Untitled entries in a row: the time and the plus in their places ("yep, all good, I can see it").
+- D22. A press that closes a panel does nothing else (planner's proposal, put to GM with the fix).
+- D23. "the buttons at the bottom, the toolbar, they get much taller on small screens, which is not looking good."
+  One size at every width; a touch area only where the pointer is coarse, and unseen.
+
 **Planner's proposals, not ruled.** Follow them unless there is a reason not to; a change that alters what a person or
 a bot sees goes to GM first.
 - P1. The id is a hidden comment at the end of the heading line (`## 09:30 · Title <!-- id -->`): every Markdown
