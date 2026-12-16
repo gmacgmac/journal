@@ -2,10 +2,10 @@
  * long-file: the contract is one import-free file that every plugin copies whole and compiles against; split, its parts
  * would import each other and every plugin's copy and build would change (ADR-0389).
  *
- * THE PLUGIN CONTRACT, AS NCLITE HOLDS IT (DESIGN_01, R1; `docs/plugins.md` § The contract). What a host gives a plugin's view
- * and engine, what they give back, and every shape that crosses a process or is stored. nclite is the source.
+ * THE PLUGIN CONTRACT, AS BOTVOLT HOLDS IT (DESIGN_01, R1; `docs/plugins.md` § The contract). What a host gives a plugin's view
+ * and engine, what they give back, and every shape that crosses a process or is stored. BotVolt is the source.
  *
- * HELD BY STRUCTURE, NOT BYTES. A plugin built to it compiles against a copy, and nclite compiles its host against that
+ * HELD BY STRUCTURE, NOT BYTES. A plugin built to it compiles against a copy, and BotVolt compiles its host against that
  * plugin's `plugin.d.ts` (one block per plugin in the app's type checks) and pins the plugin's seam number in its row. Those
  * two are the guarantee. The sha256 a plugin's `vendored.json` gives for this file records what it was built against; it is
  * not compared for equality. A plugin built before this file is adapted to it, never the other way round.
@@ -103,7 +103,7 @@ export interface ChatStatus {
 	readonly now: ChatWork;
 	/** The bot's id on this plugin (the `caller.agent` its tool calls carry). */
 	readonly agent?: string | undefined;
-	/** A Send waits for the bot's turn to end. nclite gives none: its chat takes a message while the bot works. */
+	/** A Send waits for the bot's turn to end. BotVolt gives none: its chat takes a message while the bot works. */
 	readonly held?: boolean | undefined;
 	/** The chat holds something Send would carry. */
 	readonly staged?: boolean | undefined;
@@ -204,6 +204,12 @@ export interface PluginHost {
 	 * person chose none; rejects, with the host's words, over {@link FILE_LIMITS}. Left out, the plugin draws no Import.
 	 */
 	openFile?(accept: string): Promise<OpenedFile | undefined>;
+	/**
+	 * The pane header's controls: the view gives a list and the host draws it, between the plugin's name and Add to chat,
+	 * in the host's own controls (`docs/plugins.md` § Panes). Never set, the header is as it was. Left out, the plugin draws
+	 * its controls in its own root.
+	 */
+	header?: PluginHeader;
 }
 
 /** The colours on paper: black on white with a margin, or the host's light or dark theme edge to edge. */
@@ -230,6 +236,109 @@ export interface OpenedFile {
 	name: string;
 	bytes: Uint8Array;
 }
+
+/* ── The pane header ──────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * A header control's icon, drawn by the host, never by the plugin: a `name` from the app's own icon list, as the manifest's
+ * `icon` is (one the app lacks draws none, so the control keeps its words); or a `path` of the plugin's own, ONE string of
+ * SVG path data on the app's 24-unit box and nothing else: no markup, colour, size, style or transform. The host strokes
+ * it exactly as its own stroked icons, in the control's colour, at its size and weight; it is never filled. A path is held
+ * to a strict grammar and to the box (`HEADER_LIMITS` `pathChars`, `pathCommands`; `docs/plugins.md` § Panes): one that
+ * fails is dropped whole, never trimmed, and the control keeps its words.
+ */
+export type HeaderIcon = { name: string } | { path: string };
+
+/** What every header control has. The host draws each in its own style, and the plugin's words as given. */
+export interface HeaderItemBase {
+	/** The plugin's own key for it, unique in the list ({@link HEADER_LIMITS} `idPattern`); every event names it. */
+	id: string;
+	/** Its words: beside its icon while there is room, and always its spoken name and its tooltip. */
+	label: string;
+	/** A second, lesser part of the label (a date's day beside its weekday): beside it with room, stacked under it without. */
+	detail?: string;
+	icon?: HeaderIcon;
+	/** Drawn, and cannot be pressed. */
+	disabled?: boolean;
+	/** Filled with the accent: what is on now, or the pane's main action. */
+	primary?: boolean;
+	/** Neighbours that name the same group are drawn joined, as one control ({@link HEADER_LIMITS} `idPattern`). */
+	group?: string;
+}
+
+/** One choice of a `menu` item. `note`: a short aside at its line's end; `chosen`: the one in force now. */
+export interface HeaderOption {
+	id: string;
+	label: string;
+	note?: string;
+	chosen?: boolean;
+}
+
+/**
+ * A header control. A `button` sends `press`. A `menu` opens the host's list of its `options` and sends `choose`. A `panel`
+ * opens a pop-up under it and sends `open` with an empty element of the pane's for the plugin to fill, then `close` when it
+ * shuts; the host empties the element after `close`.
+ */
+export type HeaderItem =
+	| (HeaderItemBase & { kind: 'button' })
+	| (HeaderItemBase & { kind: 'menu'; options: readonly HeaderOption[] })
+	| (HeaderItemBase & { kind: 'panel' });
+
+/** What the view puts in the header. */
+export interface HeaderSpec {
+	/** In drawing order. */
+	items: readonly HeaderItem[];
+	/** false hides the header's Add to chat, for a plugin that offers it on its own items; left out, it shows. */
+	addToChat?: boolean;
+	/** true: the host's pane settings have a part of the plugin's own, opened as the panel {@link HEADER_OPTIONS_ID}. */
+	options?: boolean;
+}
+
+/** The id an `open` and a `close` carry for the plugin's own part of the pane settings: never an item's (`idPattern`). */
+export const HEADER_OPTIONS_ID = ':options';
+
+/** What the person did to a header control. `open`'s `root` is the DOM's `HTMLElement`, named `object` here as
+ *  {@link PdfAsk} `content` is; its `close()` shuts that pop-up. */
+export type HeaderEvent =
+	| { kind: 'press'; id: string }
+	| { kind: 'choose'; id: string; option: string }
+	| { kind: 'open'; id: string; root: object; close(): void }
+	| { kind: 'close'; id: string };
+
+/** The header, as the view reaches it. Every listener the host calls is guarded: a throw there is the plugin's alone. */
+export interface PluginHeader {
+	/** Replaces the whole list. The host coalesces calls. Never call it from `unmount` or after it. */
+	set(spec: HeaderSpec): void;
+	on(listener: (event: HeaderEvent) => void): () => void;
+}
+
+/**
+ * The bounds of a {@link HeaderSpec}, checked where it enters. An item outside them is dropped, never trimmed, and its
+ * neighbours kept; an icon outside them is dropped alone, and its control keeps its words; a list of more than `items`, or
+ * a value that is no spec, is dropped whole and the header keeps what it had.
+ */
+export const HEADER_LIMITS = {
+	items: 8,
+	/** An item's `id` and `group`, and an option's `id`: a lowercase letter, then lowercase letters, digits and dashes. */
+	idPattern: '^[a-z][a-z0-9-]{0,31}$',
+	/** An item's `label`, in UTF-16 code units, as every length here is. */
+	labelChars: 40,
+	detailChars: 24,
+	/** Options in one menu. */
+	options: 24,
+	optionChars: 60,
+	noteChars: 24,
+	/** An icon's `name`. */
+	nameChars: 40,
+	/** An icon's `path`: about twice the longest of the app's own icons (the cog's 315 characters, the board's 40 commands). */
+	pathChars: 600,
+	/** The segments one `path` draws, each repeat of a command counting as one. */
+	pathCommands: 80,
+	/** One number of a `path`, as written: its characters (the app's own icons write at most 5), and its distance from
+	 *  zero (the box is 24 wide, so nothing further than this is a drawing; an arc's radius and turn are numbers too). */
+	pathNumberChars: 10,
+	pathNumber: 1000,
+} as const;
 
 /**
  * How long the host waits for a view: for `leave()` to answer or open the pane's confirm, and for a Send's `record` to answer.
@@ -312,7 +421,7 @@ export interface ToolResult {
 export interface EngineTools {
 	list(): readonly ListedTool[];
 	call(name: string, input: Record<string, unknown>, ctx: EngineContext): Promise<ToolResult>;
-	/** What nclite's MCP server tells the bot before its first call. */
+	/** What BotVolt's MCP server tells the bot before its first call. */
 	readonly instructions?: string;
 }
 
@@ -410,8 +519,8 @@ export const SKILL_BYTES = 8192;
 export const FONT_BYTES = 512 * 1024;
 
 /**
- * A file of the plugin folder: the sha256 of each nclite source file the plugin carries a copy of, by its path in nclite. A
- * copy of code the plugin runs (the Markdown parser) is held equal by nclite's tests; the entry for this file is a record of
+ * A file of the plugin folder: the sha256 of each BotVolt source file the plugin carries a copy of, by its path in BotVolt. A
+ * copy of code the plugin runs (the Markdown parser) is held equal by BotVolt's tests; the entry for this file is a record of
  * what the plugin was built against, never compared.
  */
 export const VENDORED_FILE = 'vendored.json';
