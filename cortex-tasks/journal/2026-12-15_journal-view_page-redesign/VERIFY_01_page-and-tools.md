@@ -310,3 +310,179 @@ The build was written to a scratch folder, not to `dist/`: its files are byte fo
 Firefox and Safari; a real touch screen; the page inside nclite; a chip resolved or revealed in a real chat; a real
 saved PDF's pages; dark mode in the Journal's own colours by measure (seen light, and dark in two bot colours); the
 strip of days from a gap of several days; a clash refusal on the page. The app's header and cog (D11 to D14): not built.
+
+### Run 2
+
+**Status**: Completed (FIX_06 and FIX_07; FE_05 still not built)  
+**Completed**: 2026-12-16  
+**Judged**: `git diff a7e2391..9bf4328` (FIX_06 `7e66192`, FIX_07 `9bf4328`).
+
+Nothing in `src/`, `tests/`, `bin/`, `dev/` or `words/` was changed. Changed: this file, `doc-audit.md`, my row and notes in
+TASK-STATUS.md, and one tracked doc for audit fixes (`docs/specification/plugin.md`).
+
+**How it was looked at.** The app's browser pane (Chromium), on my own dev server (`npm run dev`, 127.0.0.1:5193; the port
+was free; stopped by its process id). The pane's width was set by giving the dev page's pane element a width, so the root
+measured exactly 848, 560, 460, 400, 360 or 340px. `dev/data/` was copied first and put back after (`diff -r` clean).
+Three days were written through the page; one day file was edited by hand to hold to-dos with no id marker (28 Oct had
+none; 27 Oct's list was made `- [ ]`). To compare with the code before the fixes, the tree at `a7e2391` was exported
+(`git archive`) to a scratch folder and run on port 5198 (stopped by its process id; it shared `node_modules` by a link,
+so Vite rewrote its dependency cache there, which is not in the repo). The pane was hidden while I worked, so smooth
+scrolls and timers ran slowly; every measure was read after the page settled. Three kinds of evidence below, kept apart:
+**seen** (a screenshot I looked at, at 1x or magnified by a CSS scale on the pane), **measured** (a script read it from
+the real page), **held by a test** (not seen).
+
+#### Step 1: FIX_06 and FIX_07, step by step
+
+| Step | Verdict | How I know |
+|---|---|---|
+| FIX_06 1 `readReveal` reads `{ date, entry }` | Met | Run: `journal.reveal({ date, entry: 'not-an-id' })` was said through `notify` ("The journal can’t show that."); held by `tests/view/reveal.test.ts` |
+| FIX_06 2 `reveal` of an entry | Met | Seen: an `entry` chip staged by pointer on Evening walk (one `chat.add` in the host log), then `journal.reveal({ date: '2026-10-28', entry: '83816f3d-0' })` from the top of the journal, compact on: the entry opened, was marked and stood in view. A gone id marked the day |
+| FIX_06 3 a checkbox is not writing | Met | By keys: Cmd+Z with focus on a to-do's box undid the tick (file checked) |
+| FIX_06 4 focus after a tick | Met | By keys: Space on the second box of a day with **no id marker**: focus stayed on that box, with the ring; the file then held its markers. Again on the third box, ids stored: same |
+| FIX_06 5 `focusAt` never leaves focus on nothing | Met | Four Cmd+Z in a row (a move, a retime, a retitle, a new entry) were each heard; focus was inside the page after each. After the undo of a tick focus is on the block, not the box; after the undo of the first tick on a day that held no ids, on the entry's heading (its block's old offset is gone, so the last block before it). The step asks for no more |
+| FIX_06 6 `restore` | Met | By keys: Add a page from the toolbar, 13 Dec, Esc empty: the day went, nothing was written, focus on 16 Dec's Start with the ring. Esc on an empty timed entry and on an empty entry between two others: focus on the writing above |
+| FIX_06 7 comments | Met | Read: `storeRefusal` (`src/engine/tools/write.ts`), the header of `src/format/blocks.ts` |
+| FIX_06 8 `+ Time` | Met | Seen on untimed entries; `journal.view.add.time` is "Time" after a plus |
+| FIX_07 1 the bin covers no time | Met as measured | Measured at 848, 560 and 400px, days open and compact: no overlap of the bin's box with the time, `+ Time` or the chevron for a timed title, an untitled timed entry, a long two-line title, an untimed title, each with its heading and its first block written in, and a new timed entry. **But see step 3 and below: the bin still lies over writing, and the month line now covers the bin** |
+| FIX_07 2 compact days open and close | Met | By keys alone at 560px: Tab from the heading reached Add to chat, then the chevron ("All of Midweek", `aria-expanded` false, the ring); Enter opened it (true); Tab into the writing, Esc closed it and put focus back on the chevron (false); Enter twice opened and closed. By pointer: the chevron opened and closed; a press on the closed entry's words opened it and started no editor. Chevrons only on entries with more (13 of 25 on the dev page) |
+| FIX_07 3 the month stays in sight | Met | Measured: sticky, 38.8px high, on the page's ground (light `rgb(251, 246, 236)`, dark `rgb(28, 25, 22)`); a margin date's number 14px under it; in a scroll through the whole journal at 760px a month line was at the top at every stop past the first. Seen: reopened on 28 Oct, "OCTOBER 2026" over that day; in Day it stands over the day as before |
+| FIX_07 4 one toolbar, one height | Met | Measured, Journal against Day: bar and toggle 32/32px at 848 and 560, 44/44px at 460, 400, 360 and 340; one row, no overflow, also on "Wed 30 Sep" (the widest day) and in dark Literata. Seen at 360px in Day: the day stacked "Wed" over "30 Sep", centred, icons alone for Page, PDF and the cog |
+| FIX_07 5 keyboard and phone | Met for what I tried | The toggle, the day, the panel's steps, Page, PDF, the cog and the chevron are named buttons in the Tab order with the ring. A real touch screen was not used |
+| FIX_07 6 the spec | Met, with three fixes | `doc-audit.md` Run 2 |
+
+PLAN.md: **D13** met by the Journal's own toolbar (measured above; the app's header is FE_05's). **D17** covers these
+fixes; met but for what step 3 and "What falls short" say. **D18** unchanged by these commits (`readId`, `writeId`,
+`withoutIds` as they were). **P5** followed for what ends an entry's line; **P6** and **P7** followed; **P8**: nothing
+kept as built was changed (the month line in Day, the slant, two ways to start, an undo leaving ids, `SEAM` 2, the marker).
+
+#### Step 2: Run 1's look and hand checks, where the fixes reach
+
+- **Measured in 96 combinations** (light and dark, the Journal's own colours; the four faces; both date places; days open
+  and compact; 848, 560 and 400px), Journal view: the toolbar 49px over a 32px toggle from 560px, 61px over 44px below,
+  one row, no overflow; no sideways scroll on the page; the month line sticky on an opaque ground; no chevron over its
+  entry's time, title or Add to chat, and none past the writing's edge. No failure.
+- **Seen**: Figtree light at 560 and 848 (margin, open and compact); Literata dark at 848 (margin, compact); Literata dark
+  at 360 in Day (over the day); the day panel at 848. Nothing off its line that the fixes made.
+- **By keys**: a new entry from the line under 28 Oct, written and saved by Esc; retitled; retimed by Shift+Tab to the
+  time (Cmd+A there selected nothing, so my first typing went in front and was refused in place; with the time selected
+  by script, typed over, it moved into time order and kept focus); moved by Space, Up, Space ("Entry moved."); a box ticked by
+  Space; four undos in a row, each heard. The toggle swapped views by Enter; the day panel walked three days back.
+- **By pointer**: the toggle pressed twice in one place (it narrows from 93 to 70px in Day, but stays under the pointer);
+  the day panel and the cog's panel each closed by a press outside; a box ticked and taken back by the toast's Undo; an
+  entry staged for chat; the chevron and the closed entry's words.
+- **Lost controls, panels that do not close**: none found. Every panel closed by Esc and by a press outside.
+- **Covered while scrolling**: the month line covers Delete's bin (below). And, as a day's last lines pass under the month
+  line, its margin date is pushed up under the line with it, so for a moment the weekday ("FRI") shows alone under
+  "OCTOBER 2026" beside the day's last line: a sticky date leaving with its day, seen, not a fault.
+- **Not repeated**: a drag by pointer, Page from the line, a gap's strip, the two bot colours, nclite colours, Save as PDF.
+
+#### Step 3: the bin over the paragraph above (FIX_07's open item), and what else it lies over
+
+Measured under 808px (it is in the side margin from 808), on every block that follows another block in its entry
+(12 on the dev page) at 800, 700, 560, 460, 400 and 360px, and seen magnified at 400px:
+- **The paragraph above.** The bin's top reaches into the glyph box of the last line of the block above by 4.2px in
+  Figtree (3.9 Bricolage, 4.3 the app's font, 6.0 Literata), at every width, wherever that line's last letters lie within
+  24.5px of the right edge. That depth is under the baseline: it nicks descenders (g, j, p, q, y) and commas, nothing
+  else, and the circle is narrow there. Seen at 3.5x: the tail of the "g" in "long" cut by the bin's rim. At 1x it is a
+  one or two pixel nick. None of the dev page's 12 cases met it at any width: it needs a line that ends at the edge with
+  a descender. A list above is clear by 17.6px. **Barely visible; leave it unless the next item is fixed the same way.**
+- **New, and more visible: the block's own first line.** The bin reaches 16.5px into the block written in, from its top
+  right corner. When the first line's words run within about 15px of the right edge, the bin lies over its last letter:
+  measured on 3 of 40 blocks at 400px, 6 of 40 at 560, 3 of 35 at 700 (paragraphs only); seen at 3x, the top half of the
+  "k" of "o'clock" under the bin. Wrapped paragraphs end their first line near the edge often, so a person writing a
+  long paragraph on a narrow pane will meet it. FIX_07 moved what ends an entry's line; ordinary words are not moved.
+  The bin's place is unchanged since FE_01 (`.block-bin`, `src/view/css/bar.css`; only its size became a token), so
+  this is older than FIX_07 [INFERENCE from the diff].
+- **New, made by FIX_07: the month line covers the bin.** The line is over every mark on the page (its `z-index` 4 over
+  the bin's 3, one stacking context). When the block written in stands just under the line, the bin's top 13.4px of 30
+  are hidden (measured at 560px; `elementFromPoint` at the bin's top is the month line). That is exactly where a press on
+  a block the line half hides puts it: the editor brings it to `scroll-padding-top`. Seen: half a bin, and the field's
+  top edge, under "NOVEMBER 2026". The bin's lower half still takes a press.
+
+#### Step 4: the doc audit
+
+`doc-audit.md`, Run 2, rows 56 to 82, each with a verdict: 4 fixed, 19 still true, 1 deleted, 3 changed files that need
+no doc (the two sampled sections among them: § Resolve fixed, § Routes still true). Fixed in `plugin.md`: § The view's bin
+sentence ("covers nothing" was broader than what was measured), a parenthesis in the test list still saying `readReveal`
+does not read an entry chip's ref, a new § Not covered bullet for where the bin still lies over writing, and § Resolve's
+`block` row, short of its `too-long` refusal since before this set. Nothing owed.
+
+#### Step 5: the gates (wide tier; each under `perl -e 'alarm 300; exec @ARGV'`)
+
+Run before the doc fixes and again after them, the same both times.
+```
+npm test
+ℹ tests 420
+ℹ suites 72
+ℹ pass 420
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+npm run check
+> tsc --noEmit
+exit 0
+
+npm run build:plugin -- --out <a scratch folder>
+plugin folder: <the scratch folder>
+exit 0
+```
+The build went to a scratch folder: byte for byte what is in `dist/plugin/journal` (`diff -r` clean).
+
+#### What falls short, and what a person keeping a journal would notice
+
+1. **The month line covers Delete's bin** (step 3), made by FIX_07. Half the bin is hidden when the block written in sits
+   at the top, which a press on a half-hidden block causes. The fix is the view's: the bin over the month line, or the
+   editor keeping the bin's 13.5px under the line as well (`scroll-padding-top`). Request 1.
+2. **The bin lies over the end of the written block's own first line** (step 3), older than FIX_07, more common than the
+   item FIX_07 left open. Request 2, with the paragraph above as the same fix's second case.
+3. **An untitled entry after another untitled entry sets its time a line low.** 7 Nov's 22:00 ("This is the way."):
+   the time's centre is 16.9px under its line's in Figtree (10.4px under compact days), where every other untitled
+   entry measures 0. The same, 17.1px, on the tree before the fixes, with and without id markers in the file, so it
+   is older than this run's range; Run 1 measured times against the edge, not their line [INFERENCE: its cause was not
+   found; the paragraph's 16.9px top margin, `--journal-entry-gap`, is the same length]. Request 3.
+4. **A press outside Day's panel, on a blank day, starts that day's page.** Pressing the page to close the panel both
+   closed it and opened a new page draft on today (which then went on Esc, nothing written). The blank day in Day is a
+   page to press anywhere on (§ The view), so both are as built; a person dismissing a menu would not expect to start
+   writing. Not asked of the fixes; for GM to glance at.
+5. **Under compact days every time stands 26px in from the writing's edge**, the chevron's room being kept on every
+   entry so nothing moves when it shows. All times stay in one column; noted as a measured change from Run 1's "every
+   time ends on the writing's right edge", which still holds with days open.
+6. **Small**: the toggle is 93px as "Journal" and 70px as "Day", so Page, PDF and the cog stay put but the day control
+   starts in a different place than the toggle's right edge was; a chevron's spoken name for an untitled entry is
+   "All of 07:10". Neither is asked about.
+
+#### Requests (files this task may not change)
+
+1. `src/view/css/sheet.css` (`.month-line`), `src/view/css/bar.css` (`.block-bin`) or the editor's scroll into view: the
+   month line must not cover Delete's bin. Non-blocking.
+2. `src/view/css/writing.css`, `src/view/css/bar.css`: under 808px the bin lies over the last letter of the written
+   block's first line when it runs to the edge (3 to 6 of 40 blocks), and over descenders of the line above. E.g. keep
+   the bin's room at the end of the first line while a block is written in (`padding-right` on the field's first line,
+   as P5 does for the time). Non-blocking.
+3. `src/view/css/writing.css` (`.entry-head:not(.has-title)`): the time of an untitled entry that follows another
+   untitled entry sits a line low (16.9px). Non-blocking; older than this run's range.
+
+#### Open items (new)
+
+None for GM beyond what the notes above name (4, a press outside Day's panel, is for a glance, not a ruling).
+
+#### Caught beyond the brief
+
+- During my scripted bin sweep, 7 Nov's file gained its id markers with no change to its writing: one of the scripted
+  open-and-Esc passes saved. Opening and closing a block by hand without a change did not save, in four tries on days
+  with no marker (a paragraph, an untitled heading, a titled heading under compact days, an untimed title). Most likely
+  my script sent Enter into an editor that was already open [INFERENCE]; the cause was not established. `dev/data/` was
+  put back.
+- `npm test` reads nothing of `plugin.md`: the doc fixes did not move the count.
+
+#### Deviations from plan
+
+- None in what was verified. As in Run 1, the build gate ran with `--out` to a scratch folder and was compared with
+  `dist/`. The base tree was run from a `git archive` export, which changes no git state.
+
+#### Not seen
+
+Firefox and Safari; a real touch screen; nclite's pane; a real chat's reveal (the dev page's `journal.reveal` stood in);
+a drag by pointer, Save as PDF and the gap's strip in this run; nclite and bot colours in this run; the app's header (FE_05).

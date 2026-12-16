@@ -463,7 +463,7 @@ ever made, or refuses it, never throws:
 
 | Kind | Answers | Refuses |
 |---|---|---|
-| `block` | `{ where: "Journal, Saturday 7 November 2026, 21:30 · Walk", text: <the block's Markdown> }`: the block with that key on that day, under its entry | `gone`: no block of that day has that key (it changed or went), the day is gone, or the ref is not this shape |
+| `block` | `{ where: "Journal, Saturday 7 November 2026, 21:30 · Walk", text: <the block's Markdown> }`: the block with that key on that day, under its entry | `gone`: no block of that day has that key (it changed or went), the day is gone, or the ref is not this shape; `too-long`: a block over the contract's `CHIP_LIMITS.textChars` |
 | `entry` | `{ where: <as a block's, naming the day and the entry>, text: <the entry as `read_days` shows it: its heading with no id marker, then its writing> }`: the entry with that id on that day, as it is when the message goes, whatever its heading or writing has become since the chip was made | `gone`: no entry of that day has that id (it was removed), the day is gone, or the ref is not this shape; `too-long`: more than `CHIP_TEXT_CHARS` of text, in an entry's own words (`journal.chip.entry-too-long`) |
 | `days` | `{ where: "Journal, 2 to 8 November 2026", text: <each day that has a file, in order, as `read_days` shows it (`withoutIds`: no id marker), a blank line between> }`, `where` naming the one day when `from` is `to`; `text` `''` when no day has a page | `too-long`: more than `CHIP_DAYS` (14) days, or more than `CHIP_TEXT_CHARS` (24,000) characters of text; `gone`: not this shape |
 | any other | — | `gone` |
@@ -784,12 +784,13 @@ strokes in the text's colour. **Delete is a bin on the block being written in**,
 GM 2026-11-09: where the eye already is, not in the bar), seen at 30px and pressed in 44; it goes when the writing closes.
 In a pane 808px wide or more it stands beside that corner, in the page's side margin, clear of an entry's time, which ends
 the block's first line (`.block-bin`, `src/view/css/bar.css`); a narrower pane has no room there and keeps the corner.
-**There the bin covers nothing** (P5, `src/view/css/writing.css`): while an entry's heading, or the first block under it,
+**There the bin covers nothing that ends an entry's line** (P5, `src/view/css/writing.css`): while an entry's heading, or the first block under it,
 is written in, Add to chat (put away then; the bar offers it) goes to the end of the entry's line, under the bin, and
 what stood after it (the time, + time, the open control) moves left into its room; the title keeps its width and
 nothing else moves. Add to chat's room is kept on an entry's line even where the host has no chat, so it is always
 there. A new entry's time keeps the bin's room from the start (`--journal-bin`). Proven, as rules of the stylesheet, by
-`tests/view/adding.test.ts` "Delete’s bin covers nothing: …"; measured by FIX_07 (§ Not covered).
+`tests/view/adding.test.ts` "Delete’s bin covers nothing: …"; measured by FIX_07. Where it still lies over writing is
+§ Not covered.
 
 **An entry with or without a time.** A new entry's time, when it has one, is filled in with now; the writing bar's No time
 takes it off (the title then opens, and holds the entry) and Add time puts it back; an entry's heading, opened for writing,
@@ -1034,7 +1035,7 @@ of { date } reads a day shown again, draws a new older page in, and ignores the 
 Add to chat calls chat.add with a chip inside CHIP_LIMITS", "a days chip is null for a range longer than CHIP_DAYS, so the
 header never offers one resolve would refuse", "pageChip counts only the days of its range: an older page shown below does
 not make it too long", "a reveal of each ref shape the Journal has made is understood, and any other is said through notify", "a reveal of an entry chip’s ref marks that entry’s heading, and the day when the entry is gone"
-(the shapes `readReveal` reads; an `entry` chip's ref is not among them, § Not covered),
+(the shapes `readReveal` reads),
 "leave saves, and asks nothing when the save lands", "a refused save asks through confirm: keep writing answers false and the words stay", "a save slower than LEAVE_SAVE_MS asks, inside the host’s wait; a second call gets the same answer", "an event of {}
 reads every day shown again, in place". In a real browser, by nclite's smoke rows for the Journal (INT_01): opens on the
 running journal, writes in place, two bots' Journals open at once without sharing, closing with unsaved writing saves it; and
@@ -1240,6 +1241,13 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   stays at the top and a reopened pane shows its day's month; the toolbar and its toggle are one height in Journal and in
   Day at 848, 560, 460, 360 and 340px, one row. Whether a first block runs past two lines is measured only in a browser
   (`hidesMore`): the fake DOM lays nothing out.
+- Where Delete's bin still lies over writing under 808px (`.block-bin`, `src/view/css/bar.css`; it reaches 13.5px over
+  and past the block's corner). Measured on the dev page: over the end of the first line of the block being written in,
+  when that line's words run within about 15px of the right edge (3 to 6 of the dev page's 40 blocks at 700, 560 and
+  400px); over the descenders of the last line of the block above, when that line runs within 24.5px of the right edge
+  (4px into it in Figtree, 6px in Literata). And the month line, which passes over every mark on the page, covers the
+  bin's top (13px of its 30 at 560px) when the block written in stands just under the line, as it does after a press on
+  a block the line half hides. No test holds either.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and
   shown as text by a renderer that has raw HTML turned off, and in any editor of the source. Nothing in this repo holds
   how another app shows a day file.
