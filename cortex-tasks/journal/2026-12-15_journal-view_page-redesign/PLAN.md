@@ -78,6 +78,15 @@ GM's rulings, 2026-12-14 and 2026-12-15, quoted.
 - D16. "We should be able to support the addition of other entries directly in the markdown by an agent... it won't
   necessarily have any identification numbers yet."
 
+**After the first verification (2026-12-16)**
+- D17. "Let's get all of this fixed. Yeah, I want this journal perfect, ready to go." Covers VERIFY_01's findings and
+  the open questions put to GM with a recommendation, built as P5 to P8 below.
+- D18. On the id marker: "if a user chooses to export, we can always clean that up... just make sure that there is a
+  key that we can... key on to be able to remove it". Met: one form (`readId`, `writeId`, `src/format/blocks.ts`) and
+  `withoutIds` (`src/format/entries.ts`).
+- D19. Models: the planner picks, per task, the least capable model that will do it well, and records the model and the
+  reason at dispatch (TASK-STATUS.md § Dispatch record). The top tier needs a named reason.
+
 **Planner's proposals, not ruled.** Follow them unless there is a reason not to; a change that alters what a person or
 a bot sees goes to GM first.
 - P1. The id is a hidden comment at the end of the heading line (`## 09:30 · Title <!-- id -->`): every Markdown
@@ -86,6 +95,13 @@ a bot sees goes to GM first.
   into the file, so an id a bot has seen stays true. The tool makes ids; a bot never chooses one.
 - P3. Until the app's header exists, the Journal's own toolbar carries a cog for its three options (font, date, days).
 - P4. A saved PDF uses the chosen face; nothing else about printing changes.
+- P5. Delete's bin keeps its corner (GM, 2026-11-09). What sits at the line's end moves aside for it while that block
+  is written in.
+- P6. Compact days: one open and close control per entry; Esc closes.
+- P7. The month line stays in sight while its month scrolls.
+- P8. Kept as built, no change: the browser's slant for italics in the two sans faces; the month line in Day; two ways
+  to start a day with no page; an undo leaving a day's ids stored; `SEAM` at 2; the marker showing as text where a
+  viewer has raw HTML off.
 
 ---
 
