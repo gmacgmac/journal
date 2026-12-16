@@ -16,15 +16,13 @@ const wide = CSS.replace(narrow, '');
 const MARGIN = '@container journal (min-width: 560px)';
 const margin = inside(CSS, CSS.indexOf(MARGIN));
 const TAP = 'var(--journal-tap)';
-const CONTROLS = ['.toolbar button', '.toolbar input', '.bar button', '.bar-link input', '.add-entry', '.gap-add', '.feed-more'];
 
 describe('the page’s layout, wide and narrow (a stylesheet check, read from the source: no browser lays it out here)', () => {
-	it('every control of the toolbar and the writing bar, and Add an entry, is at least --journal-tap high', () => {
+	it('Add an entry and the controls that load more are at least --journal-tap high; the two bars keep their own size (steady.test.ts)', () => {
 		assert.ok(CSS.indexOf(NARROW) >= 0, 'the narrow layout is a container query');
 		assert.match(CSS, /--journal-tap:\s*44px;/);
-		for (const selector of CONTROLS) assert.ok(valuesOf(narrow, selector, 'min-height').includes(TAP), `${selector} min-height`);
-		assert.ok(valuesOf(narrow, '.bar button', 'min-width').includes(TAP), 'the writing bar’s one-letter buttons are as wide');
-		assert.equal(wide.includes(TAP), false, 'the desktop layout does not move');
+		for (const selector of ['.add-entry', '.gap-add', '.feed-more']) assert.ok(valuesOf(narrow, selector, 'min-height').includes(TAP), `${selector} min-height`);
+		assert.equal(/min-(height|width):\s*var\(--journal-tap\)/.test(wide), false, 'the desktop layout does not move');
 	});
 
 	it('Add an entry starts its words where an entry’s writing starts: at the left edge, and past the date’s margin where there is one', () => {

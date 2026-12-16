@@ -50,7 +50,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 6 | VERIFY_01 | 6 | strong | no | A person who keeps a daily journal in the best writing apps — expects to open it, read back a week, add a line and tick a box without thinking about the tool. | [Final verification](./VERIFY_01_page-and-tools.md) | Completed | Run 1 (FE_05 not built). Gates green; D1 to D10, D15, D16 met; doc audit done, nothing owed. One request blocks the entry chip in nclite: `reveal` does not read its ref. Three new questions for GM. Run 2: FIX_06 and FIX_07 met, each step seen or measured; 420 tests; 4 doc fixes; three non-blocking requests (the month line covers the bin; the bin over a block's own first line; an untitled time a line low) |
 | 7 | FIX_06 | 7 | standard | no | — | [A sent entry chip shows; focus stays in the page](./FIX_06_reveal-focus-and-words.md) | Completed | An entry chip reveals; focus kept after a tick, an undo and Esc; 411 tests (was 401+) |
 | 8 | FIX_07 | 8 | strong | no | Interaction designer for writing tools — nothing a person is looking at is ever covered, lost from sight, or moved by a control arriving. | [Bin, compact days, month line, toolbar height](./FIX_07_bin-compact-month-and-toolbar.md) | Completed | Four findings closed, each measured on the dev page; FIX_06-N1 handled; 420 tests |
-| 9 | FIX_08 | 9 | standard | no | — | [Delete below the block, bars that keep their size](./FIX_08_bin-below-and-steady-bars.md) | Pending | |
+| 9 | FIX_08 | 9 | standard | no | — | [Delete below the block, bars that keep their size](./FIX_08_bin-below-and-steady-bars.md) | Completed | Five steps done, 427 tests. Bin at the block's bottom right lies over the next block's first line under 808px when a heading is written in (the card's stop-if; not moved) |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
 
@@ -127,9 +127,10 @@ The model each task ran on, and why (PLAN.md D19).
 | VERIFY_01-R3 | VERIFY_01 | `src/view/drafts.ts` (`entryDraft`'s `restore`) — after Esc on an empty new page, focus goes nowhere | FIX_06 | Done |
 | VERIFY_01-R4 | VERIFY_01 | `src/engine/tools/write.ts` (`storeRefusal`), `src/format/blocks.ts` (header) — three comments no longer true | FIX_06 | Done |
 | FIX_06-N1 | FIX_06 | `src/view/journal.ts` (`tick`) — on a day with no stored ids, the first tick's save stores them and moves every offset, so focus lands on the entry's heading and not the box | FIX_07 | Done |
-| VERIFY_01-R5 | VERIFY_01 run 2 | `src/view/css/sheet.css` (`.month-line`), `src/view/css/bar.css` (`.block-bin`) — the sticky month line covers the top of Delete's bin when the block written in sits just under it (caused by FIX_07) | FIX_08 | Open |
-| VERIFY_01-R6 | VERIFY_01 run 2 | `src/view/css/writing.css`, `bar.css` — below 808px the bin lies over the last letter of the edited block's own first line when it runs to the edge, and over descenders of the line above | FIX_08 | Open |
-| VERIFY_01-R7 | VERIFY_01 run 2 | `src/view/css/writing.css` (`.entry-head:not(.has-title)`) — an untitled entry after another untitled entry sets its time 16.9px below its line (older than this set's fixes) | FIX_08 | Open |
+| VERIFY_01-R5 | VERIFY_01 run 2 | `src/view/css/sheet.css` (`.month-line`), `src/view/css/bar.css` (`.block-bin`) — the sticky month line covers the top of Delete's bin when the block written in sits just under it (caused by FIX_07) | FIX_08 | Done |
+| VERIFY_01-R6 | VERIFY_01 run 2 | `src/view/css/writing.css`, `bar.css` — below 808px the bin lies over the last letter of the edited block's own first line when it runs to the edge, and over descenders of the line above | FIX_08 | Done |
+| VERIFY_01-R7 | VERIFY_01 run 2 | `src/view/css/writing.css` (`.entry-head:not(.has-title)`) — an untitled entry after another untitled entry sets its time 16.9px below its line (older than this set's fixes) | FIX_08 | Done |
+| FIX_08-O1 | FIX_08 | `src/view/css/bar.css` (`.block-bin`) — under 808px, while a heading is written in, the bin lies over the end of the next block's first line (8 to 11px across; 3 to 7 blocks per width) | waits on GM | Open |
 
 **Status Values**: `Open` | `Done` | `Closed`
 
@@ -225,8 +226,8 @@ _Notes:_ Gates green (420 tests, `tsc`, the build). Measured on the dev page, li
 ---
 
 ### FIX_08: Delete below the block, bars that keep their size
-_Status:_ Pending  
-_Notes:_ 
+_Status:_ Completed  
+_Notes:_ Bin at the block's bottom right (`placeBin`); FIX_07's aside rules removed; untitled entries' gap counted once; a closing press swallows its click (`popover.ts`); bars one size with an unseen touch area on a coarse pointer. 427 tests (was 420). Measured on the dev page: untitled times and plus within 0.2px, bars 52/49px at 848, 560, 460, 360px. Stop-if met: under 808px the bin lies over the next block's first line when a heading is written in (4 cases at 714px); not moved. Full list in the task file.
 
 ---
 

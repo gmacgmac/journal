@@ -18,9 +18,10 @@
 	.bar button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
 	.bar button:has(> .icon:only-child) { padding: 5px 8px; }
 	.bar button[hidden] { display: none; }
-	/* Delete, on the top right corner of the block being written in (bar.ts places it in its day's coordinates). */
+	/* Delete, at the bottom right of the block being written in (bar.ts sets its top to the block's bottom edge in its
+	   day's coordinates): 8px up from that edge, so it hangs below the ring and covers no writing. */
 	.block-bin {
-		position: absolute; right: 0; z-index: 3; transform: translate(45%, -45%);
+		position: absolute; right: 0; z-index: 3; transform: translate(45%, -8px);
 		display: inline-flex; align-items: center; justify-content: center; width: var(--journal-bin); height: var(--journal-bin); padding: 0;
 		color: var(--journal-chrome-soft); background: var(--journal-page); border: 1px solid var(--journal-field-line); border-radius: 50%; cursor: pointer;
 	}
@@ -30,9 +31,8 @@
 	/* Seen at 30px, pressed anywhere in 44 (the tap size). */
 	.block-bin::before { content: ''; position: absolute; inset: -7px; }
 	/* Where the page has room beside the writing (its 720px column and 43px either side), Delete stands in the side
-	   margin by the block's first line, clear of the ring. A narrower pane has no such room and keeps the corner, and
-	   what ends the line there moves aside for it (writing.css). */
-	@container journal (min-width: 808px) { .block-bin { transform: translate(calc(100% + 13px), -4px); } }
+	   margin, its bottom level with the block's bottom edge, clear of the ring. */
+	@container journal (min-width: 808px) { .block-bin { transform: translate(calc(100% + 13px), -100%); } }
 	.bar-link { margin-top: 8px; }
 	.bar-link label { display: flex; flex: 1; align-items: center; gap: 8px; }
 	.bar-link input { flex: 1; min-height: 34px; padding: 4px 8px; font: inherit; color: var(--journal-chrome-ink); background: var(--journal-field); border: 1px solid var(--journal-field-line); border-radius: 7px; }
@@ -44,6 +44,13 @@
 		min-height: 34px; min-width: 34px; padding: 5px 12px;
 		font: 600 calc(0.82 * var(--journal-rem))/1 var(--journal-font); color: var(--journal-chrome-ink); background: var(--journal-page);
 		border: 1px solid var(--journal-field-line); border-radius: 7px; cursor: pointer;
+	}
+	/* Where the pointer is coarse a control keeps its size and takes a touch area of the tap size, unseen, drawn outside
+	   it; the strip of tools holds room for that area, so it never scrolls up or down, and the bar's height is the same. */
+	@media (pointer: coarse) {
+		.bar button { position: relative; }
+		.bar button::before { content: ''; position: absolute; inset: min(0px, calc((100% - var(--journal-tap)) / 2)); }
+		.bar-scroll { padding-block: 5px; margin-block: -5px; }
 	}
 	.bar button:hover, .actions button:hover { background: var(--journal-hover); }
 	:is(.bar, .actions) button.primary { color: var(--journal-on-fill); background: var(--journal-fill); border-color: var(--journal-fill); }

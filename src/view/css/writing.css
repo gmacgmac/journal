@@ -110,16 +110,6 @@
 	/* While the heading is written in they keep their room and are not there to press; + time gives way to the time. */
 	.entry-head.editing > :is(.to-chat, .add-time, .entry-insert), .dragging .entry-head > :is(.to-chat, .add-time, .entry-insert) { visibility: hidden; }
 	.entry-head:not(.no-time) > .add-time { display: none; }
-	/* DELETE'S BIN COVERS NOTHING (GM, 2026-11-09: it stays on the corner of the block written in; bar.css). Under 808px
-	   that corner is the end of an entry's line, where its time, + time and the open control stand. While the heading,
-	   or the first block under it, is written in, Add to chat (put away then, as the bar offers it) goes to the line's
-	   end, under the bin, and what stood after it moves left into its room: nothing else on the line or the page moves,
-	   and the title keeps its width. Its room is kept even where the host has no chat, so it is always there to take.
-	   A new entry's time, always being written, keeps the bin's room from the start. */
-	@container journal (max-width: 807px) {
-		.entry-head:is(.editing, :has(+ .block.editing)) > .to-chat { order: 9; visibility: hidden; }
-		.entry-draft .time { margin-right: calc(var(--journal-bin) - 4px); }
-	}
 	/* Add to chat: 2px from what ends the line (the title keeps 16px from it), as tall as the title's first line, or
 	   as the one line of an entry with no title, and centred on it. */
 	.entry-head > .to-chat { order: 1; margin-right: 2px; font: calc(13px * var(--journal-scale))/1 var(--journal-font); min-height: 20px; }

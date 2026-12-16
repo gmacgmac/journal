@@ -139,4 +139,27 @@ describe('date-pick', () => {
 		assert.deepEqual([a.open, b.open, closed], [false, false, ['outside', 'outside']]);
 		assert.equal(document.activeElement, elsewhere);
 	});
+
+	it('the press that closes a panel is not also a click on what lies under it; the next click is heard', () => {
+		const root = newRoot();
+		const anchor = document.createElement('button');
+		const under = document.createElement('button');
+		root.append(anchor, under);
+		const p = openPopover({ anchor, content: document.createElement('div'), boundary: root, label: 'x' });
+		fire(document, 'pointerdown', { target: under });
+		assert.equal(p.open, false);
+		const first = fire(document, 'click', { target: under });
+		assert.deepEqual([first.defaultPrevented, first.cancelBubble], [true, true], 'swallowed');
+		const second = fire(document, 'click', { target: under });
+		assert.deepEqual([second.defaultPrevented, second.cancelBubble], [false, false], 'only that one');
+	});
+
+	it('a press outside that closes nothing swallows nothing, and a press on the panel’s own button is the caller’s', () => {
+		const root = newRoot();
+		const anchor = document.createElement('button');
+		root.append(anchor);
+		openPopover({ anchor, content: document.createElement('div'), boundary: root, label: 'x' });
+		fire(document, 'pointerdown', { target: anchor });
+		assert.equal(fire(document, 'click', { target: anchor }).defaultPrevented, false);
+	});
 });

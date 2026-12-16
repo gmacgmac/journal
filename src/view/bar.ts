@@ -33,16 +33,18 @@ export function createBar(bar: HTMLElement): Bar {
 	let session: Session | null = null;
 	let restore = () => {};
 
-	/** Delete, on the corner of the block being written in, where the eye already is (GM, 2026-11-09), not in the bar. */
+	/** Delete, on the block being written in, not in the bar. At its bottom right (GM, 2026-12-16): the line's end holds
+	 *  the time and what moves with it, and nothing there moves for the bin. */
 	const bin = el('button', [icon('trash')], {
 		type: 'button', class: 'block-bin', 'data-act': 'remove', 'aria-label': say('journal.view.bar.remove'), title: say('journal.view.bar.remove'),
 	});
-	/** Puts the bin on the top right of `node`, in its day's coordinates (the day is the bin's positioned parent). */
+	/** Puts the bin at the bottom edge of `node`, in its day's coordinates (the day is the bin's positioned parent); the
+	 *  rest of its place is in bar.css. */
 	function placeBin(node: HTMLElement): void {
 		const day = node.closest<HTMLElement>('.day');
 		if (day === null) return bin.remove();
 		day.append(bin);
-		bin.style.top = `${node.getBoundingClientRect().top - day.getBoundingClientRect().top}px`;
+		bin.style.top = `${node.getBoundingClientRect().bottom - day.getBoundingClientRect().top}px`;
 	}
 	const strip = bar.querySelector<HTMLElement>('.bar-scroll')!;
 	/** Marks the tools' strip while more of it lies past its right edge, so the edge fades and says there is more. */

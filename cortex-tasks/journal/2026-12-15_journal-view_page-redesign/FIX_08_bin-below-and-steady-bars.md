@@ -62,17 +62,52 @@ does nothing else; the two bars keep one size at every pane width.
 
 _Written in full by the executor. Never capped. Re-run? Add a `### Run N` block below the last one._
 
-**Status**: Pending  
-**Completed**: YYYY-MM-DD HH:MM
+**Status**: Completed  
+**Completed**: 2026-12-16
 
 ### Changes Made
-- 
+- **Step 1 (D20)**: `placeBin` (`bar.ts`) sets the bin's top to the block's bottom edge; `.block-bin` (`bar.css`) is
+  `translate(45%, -8px)`, and from 808px `translate(calc(100% + 13px), -100%)` (bottom level with the edge). Comments updated.
+- **Step 2**: removed FIX_07's aside rules: the `@container (max-width: 807px)` block in `writing.css` (Add to chat
+  `order: 9`, `.entry-draft .time` margin) and `&:not([data-chat]) .entry-head > .to-chat` in `sheet.css`. Kept the rest
+  (`--journal-bin`, compact days, month line, toolbar).
+- **Step 3 (D21)**: `sheet.css`: an untitled head's float had a bottom margin of the gap and the next head's own top
+  margin of the gap: the next float cleared the first (its margin box) and then its own margin. The float's bottom margin
+  is now kept only where a heading or a draft follows (a time alone); where writing follows, the writing's top margin is
+  the gap.
+- **Step 4 (D22)**: `popover.ts` `swallowClick`: after a press outside closes the panel, one capture-phase click is
+  stopped and prevented; it is dropped at the next press, so a press that never becomes a click traps nothing.
+- **Step 5 (D23)**: `phone.css`: removed `min-height`/`min-width: var(--journal-tap)` on the bars' controls, the toolbar's
+  `--journal-tool-h: var(--journal-tap)`; the icon-only controls are `width: var(--journal-tool-h)`; the stacked day is
+  12px / 1.1 to fit 32px. `bar.css` and `root.css`: `@media (pointer: coarse)`, each button `position: relative` with a
+  `::before` of `inset: min(0px, calc((100% - var(--journal-tap)) / 2))` (grows only a control smaller than the tap size);
+  the tools strip has `padding-block: 5px; margin-block: -5px` so the touch area is not clipped and the bar's height is
+  unchanged.
+- Spec: `plugin.md` § The view (toolbar height, Delete's bin, popover, narrow layout), § Not covered (the bin bullet).
+- Tests (420 to 427): `tests/view/steady.test.ts` (new, 7 rules), `mount.test.ts` (+1, `placeBin`), `date-pick.test.ts`
+  (+2, the swallowed click). Replaced: `adding.test.ts` (the old bin-aside test removed), `touch.test.ts` (the narrow
+  tap-size test now covers Add an entry, Add a page, Earlier pages only), `toolbar.test.ts` (no narrow tool height).
 
 ### Checks and Results
-- 
+- `npm test` 427 pass, `npm run check` clean, `npm run build:plugin` ok. Each new test seen failing before its step.
+- On the owner's dev server (never stopped or started; `dev/data/` copied before, `diff -r` clean after; nothing typed,
+  ticked or saved; a block opened and closed with Esc):
+  - Untitled in a row (11-07, two; a third added to the DOM only, then removed): time centre 0.2px from its line's
+    centre in each; the plus 0px from midway in each gap; head and block start on the same line (was 16.9px apart).
+  - Bin at 990px wide: bottom level with the block's bottom edge, 5px right of its right edge, no overlap of any text.
+  - Bars: writing bar 52px, toolbar 49px, bar buttons 34px, toolbar buttons 32px at 848, 560, 460 and 360px.
+- Not seen: a coarse pointer (the browser pane has a fine one, so the touch area was not hit-tested); Day's stacked day at
+  360px after the font change; the popover click swallow in a real browser (the fake DOM has no capture phase, so the
+  test proves the swallow and its end, not the phase).
 
 ### Caught Beyond the Brief
-- None / [what you noticed that this task didn't ask about]
+- **Stop-if met (not moved, as the card says).** Under 808px the bin (30px tall, 22px below the block's edge) lies over
+  writing of the block under it: measured geometrically for every block of the dev page. (a) When an entry's heading is
+  written in, the next block's first line, where it runs to the right edge: at 714px wide 4 cases ("The last chapter...",
+  "Found the expl...", "The build brok...", "Remembered to ..."), 8 to 11px across and the whole line high; the gap
+  there is 0.2em. At 560, 460 and 360px 3 to 7 cases each. (b) The next untitled entry's time, 8.5px across and 0.6 to
+  3.2px into its line box (not the digits). At 848px and wider: none (the bin is in the side margin).
+- The phone rule's `.add-entry, .gap-add, .feed-more` keep their 44px: the card names the two bars.
 
 ### Deviations from Plan
-- None / [Describe if any, and why approved]
+- None.

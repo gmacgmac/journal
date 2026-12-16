@@ -148,6 +148,11 @@
 		font: inherit; white-space: nowrap; color: var(--journal-app-ink); background: var(--journal-app-field);
 		border: 1px solid var(--journal-app-line); border-radius: 8px; cursor: pointer;
 	}
+	/* Where the pointer is coarse, an unseen touch area of the tap size, outside the control's box (as the bar's). */
+	@media (pointer: coarse) {
+		.toolbar button { position: relative; }
+		.toolbar button::before { content: ''; position: absolute; inset: min(0px, calc((100% - var(--journal-tap)) / 2)); }
+	}
 	.toolbar button:hover { border-color: var(--journal-app-line-strong); background: var(--journal-app-raised); }
 	.toolbar :focus-visible { outline: 2px solid var(--journal-ring); outline-offset: 2px; }
 	.toolbar [hidden] { display: none; }

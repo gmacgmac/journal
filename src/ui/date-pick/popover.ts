@@ -76,6 +76,18 @@ export function openPopover(o: PopoverOptions): Popover {
 		o.onClose?.(reason);
 	}
 
+	/** The click that ends a press which closed the panel is not heard by what lies under it: closing is all that press
+	 *  did. Gone with the next press, so a press that never becomes a click (a scroll) leaves no trap for a later one. */
+	function swallowClick(): void {
+		const ac = new AbortController();
+		doc.addEventListener('click', (e) => {
+			e.stopPropagation();
+			e.preventDefault();
+			ac.abort();
+		}, { capture: true, signal: ac.signal });
+		doc.addEventListener('pointerdown', () => ac.abort(), { capture: true, once: true, signal: ac.signal });
+	}
+
 	el.addEventListener('keydown', (e) => {
 		if (e.key !== 'Escape') return;
 		e.preventDefault();
@@ -87,6 +99,7 @@ export function openPopover(o: PopoverOptions): Popover {
 		const t = e.target as Node | null;
 		if (t !== null && (el.contains(t) || o.anchor.contains(t))) return;
 		close('outside');
+		swallowClick();
 	}, { capture: true, signal });
 	o.scroller?.addEventListener('scroll', () => close('outside'), { passive: true, signal });
 	el.addEventListener('focusout', (e) => {

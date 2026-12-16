@@ -751,7 +751,7 @@ with its entries open; one the bot brings is not".
 **Asking for a day** (`src/view/day-picker.ts`, GM 2026-11-09) uses the date-pick package, `src/ui/date-pick/` (its own
 README; no dependencies, nothing imported from the Journal, its words all the Journal's): a month calendar under Add a page
 (up to today) and in Day's panel (above), dotting the days that have a page (read a month at a time through `GET days`), and a strip
-of days for a gap. One panel at a time, inside the view's root; it closes on a pick, Escape, a press outside, focus leaving
+of days for a gap. One panel at a time, inside the view's root; it closes on a pick, Escape, a press outside (that press is not also a click on what lies under it), focus leaving
 it, the paper scrolling, or its own button pressed again. The package's sheet is nested under `.journal` by the build
 (`bin/scope-css.ts`), and its `--dp-*` tokens are set from the Journal's. Proven by `tests/ui/date-pick.test.ts` and the
 mount tests "Add a page asks which day…" and "a gap of one day adds a page there at once; a longer gap offers its days,
@@ -764,10 +764,10 @@ today) and its day and month, one size and style, which opens Day's panel (`.day
 (`src/view/icons.ts`) and "Page"; Save as PDF, its icon and "PDF"; and the Journal's own options, a cog (above). **The
 controls are one list made from the place** (`controlsOf`, `ToolbarControl`), so the same list can go to the app's
 header (FE_05); each is drawn once and `show` brings it in line, so a control never leaves the bar while focus may be on
-it. Every control is `--journal-tool-h` high (32px; on a narrow pane `--journal-tap`) and nothing in one may grow it, so
+it. Every control is `--journal-tool-h` high (32px, at every width) and nothing in one may grow it, so
 no control changes height or pushes a neighbour taller when the day comes or goes. On a narrow pane
 (`src/view/css/phone.css`) Page, PDF and the cog are their icons alone (named "Add a page", "Save as PDF…" and "Journal
-settings" either way), each as wide as a finger needs, and the day stacks its weekday over its date, centred, inside its
+settings" either way), each as wide as it is high, and the day stacks its weekday over its date, centred, inside its
 own height. Proven by `tests/view/toolbar.test.ts` ("in Journal: the toggle, its word the view shown, then Page, PDF when
 the host can save one, and the cog", "in Day: the day beside the toggle, its weekday and its date as two parts, so either
 can stack over the other", and, as rules of the stylesheet, "every control of the toolbar is the bar’s one height, and
@@ -780,17 +780,14 @@ covered.
 time or Add time, then Add to chat (a send icon and "Chat"; on a narrow pane the icon alone), in a strip
 that scrolls sideways when it does not fit, its right edge faded while more lies past it; Done stays at the end, outside the
 strip. Every icon's button is named for readers (`aria-label`) and hinted (`title`). The icons are the Journal's own, flat
-strokes in the text's colour. **Delete is a bin on the block being written in**, at its top right corner (`src/view/bar.ts`,
-GM 2026-11-09: where the eye already is, not in the bar), seen at 30px and pressed in 44; it goes when the writing closes.
-In a pane 808px wide or more it stands beside that corner, in the page's side margin, clear of an entry's time, which ends
-the block's first line (`.block-bin`, `src/view/css/bar.css`); a narrower pane has no room there and keeps the corner.
-**There the bin covers nothing that ends an entry's line** (P5, `src/view/css/writing.css`): while an entry's heading, or the first block under it,
-is written in, Add to chat (put away then; the bar offers it) goes to the end of the entry's line, under the bin, and
-what stood after it (the time, + time, the open control) moves left into its room; the title keeps its width and
-nothing else moves. Add to chat's room is kept on an entry's line even where the host has no chat, so it is always
-there. A new entry's time keeps the bin's room from the start (`--journal-bin`). Proven, as rules of the stylesheet, by
-`tests/view/adding.test.ts` "Delete’s bin covers nothing: …"; measured by FIX_07. Where it still lies over writing is
-§ Not covered.
+strokes in the text's colour. **Delete is a bin on the block being written in**, at its bottom right (`src/view/bar.ts` `placeBin`; GM 2026-12-16: less
+likely to get in the way, and nothing at the line's end has to move for it), seen at 30px and pressed in 44; it goes
+when the writing closes. Its top sits 8px above the block's bottom edge and it stands 45% past its right edge, so it
+hangs below the ring; in a pane 808px wide or more it stands in the page's side margin with its bottom level with that
+edge (`.block-bin`, `src/view/css/bar.css`). The time, + time, the open control and Add to chat stay where they stand
+while a block is written in. Proven, as rules of the stylesheet, by `tests/view/steady.test.ts` and, for where it is
+placed, `tests/view/mount.test.ts` "Delete’s bin is placed by the bottom edge of the block written in…". Where it still
+lies over writing is § Not covered.
 
 **An entry with or without a time.** A new entry's time, when it has one, is filled in with now; the writing bar's No time
 takes it off (the title then opens, and holds the entry) and Add time puts it back; an entry's heading, opened for writing,
@@ -1156,14 +1153,15 @@ properties of the contract's list", "every rule is under .journal".
 - **The toolbar does not move as the days change**: the day is one width for every date on a wide pane (`.day-pick`).
 - **The narrow layout** (the container query `journal (max-width: 559px)`; GM, 2026-11-09: 899px switched too early):
   less room at the sides (`--journal-edge`, 18px) and under the last day (`--journal-end`, 24px), the date always the line
-  over its day, the handle to move an entry at the end of its title's line, and a finger's reach: every control of the
-  toolbar and the writing bar, Add an entry / Start this page, a gap's Add a page and Earlier pages, is at least
-  `--journal-tap` (44px, the Journal's own: it cannot read nclite's `--tap-min`) high, the writing bar's one-letter buttons
-  as wide. The wide layout is unchanged by it.
+  over its day, the handle to move an entry at the end of its title's line, and a finger's reach: Add an entry / Start
+  this page, a gap's Add a page and Earlier pages are at least `--journal-tap` (44px, the Journal's own: it cannot read
+  nclite's `--tap-min`) high. The writing bar and the toolbar keep one size at every width; where the pointer is coarse
+  (`@media (pointer: coarse)`) each of their buttons has an unseen touch area of `--journal-tap` around it, never a
+  taller box (D23, `tests/view/steady.test.ts`). The wide layout is unchanged by it.
 - **Add an entry's place**: its words start where an entry's writing starts, its own padding taken back: at the page's
   left edge, and past the date's margin where a day has one, from the same two measures the day's columns use
-  (`.add-zone`). Proven, as rules of the stylesheet, by `tests/view/touch.test.ts`: "every control of the toolbar and the
-  writing bar, and Add an entry, is at least --journal-tap high", "Add an entry starts its words where an entry’s writing
+  (`.add-zone`). Proven, as rules of the stylesheet, by `tests/view/touch.test.ts`: "Add an entry and the
+  controls that load more are at least --journal-tap high", "Add an entry starts its words where an entry’s writing
   starts: at the left edge, and past the date’s margin where there is one", "the date stands in the margin only from
   560px, where the narrow layout ends: under it the date is the line over its day".
 
@@ -1236,18 +1234,12 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   title's baseline or centred on a first line, the date in the margin staying in sight, Add a page at the end of the line
   under a day, and a closed entry's two lines under compact days. `tests/view/type.test.ts` and `tests/view/touch.test.ts` hold
   the rules as written; no test lays them out. Checked by hand on the dev page (`npm run dev`) beside the mock-up
-  (`docs/design/mockup/journal-layout.html`). FIX_07 measured there, light and dark, in each face: Delete's bin and the
-  time do not overlap at 848, 560 and 400px (a timed title, an untitled timed entry, a new timed entry); the month line
+  (`docs/design/mockup/journal-layout.html`). FIX_07 measured there, light and dark, in each face: the month line
   stays at the top and a reopened pane shows its day's month; the toolbar and its toggle are one height in Journal and in
   Day at 848, 560, 460, 360 and 340px, one row. Whether a first block runs past two lines is measured only in a browser
   (`hidesMore`): the fake DOM lays nothing out.
-- Where Delete's bin still lies over writing under 808px (`.block-bin`, `src/view/css/bar.css`; it reaches 13.5px over
-  and past the block's corner). Measured on the dev page: over the end of the first line of the block being written in,
-  when that line's words run within about 15px of the right edge (3 to 6 of the dev page's 40 blocks at 700, 560 and
-  400px); over the descenders of the last line of the block above, when that line runs within 24.5px of the right edge
-  (4px into it in Figtree, 6px in Literata). And the month line, which passes over every mark on the page, covers the
-  bin's top (13px of its 30 at 560px) when the block written in stands just under the line, as it does after a press on
-  a block the line half hides. No test holds either.
+- Where Delete's bin, at the block's bottom right, lies over the next block's first line (its 8px above the edge and its
+  30px height reach 22px below it): measured by FIX_08 on the dev page, see its notes. No test holds it.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and
   shown as text by a renderer that has raw HTML turned off, and in any editor of the source. Nothing in this repo holds
   how another app shows a day file.

@@ -13,17 +13,17 @@
 		.drag-handle, .has-title .drag-handle { position: static; order: 3; align-self: flex-start; height: calc(var(--journal-title-scale) * var(--journal-line)); margin: 0 -6px 0 -10px; }
 		/* The plus between two entries, in the page's side room, which is all the room there is. */
 		.entry-head > .entry-insert { left: -18px; width: 16px; }
-		/* A finger's reach: every control of the two bars, and Add an entry, at least --journal-tap high. */
-		.toolbar button, .toolbar input, .bar button, .bar-link input, .add-entry, .gap-add, .feed-more { min-height: var(--journal-tap); }
-		/* A narrow pane: one row still (D13). Page, PDF and the cog are their icons; the toggle keeps its word; in Day, the
-		   day stacks its weekday over its date, one size and style, centred, inside the control's own height. */
-		.toolbar { --journal-tool-h: var(--journal-tap); gap: 4px; }
+		/* A finger's reach: Add an entry and the controls that load more, at least --journal-tap high. The two bars keep
+		   their size at every width (D23): a coarse pointer gets an unseen touch area instead (bar.css, root.css). */
+		.add-entry, .gap-add, .feed-more { min-height: var(--journal-tap); }
+		/* A narrow pane: one row still (D13), of the same height. Page, PDF and the cog are their icons; the toggle keeps
+		   its word; in Day, the day stacks its weekday over its date, one size and style, centred, inside the control. */
+		.toolbar { gap: 4px; }
 		.toolbar button { padding: 0 9px; }
 		.add-words { display: none; }
-		.add-page, .toolbar .pdf, .toolbar .options { width: var(--journal-tap); padding: 0; }
+		.add-page, .toolbar .pdf, .toolbar .options { width: var(--journal-tool-h); padding: 0; }
 		.toolbar .day-pick { width: auto; min-width: 5.4em; padding: 0 6px 0 9px; }
-		.day-name { flex-direction: column; align-items: center; gap: 0; font-size: calc(13px * var(--journal-scale)); line-height: 1.2; }
-		.bar button { min-width: var(--journal-tap); }
+		.day-name { flex-direction: column; align-items: center; gap: 0; font-size: calc(12px * var(--journal-scale)); line-height: 1.1; }
 		/* Narrow: Add to chat is its icon alone, its name on the button for readers. */
 		.bar [data-act='ask'] .word { display: none; }
 	}

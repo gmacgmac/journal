@@ -279,6 +279,18 @@ describe('mount', () => {
 		m.view.unmount();
 	});
 
+	it('Delete’s bin is placed by the bottom edge of the block written in, in its day’s coordinates', async () => {
+		const { from } = recent();
+		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 08:00', 'Morning.')));
+		const rect = (top: number, bottom: number) => () => ({ top, bottom, left: 0, right: 0, width: 0, height: bottom - top });
+		const node = q(m.root, '.block[data-kind="paragraph"]');
+		(node as unknown as { getBoundingClientRect: unknown }).getBoundingClientRect = rect(340, 380);
+		(q(m.root, `.day[data-date="${from}"]`) as unknown as { getBoundingClientRect: unknown }).getBoundingClientRect = rect(100, 900);
+		fire(node, 'click');
+		assert.equal((q(m.root, '.block-bin') as unknown as { style: { top: string } }).style.top, '280px', 'the block’s bottom edge less its day’s top');
+		m.view.unmount();
+	});
+
 	it('the writing bar is one row: its tools in a strip that scrolls, Done outside it, every icon named; Delete is a bin on the block', async () => {
 		const { from } = recent();
 		const m = await mounted((h) => h.files.set(from, fileOf(from, '## 08:00', 'Morning.')));

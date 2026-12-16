@@ -496,13 +496,6 @@ describe('how the controls show (a stylesheet check, read from the source: no br
 		assert.deepEqual(valuesOf(CSS, '&:not([data-chat]) .to-chat', 'display'), ['none']);
 	});
 
-	it('Delete’s bin covers nothing: under 808px, while an entry’s heading or its first block is written in, Add to chat goes under the bin and what ended the line moves into its room, which is kept where the host has no chat', () => {
-		const corner = inside(CSS, CSS.indexOf('@container journal (max-width: 807px)'));
-		assert.match(corner, /\.entry-head:is\(\.editing, :has\(\+ \.block\.editing\)\) > \.to-chat \{ order: 9; visibility: hidden; \}/);
-		assert.deepEqual(valuesOf(corner, '.entry-draft .time', 'margin-right'), ['calc(var(--journal-bin) - 4px)']);
-		assert.deepEqual(valuesOf(CSS, '&:not([data-chat]) .entry-head > .to-chat', 'visibility'), ['hidden']);
-	});
-
 	it('in the running journal the month line stays at the top on the page’s ground, and a day brought to the top stops under it; in Day it scrolls', () => {
 		const line = ".sheet[data-view='journal'] > .month-line";
 		assert.deepEqual([valuesOf(CSS, line, 'position'), valuesOf(CSS, line, 'background')], [['sticky'], ['var(--journal-page)']]);

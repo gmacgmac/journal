@@ -66,8 +66,6 @@
 	}
 	/* Add to chat, on an entry and by a date, is offered only where the host's chat can take it (`canStage`, chips.ts). */
 	&:not([data-chat]) .to-chat { display: none; }
-	/* On an entry's line its room is kept, unseen: the bin's way aside is to take it (writing.css). */
-	&:not([data-chat]) .entry-head > .to-chat { display: inline-flex; visibility: hidden; }
 
 	/* THE DATE IN THE MARGIN (`data-dates`, options.ts): the day is two columns, the date in the first and everything
 	   else following the second by itself. A pane under 560px has no room for a margin and keeps the line, whatever is
@@ -157,10 +155,11 @@
 	.time[hidden] { display: none; }
 	/* An entry with no title: its time floats at the end of its writing's first line and is centred on that line by the
 	   line's own height (`1lh`, and the block's 1px over and under), so the writing keeps the one left edge and runs
-	   round it. The room under it is for an entry that is a time alone: the next heading clears it by that much, which
-	   is no more than the heading keeps over itself anyway, so one line of writing beside the time moves nothing. */
-	.entry-head:not(.has-title) { float: right; display: flex; align-items: center; height: calc(1lh + 2px); margin: 0 -4px calc(var(--journal-entry-gap) - 2px) 12px; padding: 1px 4px; }
-	.entry-head:not(.has-title):last-child { margin-bottom: 0; }
+	   round it. It keeps room under it only where its entry is a time alone (a heading or a draft follows): that heading
+	   clears it by the gap. Where writing follows, the writing's own top margin is the gap and the next heading's float
+	   would clear a margin of its own as well, so the gap would be counted twice. */
+	.entry-head:not(.has-title) { float: right; display: flex; align-items: center; height: calc(1lh + 2px); margin: 0 -4px 0 12px; padding: 1px 4px; }
+	.entry-head:not(.has-title):has(+ :is(.entry-head, .entry-draft)) { margin-bottom: calc(var(--journal-entry-gap) - 2px); }
 	.entry-head:not(.has-title) + .block:not(.entry-head) { margin-top: 0; }
 	.entries > .entry-head:not(.has-title):not(:first-child) + .block:not(.entry-head) { margin-top: calc(var(--journal-entry-gap) - 2px); }
 	.block :is(p, ul, ol, blockquote, pre, table) { margin: 0; }

@@ -34,7 +34,7 @@ describe('one row of one height (a stylesheet check, read from the source: no br
 	it('every control of the toolbar is the bar’s one height, and the row never wraps, wide or narrow', () => {
 		assert.deepEqual(valuesOf(CSS, '.toolbar button', 'height'), ['var(--journal-tool-h)']);
 		assert.deepEqual(valuesOf(CSS, '.toolbar', 'flex-wrap'), ['nowrap']);
-		assert.deepEqual(valuesOf(narrow, '.toolbar', '--journal-tool-h'), ['var(--journal-tap)']);
+		assert.deepEqual(valuesOf(narrow, '.toolbar', '--journal-tool-h'), [], 'one height at every width');
 		assert.deepEqual(valuesOf(narrow, '.toolbar', 'flex-wrap'), []);
 	});
 
