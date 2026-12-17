@@ -192,3 +192,30 @@ sections, by the rule (the first two, alphabetically, of `plugin.md`'s sections 
 - Surprises: FIX_08 changed the date-pick package's behaviour and named neither its README nor `plugin-patterns.md`; the
   handover note for nclite (`7a67bfc`) predates FE_05, so nclite still has no note naming the commit that moves the
   controls into its header.
+
+## Run 4: after VERIFY_01 run 3 (`e9f2d3e..797f831`)
+
+- Range audited: `git log e9f2d3e..HEAD`: `f97da1e` (plan), `d8e3335` (FIX_10), `8ea2d93` (BotVolt's contract synced),
+  `4372c59` (plan), `797f831` (FIX_11). Read at 797f831. Auditor: DOC_AUDIT (FIX_10, FIX_11); did not write the code.
+- Docs read: `docs/specification/plugin.md`, `plugin-patterns.md`, `README.md`, `src/ui/date-pick/README.md`, `skill/SKILL.md`
+  (all `edit: free`). `AGENTS.md` is `protected`: read only.
+
+| # | Doc § Section | Cites | Verdict | Evidence | Notes |
+|---|---|---|---|---|---|
+| 110 | plugin.md § The view, The app's header (the order paragraph and table) | `headerSpecOf` (`src/view/header.ts`); `controlsOf` (`src/view/toolbar.ts`) | still true | `headerSpecOf` moves `day` ahead of the toggle with `items.unshift(...items.splice(at, 1))` and keeps the one `group`; `controlsOf` unchanged; the table lists `day`, `view`, `page`, `pdf` in that order | Written by FIX_10 |
+| 111 | plugin.md § The app's header, `possibleLabels`, `ariaLabel` | `HeaderItemBase`, `HEADER_LIMITS` (`src/vendor/plugin-host/plugin-host.ts`); `headerSpecOf` | still true | the toggle carries `possibleLabels: [say('journal.view.views.journal'), say('journal.view.views.day')]` ("Journal", "Day", `words/words.json`); the toggle, Page and PDF carry `ariaLabel: c.name`, the day none; the quoted names are `journal.view.views.switch` ("{now}, switch to {other}"), `journal.view.add.page`, `journal.view.pdf.button` | Matches the synced contract: `ariaLabel?: string` (80, `ariaLabelChars`), `possibleLabels?: readonly string[]` (8, `possibleLabels`), words form only. The label shows and stays the tooltip: the stand-in sets `title` to the label |
+| 112 | plugin.md § The app's header, proving titles | `tests/view/header.test.ts` | fixed | all titles looked for in the file | "in Day: the day joined to the toggle, …" was renamed by FIX_10 ("in Day: the day first, joined to the toggle on its left, … (D26)"); the doc quoted the old one. Fixed. The two new titles (D28, D26) are in the file |
+| 113 | plugin.md § Not covered, the toggle moves when the day joins it | `dev/header.ts` (`floors`, `fit`); FIX_10 and FIX_11 notes | fixed | FIX_11 run 1: 850px equal in Journal and Day; 400px equal after the first switch to Day (toggle 202.1 to 290, Page 296 to 326, PDF 332 to 362); the first Journal at 400px wider | Said the toggle was narrower in Day at 400px and Page and PDF moved, with "one toggle width is FIX_11": FIX_11 has landed. Rewritten with both measures, BotVolt's one-move limit, and the test that holds the floor |
+| 114 | plugin.md § Not covered, the app's header on a screen | `dev/header.ts` | still true | "no More list" holds (the stand-in has none); the floor sentence FIX_11 added reads the stand-in's `floors` | |
+| 115 | plugin.md § Not covered, a closing press also acts on the page; plugin-patterns.md item 7 ("nclite's header pop-up does not do this yet") | nclite `HeaderPopup.svelte` | owed | BotVolt's report (relayed by the owner, commit `a477f18`) says every header pop-up now takes the closing press; nothing in this repo's sources, the vendored contract or a synced file says so, and the stand-in still does not take it (FIX_11 notes) | Not established in sources, so left as written. Owed to D27's task: when it lands, rewrite both places (and the stand-in, the dev page's `swallow`) |
+| 115a | the same two places, re-read by the orchestrator at the close | BotVolt `docs/plugins.md` § Panes (`swallowNextClick`, `app/src/lib/swallow-click.ts`; smoke `journal-header.ts`: "a press on a blank day that closes the day panel starts no page") | fixed | BotVolt's own doc on its main now says the header pop-up takes the closing press | Both places now cite BotVolt's doc and say the dev page's stand-in does not take it. Auditor: wrote none of FIX_10 or FIX_11; this row by the orchestrator, who wrote no code |
+| 116 | plugin.md § The app's header, spoken names | `ariaLabel` (contract note: "Start it with the label") | still true, one gap | Page's and PDF's names ("Add a page", "Save as PDF…") do not start with their labels "Page" and "PDF" | The doc claims the toolbar's names, which holds. FIX_11 already raised the voice-control mismatch for the owner; not a doc fault |
+| 117 | README.md, src/ui/date-pick/README.md, plugin-patterns.md (other items), skill/SKILL.md | (searched for `header`, `ariaLabel`, `possibleLabels`, the day's place) | still true | the only header lines are README's dev line (`dev/header.ts`, unchanged in name) | Nothing the bot sees changed |
+| 118 | AGENTS.md | (read) | still true | `protected`; `dev/` description holds | Read only |
+| 119 | (no doc) | `src/vendor/plugin-host/plugin-host.ts`, `SHA256.json` (`8ea2d93`) | no doc needed | | `not-docs`, `npm run sync:nclite` only |
+| 120 | (no doc) | `dev/header.ts`, `dev/dev.css` | no doc needed | | `.dev-hc-held`, `.dev-hc-spare` are the stand-in's own; plugin.md names the stand-in only by file |
+
+### Run 4: owed
+
+- Owed: row 115 (the closing press: two docs, one stand-in, once D27's task runs). Nothing else.
+- `cortex-tasks/DECISIONS.jsonl` does not exist, so D26 to D28 are cited from `PLAN.md` only.

@@ -756,8 +756,8 @@ README; no dependencies, nothing imported from the Journal, its words all the Jo
 (up to today) and in Day's panel (above), dotting the days that have a page (read a month at a time through `GET days`), and a strip
 of days for a gap. One panel at a time, inside the view's root; it closes on a pick, Escape, a press outside (that press is not also a click on what lies under it), focus leaving
 it, the paper scrolling, or its own button pressed again. A panel opened from the app's header is instead put in the
-element the header hands over (a `Slot`, `fill`), which the app places and closes (a press outside it is the app's, and
-also reaches what lies under it: § Not covered); a step in it (a day either side, a
+element the header hands over (a `Slot`, `fill`), which the app places and closes (a press outside it is the app's, and does nothing else: BotVolt's `docs/plugins.md`
+§ Panes, `swallowNextClick`; the dev page's stand-in does not take it: § Not covered); a step in it (a day either side, a
 range's second day) fills the same pop-up, and a pick closes it only when nothing took its place (below). The package's sheet is nested under `.journal` by the build
 (`bin/scope-css.ts`), and its `--dp-*` tokens are set from the Journal's. Proven by `tests/ui/date-pick.test.ts` and the
 mount tests "Add a page asks which day…" and "a gap of one day adds a page there at once; a longer gap offers its days,
@@ -808,8 +808,8 @@ hands over, inside its own `.journal` box (`journal-panel`, so the sheet reaches
 the pane's), and forgotten on `close`; what each control does is the toolbar's (`ToolbarActions`). A close the view asks
 for (a pick, Save) waits a microtask and shuts the pop-up only if nothing filled it meanwhile, so a step stays in one
 pop-up. Proven by `tests/view/header.test.ts`: "in Journal: the toggle, filled, its word the view shown; Page; PDF when
-the host can save one; the options in the cog; no Add to chat", "in Day: the day joined to the toggle, its weekday the
-label and its day and month the part the app may stack", "while a PDF is being saved, its control waits", "every list is
+the host can save one; the options in the cog; no Add to chat", "in Day: the day first, joined to the toggle on its left, its weekday the
+label and its day and month the part the app may stack (D26)", "while a PDF is being saved, its control waits", "every list is
 inside the header’s bounds, so the app drops nothing of it", "draws no toolbar row of its own: the app’s header has the
 list, set from the start", "the toggle shows the other view, and the list is set again with the day joined to it, and
 without it on the way back", "the day’s panel is filled in the app’s pop-up: a step goes there and keeps it open; a day
@@ -1291,15 +1291,18 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   § Panes states, with no More list, and with BotVolt's floor: at one width a control never gets a roomier form than the
   tightest it has had there) at 850 and 400px, light and dark: every control worked from the header, the row did
   not wrap, and the header (44px) and the toggle (30px) kept their heights between Journal and Day.
-- A press that closes a pop-up of the app's header also does what it does on the page (the Journal's own panels take
-  that press whole: Asking for a day, above). Seen on the dev page's stand-in: in Day, on a day with no page, a press on the page with the day's panel
-  open closed the panel and started that day's page. nclite's pop-up closes on the press and lets it go on (its
-  `onpointerdown`, nclite `app/src/lib/components/PluginPane/HeaderPopup.svelte`), so the same is expected there.
-  Nothing in the Journal or its tests holds it.
+- A press that closes a pop-up of the dev page's stand-in header also does what it does on the page: in Day, on a day
+  with no page, a press on the page with the day's panel open closes the panel and starts that day's page. BotVolt's own
+  header takes that press whole (its `docs/plugins.md` § Panes: `swallowNextClick`, `app/src/lib/swallow-click.ts`; held
+  there by `scripts/smoke-plugins/journal-header.ts`, "a press on a blank day that closes the day panel starts no page"),
+  as the Journal's own panels do (Asking for a day, above). Nothing in the Journal or its tests holds it.
 - In the app's header the controls stand at the row's end and the day is listed to the toggle's left (D26), so the toggle,
-  Page and PDF keep their place between Journal and Day: measured on the dev page's stand-in at 850px (equal to 0.1px).
-  At 400px the stand-in drops words from the controls with an icon, the last first, so the toggle is narrower in Day and
-  Page and PDF move with it (one toggle width is FIX_11, D28).
+  Page and PDF keep their place between Journal and Day: measured on the dev page's stand-in (FIX_10, FIX_11) at 850px,
+  equal to 0.1px, and at 400px after the first switch to Day, equal. One move is left, BotVolt's own stated limit: at 400px
+  the first Journal, before Day has been shown, can have Page and PDF as words and the toggle wider, and the first switch
+  to Day moves them once. No test holds the layout (the fake DOM lays nothing out); the floor itself is held by "at one
+  width a control never gets a roomier form than the tightest it has had there, and the memory clears when the width
+  changes" (`tests/view/header.test.ts`).
 - Where Delete's bin, at the field's bottom right, lies over the next block's first line (its 8px above the edge and its
   30px height reach 22px below it): measured by FIX_08 on the dev page, see its notes. No test holds it.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and

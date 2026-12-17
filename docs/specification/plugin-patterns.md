@@ -88,7 +88,7 @@ host can provide it once. It is not code to copy. Paths are in this repo; `docs/
 7. **Pitfalls found.** A panel opening past the pane's right edge: align it `end` and hold it inside the boundary. A panel
    left open while its anchor scrolled away: close on the scroller's scroll. A press outside that closed the panel and
    also pressed what lay under it (on a day with no page, it started that day's page): the closing press's click is
-   swallowed (`swallowClick`, `src/ui/date-pick/popover.ts`). nclite's header pop-up does not do this yet (`plugin.md` § Not covered).
+   swallowed (`swallowClick`, `src/ui/date-pick/popover.ts`). BotVolt's header pop-up does the same for every plugin (its `docs/plugins.md` § Panes); the dev page's stand-in does not (`plugin.md` § Not covered).
 8. **Open questions.** One popover for all plugins, or the native `popover` attribute once the shell supports it?
 
 ## Fonts
