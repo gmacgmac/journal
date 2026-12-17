@@ -6,7 +6,9 @@
 // opens a pop-up under its control with an empty element for the view to fill, one at a time; Esc (unless the view took
 // the key), a press outside, a second press on its control, or the view's own `close` shuts it, and the view is told
 // `close` and the element emptied, once. The cog's pop-up stands in for the pane's settings, then holds the plugin's own
-// part when its list asks for one (`HEADER_OPTIONS_ID`). Never shipped.
+// part when its list asks for one (`HEADER_OPTIONS_ID`). A list set again keeps a control's element while its id is still
+// in the list and changes it in place, drawing only new ones and removing only gone ones, so focus given back to a
+// control after a pick stays on it. Never shipped.
 import { HEADER_OPTIONS_ID, type HeaderEvent, type HeaderItem, type HeaderSpec, type PluginHeader } from '../src/vendor/plugin-host/plugin-host.ts';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -70,7 +72,7 @@ export function standInHeader(d: StandInDeps): PluginHeader {
 		if (hadFocus) controlOf(id)?.focus();
 	}
 
-	/** Under its control, found by id each time (a list set again draws the control anew), as tall as the pane leaves. */
+	/** Under its control, found by id each time, as tall as the pane leaves. */
 	function place(): void {
 		if (open === null) return;
 		const control = controlOf(open.id);
@@ -117,20 +119,50 @@ export function standInHeader(d: StandInDeps): PluginHeader {
 		close();
 	}, { capture: true });
 
+	/** What each control now says; its click reads this, so a list set again changes a control without drawing it anew. */
+	const items = new Map<string, HeaderItem>();
+	/** The controls drawn, by id, and the joined groups by name: kept while the list still has them, so focus in one stays. */
+	const controls = new Map<string, HTMLElement>();
+	const groups = new Map<string, HTMLElement>();
+
 	function control(item: HeaderItem): HTMLElement {
-		const b = h('button', `dev-hc${item.primary ? ' primary' : ''}`) as HTMLButtonElement;
+		const b = h('button', 'dev-hc') as HTMLButtonElement;
 		b.type = 'button';
 		b.dataset.headerId = item.id;
+		b.addEventListener('click', () => {
+			const now = items.get(item.id)!;
+			if (now.kind === 'button') send({ kind: 'press', id: now.id });
+			else openPanel(now.id);
+		});
+		return b;
+	}
+
+	/** Brings a control to what its item says, in place: its parts drawn again, the button itself kept. */
+	function update(b: HTMLElement, item: HeaderItem): void {
+		items.set(item.id, item);
+		b.className = `dev-hc${item.primary ? ' primary' : ''}`;
 		b.title = item.label;
 		b.setAttribute('aria-label', item.detail === undefined ? item.label : `${item.label} ${item.detail}`);
+		b.replaceChildren();
 		if (item.icon !== undefined) b.append('path' in item.icon ? glyph(item.icon.path) : h('span', 'dev-hc-name', [item.icon.name]));
 		b.append(h('span', 'dev-hc-words', [h('span', 'dev-hc-label', [item.label]), ...(item.detail === undefined ? [] : [h('span', 'dev-hc-detail', [item.detail])])]));
-		if (item.icon !== undefined) b.dataset.icon = '';
-		if (item.detail !== undefined) b.dataset.detail = '';
-		b.disabled = item.disabled === true;
-		if (item.kind !== 'button') b.setAttribute('aria-haspopup', 'dialog');
-		b.addEventListener('click', () => (item.kind === 'button' ? send({ kind: 'press', id: item.id }) : openPanel(item.id)));
-		return b;
+		for (const [name, on] of [['icon', item.icon !== undefined], ['detail', item.detail !== undefined]] as const) {
+			if (on) b.dataset[name] = '';
+			else b.removeAttribute(`data-${name}`);
+		}
+		(b as HTMLButtonElement).disabled = item.disabled === true;
+		if (item.kind === 'button') b.removeAttribute('aria-haspopup');
+		else b.setAttribute('aria-haspopup', 'dialog');
+		if (item.kind === 'button') b.removeAttribute('aria-expanded');
+		else b.setAttribute('aria-expanded', String(open?.id === item.id));
+	}
+
+	/** Makes `parent`'s children `wanted`, in order, moving only what is out of place (a moved element loses focus). */
+	function arrange(parent: HTMLElement, wanted: Node[]): void {
+		wanted.forEach((n, i) => {
+			if (parent.childNodes[i] !== n) parent.insertBefore(n, parent.childNodes[i] ?? null);
+		});
+		while (parent.childNodes.length > wanted.length) parent.childNodes[parent.childNodes.length - 1]!.remove();
 	}
 
 	/** Short of room: words go from the controls with an icon, the last first; then details stack, the last first. */
@@ -150,35 +182,50 @@ export function standInHeader(d: StandInDeps): PluginHeader {
 
 	function draw(): void {
 		const row: HTMLElement[] = [];
+		const members = new Map<string, HTMLElement[]>();
 		for (const item of spec.items) {
-			const b = control(item);
-			const last = row.at(-1);
-			if (item.group !== undefined && last?.dataset.group === item.group) last.append(b);
-			else if (item.group === undefined) row.push(b);
+			let b = controls.get(item.id);
+			if (b === undefined) controls.set(item.id, (b = control(item)));
+			update(b, item);
+			if (item.group === undefined) row.push(b);
 			else {
 				// Neighbours of one group touch, as one control.
-				const group = h('span', 'dev-hc-group', [b]);
-				group.dataset.group = item.group;
-				row.push(group);
+				const last = row.at(-1);
+				let group = last?.dataset.group === item.group ? last : undefined;
+				if (group === undefined) {
+					group = groups.get(item.group) ?? h('span', 'dev-hc-group');
+					group.dataset.group = item.group;
+					groups.set(item.group, group);
+					row.push(group);
+					members.set(item.group, []);
+				}
+				members.get(item.group)!.push(b);
 			}
 		}
-		const add = h('button', 'dev-hc dev-add', [glyph(ADD)]) as HTMLButtonElement;
-		add.type = 'button';
-		add.title = 'Add to chat';
-		add.setAttribute('aria-label', 'Add to chat');
+		for (const [name, list] of members) arrange(groups.get(name)!, list);
+		for (const id of [...controls.keys()]) if (!spec.items.some((i) => i.id === id)) (controls.delete(id), items.delete(id));
+		for (const name of [...groups.keys()]) if (!members.has(name)) groups.delete(name);
 		add.hidden = spec.addToChat === false;
-		add.addEventListener('click', d.add);
-		const cog = h('button', 'dev-hc dev-cog', [glyph(COG)]) as HTMLButtonElement;
-		cog.type = 'button';
-		cog.title = 'Pane settings';
-		cog.setAttribute('aria-label', 'Pane settings');
-		cog.dataset.headerId = HEADER_OPTIONS_ID;
-		cog.addEventListener('click', () => openPanel(HEADER_OPTIONS_ID));
-		d.bar.replaceChildren(h('span', 'dev-head-name', [d.name]), h('span', 'dev-head-items', row), h('span', 'dev-head-rule'), add, cog);
+		arrange(rowOfItems, row);
 		if (open !== null && open.id !== HEADER_OPTIONS_ID && !spec.items.some((i) => i.id === open!.id)) close();
 		fit();
 		place();
 	}
+
+	// The fixed parts of the row are drawn once.
+	const add = h('button', 'dev-hc dev-add', [glyph(ADD)]) as HTMLButtonElement;
+	add.type = 'button';
+	add.title = 'Add to chat';
+	add.setAttribute('aria-label', 'Add to chat');
+	add.addEventListener('click', d.add);
+	const cog = h('button', 'dev-hc dev-cog', [glyph(COG)]) as HTMLButtonElement;
+	cog.type = 'button';
+	cog.title = 'Pane settings';
+	cog.setAttribute('aria-label', 'Pane settings');
+	cog.dataset.headerId = HEADER_OPTIONS_ID;
+	cog.addEventListener('click', () => openPanel(HEADER_OPTIONS_ID));
+	const rowOfItems = h('span', 'dev-head-items');
+	arrange(d.bar, [h('span', 'dev-head-name', [d.name]), rowOfItems, h('span', 'dev-head-rule'), add, cog]);
 
 	new ResizeObserver(() => (fit(), place())).observe(d.bar);
 	draw();

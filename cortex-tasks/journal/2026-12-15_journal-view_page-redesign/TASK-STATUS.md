@@ -52,7 +52,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 8 | FIX_07 | 8 | strong | no | Interaction designer for writing tools — nothing a person is looking at is ever covered, lost from sight, or moved by a control arriving. | [Bin, compact days, month line, toolbar height](./FIX_07_bin-compact-month-and-toolbar.md) | Completed | Four findings closed, each measured on the dev page; FIX_06-N1 handled; 420 tests |
 | 9 | FIX_08 | 9 | standard | no | — | [Delete below the block, bars that keep their size](./FIX_08_bin-below-and-steady-bars.md) | Completed | Five steps done, 427 tests. Bin at the block's bottom right lies over the next block's first line under 808px when a heading is written in (the card's stop-if; not moved) |
 | 10 | FIX_09 | 10 | standard | no | — | [Delete by the field being written in](./FIX_09_bin-by-its-field.md) | Completed | Four steps done, 431 tests. Bin at the corner of the focused field (title, time, or block) at every width, 0.8 at rest |
-| 11 | FIX_10 | 11 | standard | no | — | [The day to the toggle's left](./FIX_10_day-left-of-toggle.md) | Pending | D26, Journal side; no contract change |
+| 11 | FIX_10 | 11 | standard | no | — | [The day to the toggle's left](./FIX_10_day-left-of-toggle.md) | Completed | Day listed first in the header; stand-in keeps its controls and focus. 447 tests. 850px: toggle, Page, PDF edges equal in Journal and Day; 400px: not (the stand-in drops words in Day; FIX_11) |
 | 12 | FIX_11 | 12 | standard | no | — | [Spoken names and one toggle width](./FIX_11_spoken-names-and-width.md) | Blocked | D26, D28; waits on BotVolt's contract fields and a sync |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`

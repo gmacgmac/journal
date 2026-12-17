@@ -8,7 +8,9 @@ import { addDays, localToday } from '../../src/format/index.ts';
 import { HEADER_LIMITS, HEADER_OPTIONS_ID, type HeaderItem } from '../../src/vendor/plugin-host/plugin-host.ts';
 import { dayMonth } from '../../src/view/dates.ts';
 import { headerSpecOf } from '../../src/view/header.ts';
+import { controlsOf } from '../../src/view/toolbar.ts';
 import { say } from '../../src/view/words.ts';
+import { standInHeader } from '../../dev/header.ts';
 import { fire, installDom, settle, type FakeElement } from './fake-dom.ts';
 import { fakeHeader, fileOf, mounted, pickDay, recent } from './fake-host.ts';
 
@@ -28,12 +30,19 @@ describe('the header’s list, from the place', () => {
 		assert.deepEqual(ids(headerSpecOf({ view: 'journal', date: null }, TODAY, { pdf: false }).items), ['button view', 'panel page']);
 	});
 
-	it('in Day: the day joined to the toggle, its weekday the label and its day and month the part the app may stack', () => {
+	it('in Day: the day first, joined to the toggle on its left, its weekday the label and its day and month the part the app may stack (D26)', () => {
 		const spec = headerSpecOf({ view: 'day', date: '2026-12-14' }, TODAY, { pdf: true });
-		assert.deepEqual(ids(spec.items), ['button view', 'panel day', 'panel page', 'panel pdf']);
-		assert.equal(spec.items[0]!.label, say('journal.view.views.day'));
-		assert.deepEqual(spec.items[1], { kind: 'panel', id: 'day', label: 'Mon', detail: dayMonth('2026-12-14'), group: 'view' });
-		assert.equal(headerSpecOf({ view: 'day', date: TODAY }, TODAY, { pdf: true }).items[1]!.label, say('journal.view.today'));
+		assert.deepEqual(ids(spec.items), ['panel day', 'button view', 'panel page', 'panel pdf']);
+		assert.equal(spec.items[1]!.label, say('journal.view.views.day'));
+		assert.deepEqual(spec.items[0], { kind: 'panel', id: 'day', label: 'Mon', detail: dayMonth('2026-12-14'), group: 'view' });
+		assert.equal(spec.items[1]!.group, 'view', 'the same group, so the app still draws them joined');
+		assert.equal(headerSpecOf({ view: 'day', date: TODAY }, TODAY, { pdf: true }).items[0]!.label, say('journal.view.today'));
+	});
+
+	it('the Journal’s own toolbar keeps D12’s order: the toggle, then the day (D26 moves the header’s list only)', () => {
+		const kinds = (view: 'journal' | 'day') => controlsOf(view === 'day' ? { view, date: TODAY } : { view, date: null }, TODAY, { pdf: true }).map((c) => c.kind);
+		assert.deepEqual(kinds('journal'), ['view', 'page', 'pdf', 'options']);
+		assert.deepEqual(kinds('day'), ['view', 'day', 'page', 'pdf', 'options']);
 	});
 
 	it('while a PDF is being saved, its control waits', () => {
@@ -87,8 +96,8 @@ describe('the Journal in a host with a header', () => {
 		m.app.press('view');
 		await settle();
 		assert.deepEqual(dates(m.root), [localToday()]);
-		assert.deepEqual(ids(m.app.last.items), ['button view', 'panel day', 'panel page']);
-		assert.deepEqual([m.app.last.items[1]!.label, m.app.last.items[1]!.detail], [say('journal.view.today'), dayMonth(localToday())]);
+		assert.deepEqual(ids(m.app.last.items), ['panel day', 'button view', 'panel page']);
+		assert.deepEqual([m.app.last.items[0]!.label, m.app.last.items[0]!.detail], [say('journal.view.today'), dayMonth(localToday())]);
 		m.app.press('view');
 		await settle();
 		assert.deepEqual(ids(m.app.last.items), ['button view', 'panel page']);
@@ -106,7 +115,7 @@ describe('the Journal in a host with a header', () => {
 		fire(q(pop.root, '[data-nav="prev"]'), 'click');
 		await settle();
 		assert.deepEqual(dates(m.root), [addDays(today, -1)]);
-		assert.equal(m.app.last.items[1]!.detail, dayMonth(addDays(today, -1)));
+		assert.equal(m.app.last.items[0]!.detail, dayMonth(addDays(today, -1)));
 		assert.ok(!pop.shut && !q(pop.root, '[data-nav="today"]').disabled, 'still open, on the new day');
 		await pickDay(pop.root as unknown as HTMLElement, addDays(today, -3));
 		assert.deepEqual(dates(m.root), [addDays(today, -3)]);
@@ -195,5 +204,63 @@ describe('the Journal in a host with no header', () => {
 		assert.ok(q(m.root, '.journal-tools .toolbar'));
 		assert.ok(q(m.root, '.toolbar .views') && q(m.root, '.toolbar [data-add]') && q(m.root, '.toolbar [data-options]'));
 		m.view.unmount();
+	});
+});
+
+describe('the dev page’s stand-in header keeps a control that is still in the list', () => {
+	before(() => {
+		installDom();
+		const g = globalThis as Record<string, unknown>;
+		g.CSS = { escape: (s: string) => s };
+		g.ResizeObserver = class { observe(): void {} };
+	});
+
+	const standIn = () => {
+		const bar = document.createElement('div') as unknown as HTMLElement;
+		const pane = document.createElement('div') as unknown as HTMLElement;
+		document.body.append(bar as never, pane as never);
+		const header = standInHeader({ bar, pane, name: 'Journal', log: () => {}, add: () => {} });
+		const control = (id: string) => bar.querySelector(`[data-header-id="${id}"]`) as unknown as FakeElement | null;
+		return { bar, pane, header, control };
+	};
+	const day = (label: string): HeaderItem => ({ kind: 'panel', id: 'day', label, detail: '14 Dec', group: 'view' });
+	const view: HeaderItem = { kind: 'button', id: 'view', label: 'Day', primary: true, group: 'view' };
+
+	it('after a day is picked in the day panel, focus is on the day control and its element is the one it was', async () => {
+		const s = standIn();
+		let shut: (() => void) | null = null;
+		s.header.on((e) => void (e.kind === 'open' && (shut = e.close)));
+		s.header.set({ items: [day('Mon'), view] });
+		await settle();
+		const before = s.control('day')!;
+		fire(before, 'click');
+		const inside = document.createElement('button') as unknown as FakeElement;
+		(s.pane.querySelector('.dev-slot') as unknown as FakeElement).append(inside);
+		inside.focus();
+		// What the view does on a pick: the panel closes, and the list is set again with the day changed.
+		shut!();
+		s.header.set({ items: [day('Tue'), view] });
+		await settle();
+		assert.equal(s.control('day'), before, 'the same element, updated in place');
+		assert.equal(before.querySelector('.dev-hc-label')!.textContent, 'Tue');
+		assert.equal(document.activeElement, before, 'focus is where the pick left it: on the day control');
+	});
+
+	it('draws only a new control, and removes only one that is gone', async () => {
+		const s = standIn();
+		s.header.set({ items: [view] });
+		await settle();
+		const toggle = s.control('view')!;
+		s.header.set({ items: [day('Mon'), view] });
+		await settle();
+		assert.equal(s.control('view'), toggle, 'the toggle is the same element');
+		assert.ok(s.control('day'));
+		assert.deepEqual([...s.bar.querySelectorAll('.dev-hc-group > .dev-hc')].map((b) => b.getAttribute('data-header-id')), ['day', 'view'], 'joined, the day on the left');
+		const day1 = s.control('day')!;
+		s.header.set({ items: [view] });
+		await settle();
+		assert.equal(s.control('day'), null);
+		assert.equal(s.control('view'), toggle);
+		assert.notEqual(s.control('day'), day1);
 	});
 });

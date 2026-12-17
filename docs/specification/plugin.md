@@ -786,12 +786,14 @@ covered.
 gives `header`, the view hands it the toolbar's list (`headerSpecOf`, from `controlsOf`) and draws no toolbar row: the
 app draws the controls in the pane's header, in its own control style, and fits them (words go, a detail stacks, the row
 never wraps or grows). The list is set as the view mounts and again whenever the place changes (`createHeader`'s `show`)
-or a PDF starts or ends; never from `unmount` or after it. Its items:
+or a PDF starts or ends; never from `unmount` or after it. The list's order is not the toolbar's: the app's row ends at
+the right, so in Day the day is listed first, to the toggle's left, and the toggle, Page and PDF stay where they are
+between Journal and Day (D26; `controlsOf` keeps the toolbar's order). Its items, in the order listed:
 
 | Item | Kind | Is |
 |---|---|---|
+| `day` | `panel`, group `view` | In Day only, first, joined to the toggle on its left (D26): the weekday ("Today" on today) as its label, the day and month as its `detail`, which the app stacks under it when room is short; it opens Day's panel |
 | `view` | `button`, `primary`, group `view` | The view toggle: its label the view shown, its icon the swap's arrows; a press shows the other |
-| `day` | `panel`, group `view` | In Day only, joined to the toggle: the weekday ("Today" on today) as its label, the day and month as its `detail`, which the app stacks under it when room is short; it opens Day's panel |
 | `page` | `panel` | "Page", the plus: the calendar up to today; the day picked gets a new entry |
 | `pdf` | `panel` | "PDF", its icon, only when the host can save one, `disabled` while one is being saved: Save as PDF's panel |
 
@@ -1288,9 +1290,10 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   open closed the panel and started that day's page. nclite's pop-up closes on the press and lets it go on (its
   `onpointerdown`, nclite `app/src/lib/components/PluginPane/HeaderPopup.svelte`), so the same is expected there.
   Nothing in the Journal or its tests holds it.
-- In the app's header the controls stand at the row's end, so the toggle moves when the day joins it: at 850px a second
-  press where the toggle stood in Journal lands on the day and opens its panel. Seen on the dev page's stand-in; nclite
-  puts a plugin's controls at the row's end too (nclite `docs/plugins.md` § Panes).
+- In the app's header the controls stand at the row's end and the day is listed to the toggle's left (D26), so the toggle,
+  Page and PDF keep their place between Journal and Day: measured on the dev page's stand-in at 850px (equal to 0.1px).
+  At 400px the stand-in drops words from the controls with an icon, the last first, so the toggle is narrower in Day and
+  Page and PDF move with it (one toggle width is FIX_11, D28).
 - Where Delete's bin, at the field's bottom right, lies over the next block's first line (its 8px above the edge and its
   30px height reach 22px below it): measured by FIX_08 on the dev page, see its notes. No test holds it.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and

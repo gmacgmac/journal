@@ -1,10 +1,12 @@
 // THE APP'S HEADER (D11, GM 2026-12-14; nclite `docs/plugins.md` § Panes): where the host gives `header`, the Journal's
 // controls are a list it hands the host, which draws them in the pane's header in its own controls, and the Journal draws
 // no toolbar of its own. The list is the toolbar's (`controlsOf`), so both hosts offer the same controls in the same
-// order, set again whenever the place changes:
+// controls, set again whenever the place changes. The order differs from the toolbar's in one place (D26): the app's row
+// ends at the right (BotVolt, GM 2026-12-16), so the day grows leftward, to the toggle's left, and the toggle, Page and
+// PDF stay where they are between Journal and Day. The toolbar's own order (D12) is `controlsOf`'s and is unchanged:
+//   day    in Day only, first, joined to the toggle: the weekday, and the day and month as its second part, which the app
+//          stacks under it when room is short (D13); a panel the Journal fills with Day's panel (`createDayPicker`'s `day`)
 //   view   a button, filled: its word the view on show; a press shows the other (D12)
-//   day    in Day only, joined to the toggle: the weekday, and the day and month as its second part, which the app stacks
-//          under it when room is short (D13); a panel the Journal fills with Day's panel (`createDayPicker`'s `day`)
 //   page   a panel with the calendar, to ask which day gets a page
 //   pdf    a panel with Save as PDF's choices, only when the host can save one; it waits while a PDF is being saved
 // The Journal's own options are the part of the app's cog the app keeps for the plugin (`HEADER_OPTIONS_ID`), and Add to
@@ -16,7 +18,7 @@ import { iconPath } from './icons.ts';
 import type { Place } from './place.ts';
 import { controlsOf, other, pageAsk, type Controls, type ToolbarActions } from './toolbar.ts';
 
-/** The header's list for `place` on `today`: the toolbar's controls, as the host's items. */
+/** The header's list for `place` on `today`: the toolbar's controls, as the host's items, the day moved ahead of the toggle (D26). */
 export function headerSpecOf(place: Place, today: string, can: { pdf: boolean; saving?: boolean }): HeaderSpec {
 	const items: HeaderItem[] = [];
 	for (const c of controlsOf(place, today, can)) {
@@ -25,6 +27,9 @@ export function headerSpecOf(place: Place, today: string, can: { pdf: boolean; s
 		else if (c.kind === 'page') items.push({ kind: 'panel', id: 'page', label: c.word, icon: { path: iconPath('plus') } });
 		else if (c.kind === 'pdf') items.push({ kind: 'panel', id: 'pdf', label: c.word, icon: { path: iconPath('pdf') }, ...(can.saving ? { disabled: true } : {}) });
 	}
+	// Both keep the one `group`, so the app draws them joined, in this order.
+	const at = items.findIndex((i) => i.id === 'day');
+	if (at > 0) items.unshift(...items.splice(at, 1));
 	return { items, addToChat: false, options: true };
 }
 
