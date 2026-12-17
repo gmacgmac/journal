@@ -253,8 +253,16 @@ export type HeaderIcon = { name: string } | { path: string };
 export interface HeaderItemBase {
 	/** The plugin's own key for it, unique in the list ({@link HEADER_LIMITS} `idPattern`); every event names it. */
 	id: string;
-	/** Its words: beside its icon while there is room, and always its spoken name and its tooltip. */
+	/** Its words: beside its icon while there is room, and always its tooltip, and its spoken name unless `ariaLabel` says more. */
 	label: string;
+	/** What a screen reader says when it should say more than the label (the label "Day", spoken "Day. Switch to Journal").
+	 *  The label still shows and stays the tooltip; the line in More keeps the label. Left out, the label (and detail) is spoken.
+	 *  Start it with the label, so a person who speaks what they see is understood. */
+	ariaLabel?: string;
+	/** Every label this control may show over time (`["Journal", "Day"]`): in its words form the host keeps it as wide as the
+	 *  widest of them, `label` counting whether listed or not, so a control at the row's end never moves when its word changes.
+	 *  No effect on its icon alone. */
+	possibleLabels?: readonly string[];
 	/** A second, lesser part of the label (a date's day beside its weekday): beside it with room, stacked under it without. */
 	detail?: string;
 	icon?: HeaderIcon;
@@ -324,6 +332,10 @@ export const HEADER_LIMITS = {
 	/** An item's `label`, in UTF-16 code units, as every length here is. */
 	labelChars: 40,
 	detailChars: 24,
+	/** An item's `ariaLabel`: its label and a sentence's worth more. */
+	ariaLabelChars: 80,
+	/** The labels in an item's `possibleLabels`, each within `labelChars`. */
+	possibleLabels: 8,
 	/** Options in one menu. */
 	options: 24,
 	optionChars: 60,
