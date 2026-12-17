@@ -142,10 +142,17 @@ export function standInHeader(d: StandInDeps): PluginHeader {
 		items.set(item.id, item);
 		b.className = `dev-hc${item.primary ? ' primary' : ''}`;
 		b.title = item.label;
-		b.setAttribute('aria-label', item.detail === undefined ? item.label : `${item.label} ${item.detail}`);
+		b.setAttribute('aria-label', item.ariaLabel ?? (item.detail === undefined ? item.label : `${item.label} ${item.detail}`));
 		b.replaceChildren();
 		if (item.icon !== undefined) b.append('path' in item.icon ? glyph(item.icon.path) : h('span', 'dev-hc-name', [item.icon.name]));
-		b.append(h('span', 'dev-hc-words', [h('span', 'dev-hc-label', [item.label]), ...(item.detail === undefined ? [] : [h('span', 'dev-hc-detail', [item.detail])])]));
+		// In its words, held as wide as the widest word it may show: every word is laid in one grid cell, the others unseen (BotVolt draws copies out of sight the same way).
+		const label = h('span', 'dev-hc-label', [item.label]);
+		const spares = (item.possibleLabels ?? []).map((w) => {
+			const spare = h('span', 'dev-hc-spare', [w]);
+			spare.setAttribute('aria-hidden', 'true');
+			return spare;
+		});
+		b.append(h('span', 'dev-hc-words', [spares.length === 0 ? label : h('span', 'dev-hc-held', [label, ...spares]), ...(item.detail === undefined ? [] : [h('span', 'dev-hc-detail', [item.detail])])]));
 		for (const [name, on] of [['icon', item.icon !== undefined], ['detail', item.detail !== undefined]] as const) {
 			if (on) b.dataset[name] = '';
 			else b.removeAttribute(`data-${name}`);
@@ -165,18 +172,36 @@ export function standInHeader(d: StandInDeps): PluginHeader {
 		while (parent.childNodes.length > wanted.length) parent.childNodes[parent.childNodes.length - 1]!.remove();
 	}
 
-	/** Short of room: words go from the controls with an icon, the last first; then details stack, the last first. */
+	/** The tightest form each control has had at this width (BotVolt's rule): by id, forgotten when the width changes. */
+	const floors = new Map<string, number>();
+	let barWidth = -1;
+	const FORMS = ['words', 'stacked', 'icon'];
+
+	/**
+	 * Short of room: words go from the controls with an icon, the last first; then details stack, the last first. A control
+	 * never gets a roomier form than the tightest it has had at this width, so it does not move when another control
+	 * comes or goes (Journal and Day); the order of the steps is unchanged.
+	 */
 	function fit(): void {
+		if (d.bar.clientWidth !== barWidth) (floors.clear(), (barWidth = d.bar.clientWidth));
 		const all = [...d.bar.querySelectorAll<HTMLElement>('.dev-hc')];
-		for (const b of all) delete b.dataset.fit;
-		const over = () => d.bar.scrollWidth > d.bar.clientWidth;
-		for (const b of all.filter((x) => x.dataset.icon !== undefined).reverse()) {
-			if (!over()) return;
-			b.dataset.fit = 'icon';
+		for (const b of all) {
+			b.removeAttribute('data-fit');
+			const floor = floors.get(b.dataset.headerId ?? '') ?? 0;
+			if (floor === 2 && b.dataset.icon !== undefined) b.dataset.fit = 'icon';
+			else if (floor === 1 && b.dataset.detail !== undefined) b.dataset.fit = 'stacked';
 		}
-		for (const b of all.filter((x) => x.dataset.detail !== undefined).reverse()) {
-			if (!over()) return;
-			b.dataset.fit = 'stacked';
+		const over = () => d.bar.scrollWidth > d.bar.clientWidth;
+		const steps: [string, (x: HTMLElement) => boolean][] = [['icon', (x) => x.dataset.icon !== undefined], ['stacked', (x) => x.dataset.detail !== undefined]];
+		outer: for (const [form, can] of steps) {
+			for (const b of all.filter(can).reverse()) {
+				if (!over()) break outer;
+				if (b.dataset.fit === undefined || form === 'icon') b.dataset.fit = form;
+			}
+		}
+		for (const b of all) {
+			const id = b.dataset.headerId;
+			if (id !== undefined && b.dataset.fit !== undefined) floors.set(id, Math.max(floors.get(id) ?? 0, FORMS.indexOf(b.dataset.fit)));
 		}
 	}
 
@@ -203,7 +228,7 @@ export function standInHeader(d: StandInDeps): PluginHeader {
 			}
 		}
 		for (const [name, list] of members) arrange(groups.get(name)!, list);
-		for (const id of [...controls.keys()]) if (!spec.items.some((i) => i.id === id)) (controls.delete(id), items.delete(id));
+		for (const id of [...controls.keys()]) if (!spec.items.some((i) => i.id === id)) (controls.delete(id), items.delete(id), floors.delete(id));
 		for (const name of [...groups.keys()]) if (!members.has(name)) groups.delete(name);
 		add.hidden = spec.addToChat === false;
 		arrange(rowOfItems, row);

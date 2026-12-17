@@ -45,6 +45,26 @@ describe('the header’s list, from the place', () => {
 		assert.deepEqual(kinds('day'), ['view', 'day', 'page', 'pdf', 'options']);
 	});
 
+	it('the toggle, Page and PDF are heard by what they do, as the Journal’s own toolbar names them, in Journal and in Day (D28)', () => {
+		const names = (place: Parameters<typeof headerSpecOf>[0]) => Object.fromEntries(headerSpecOf(place, TODAY, { pdf: true }).items.map((i) => [i.id, i.ariaLabel]));
+		const journal = say('journal.view.views.journal');
+		const dayWord = say('journal.view.views.day');
+		const page = say('journal.view.add.page');
+		const pdf = say('journal.view.pdf.button');
+		assert.deepEqual(names({ view: 'journal', date: null }), { view: say('journal.view.views.switch', { now: journal, other: dayWord }), page, pdf });
+		assert.deepEqual(names({ view: 'day', date: TODAY }), { day: undefined, view: say('journal.view.views.switch', { now: dayWord, other: journal }), page, pdf });
+		assert.equal(headerSpecOf({ view: 'journal', date: null }, TODAY, { pdf: true }).items[0]!.label, journal, 'what shows does not change');
+	});
+
+	it('the toggle asks for the width of its widest word, Journal and Day, in both views (D26)', () => {
+		const words = [say('journal.view.views.journal'), say('journal.view.views.day')];
+		for (const place of [{ view: 'journal', date: null }, { view: 'day', date: TODAY }] as const) {
+			const toggle = headerSpecOf(place, TODAY, { pdf: true }).items.find((i) => i.id === 'view')!;
+			assert.deepEqual(toggle.possibleLabels, words);
+			assert.ok(toggle.possibleLabels!.length <= HEADER_LIMITS.possibleLabels);
+		}
+	});
+
 	it('while a PDF is being saved, its control waits', () => {
 		const spec = headerSpecOf({ view: 'journal', date: null }, TODAY, { pdf: true, saving: true });
 		assert.equal(spec.items.find((i) => i.id === 'pdf')!.disabled, true);
@@ -60,6 +80,8 @@ describe('the header’s list, from the place', () => {
 				assert.match(item.id, id);
 				if (item.group !== undefined) assert.match(item.group, id);
 				assert.ok(item.label.length <= HEADER_LIMITS.labelChars && (item.detail ?? '').length <= HEADER_LIMITS.detailChars, item.id);
+				assert.ok((item.ariaLabel ?? '').length <= HEADER_LIMITS.ariaLabelChars, item.id);
+				assert.ok((item.possibleLabels ?? []).every((l) => l.length <= HEADER_LIMITS.labelChars), item.id);
 				const path = item.icon !== undefined && 'path' in item.icon ? item.icon.path : null;
 				if (path === null) continue;
 				assert.ok(path.length <= HEADER_LIMITS.pathChars, item.id);
@@ -262,5 +284,55 @@ describe('the dev page’s stand-in header keeps a control that is still in the 
 		assert.equal(s.control('day'), null);
 		assert.equal(s.control('view'), toggle);
 		assert.notEqual(s.control('day'), day1);
+	});
+
+	it('speaks an item’s ariaLabel, keeps its label as the tooltip, and holds a control at the widest of its possibleLabels', async () => {
+		const s = standIn();
+		const toggle: HeaderItem = { kind: 'button', id: 'view', label: 'Day', ariaLabel: 'Day. Switch to Journal', possibleLabels: ['Journal', 'Day'], primary: true, icon: { path: 'M1 1' } };
+		s.header.set({ items: [toggle] });
+		await settle();
+		const b = s.control('view')!;
+		assert.equal(b.getAttribute('aria-label'), 'Day. Switch to Journal');
+		assert.equal((b as unknown as { title: string }).title, 'Day');
+		assert.deepEqual([...b.querySelectorAll('.dev-hc-spare')].map((x) => x.textContent).sort(), ['Day', 'Journal']);
+		assert.equal(b.querySelector('.dev-hc-label')!.textContent, 'Day');
+		s.header.set({ items: [{ ...toggle, ariaLabel: undefined, possibleLabels: undefined }] });
+		await settle();
+		assert.equal(b.getAttribute('aria-label'), 'Day', 'left out, the label is spoken');
+		assert.equal(b.querySelectorAll('.dev-hc-spare').length, 0);
+	});
+
+	/** A bar whose width is the sum of its controls' forms (words 100, stacked 70, icon 30), Add to chat and the cog counted as words too, over `room`. */
+	const measured = (room: { px: number }) => {
+		const s = standIn();
+		Object.defineProperty(s.bar, 'clientWidth', { get: () => room.px });
+		const cost: Record<string, number> = { icon: 30, stacked: 70 };
+		Object.defineProperty(s.bar, 'scrollWidth', {
+			get: () => [...s.bar.querySelectorAll('.dev-hc')].reduce((n, b) => n + (cost[(b as unknown as FakeElement).dataset.fit ?? ''] ?? 100), 0),
+		});
+		return s;
+	};
+	const withIcon = (id: string): HeaderItem => ({ kind: 'panel', id, label: id, icon: { path: 'M1 1' } });
+	const forms = (s: ReturnType<typeof standIn>) => ['view', 'page', 'pdf'].map((id) => s.control(id)!.dataset.fit ?? 'words');
+	const journalList: HeaderItem[] = [{ ...withIcon('view'), kind: 'button' }, withIcon('page'), withIcon('pdf')];
+	const dayList: HeaderItem[] = [day('Mon'), ...journalList];
+
+	it('at one width a control never gets a roomier form than the tightest it has had there, and the memory clears when the width changes', async () => {
+		const room = { px: 530 };
+		const s = measured(room);
+		s.header.set({ items: journalList });
+		await settle();
+		assert.deepEqual(forms(s), ['words', 'words', 'words'], 'the three fit with Add to chat and the cog');
+		s.header.set({ items: dayList });
+		await settle();
+		const inDay = forms(s);
+		assert.ok(inDay.includes('icon'), 'the day took room: something dropped its words');
+		s.header.set({ items: journalList });
+		await settle();
+		assert.deepEqual(forms(s), inDay, 'back in Journal, nothing gets its words back');
+		room.px = 600;
+		s.header.set({ items: journalList });
+		await settle();
+		assert.deepEqual(forms(s), ['words', 'words', 'words'], 'a new width starts again');
 	});
 });

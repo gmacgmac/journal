@@ -17,15 +17,17 @@ import type { Slot } from './day-picker.ts';
 import { iconPath } from './icons.ts';
 import type { Place } from './place.ts';
 import { controlsOf, other, pageAsk, type Controls, type ToolbarActions } from './toolbar.ts';
+import { say } from './words.ts';
 
 /** The header's list for `place` on `today`: the toolbar's controls, as the host's items, the day moved ahead of the toggle (D26). */
 export function headerSpecOf(place: Place, today: string, can: { pdf: boolean; saving?: boolean }): HeaderSpec {
 	const items: HeaderItem[] = [];
 	for (const c of controlsOf(place, today, can)) {
-		if (c.kind === 'view') items.push({ kind: 'button', id: 'view', label: c.word, icon: { path: iconPath('swap') }, primary: true, group: 'view' });
+		// The toggle's word changes with the view, so it asks for the width of the widest one (D26) and is heard by what a press does (D28).
+		if (c.kind === 'view') items.push({ kind: 'button', id: 'view', label: c.word, ariaLabel: c.name, possibleLabels: [say('journal.view.views.journal'), say('journal.view.views.day')], icon: { path: iconPath('swap') }, primary: true, group: 'view' });
 		else if (c.kind === 'day') items.push({ kind: 'panel', id: 'day', label: c.weekday, detail: c.dayMonth, group: 'view' });
-		else if (c.kind === 'page') items.push({ kind: 'panel', id: 'page', label: c.word, icon: { path: iconPath('plus') } });
-		else if (c.kind === 'pdf') items.push({ kind: 'panel', id: 'pdf', label: c.word, icon: { path: iconPath('pdf') }, ...(can.saving ? { disabled: true } : {}) });
+		else if (c.kind === 'page') items.push({ kind: 'panel', id: 'page', label: c.word, ariaLabel: c.name, icon: { path: iconPath('plus') } });
+		else if (c.kind === 'pdf') items.push({ kind: 'panel', id: 'pdf', label: c.word, ariaLabel: c.name, icon: { path: iconPath('pdf') }, ...(can.saving ? { disabled: true } : {}) });
 	}
 	// Both keep the one `group`, so the app draws them joined, in this order.
 	const at = items.findIndex((i) => i.id === 'day');

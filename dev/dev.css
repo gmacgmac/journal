@@ -44,6 +44,10 @@ body { margin: 0; height: 100vh; display: flex; flex-direction: column; backgrou
 .dev-hc svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .dev-hc-words { display: inline-flex; align-items: baseline; gap: 0.3em; }
 .dev-hc-detail { font-variant-numeric: tabular-nums; }
+/* possibleLabels: every word the control may show sits in one cell, so the widest sets the width and the shown one is centred. */
+.dev-hc-held { display: inline-grid; justify-items: center; }
+.dev-hc-held > * { grid-area: 1 / 1; }
+.dev-hc-spare { visibility: hidden; height: 0; overflow: hidden; }
 /* Short of room: words go, the icon stays; a detail stacks under its label, two short lines in the same height. */
 .dev-hc[data-fit='icon'] { padding: 0; width: 30px; }
 .dev-hc[data-fit='icon'] .dev-hc-words { display: none; }

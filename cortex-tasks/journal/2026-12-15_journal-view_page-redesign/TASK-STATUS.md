@@ -53,7 +53,7 @@ base: 46e29ebfbd2b80c1fb7ef5074dd395f2f7c9e906  # the commit the set starts from
 | 9 | FIX_08 | 9 | standard | no | — | [Delete below the block, bars that keep their size](./FIX_08_bin-below-and-steady-bars.md) | Completed | Five steps done, 427 tests. Bin at the block's bottom right lies over the next block's first line under 808px when a heading is written in (the card's stop-if; not moved) |
 | 10 | FIX_09 | 10 | standard | no | — | [Delete by the field being written in](./FIX_09_bin-by-its-field.md) | Completed | Four steps done, 431 tests. Bin at the corner of the focused field (title, time, or block) at every width, 0.8 at rest |
 | 11 | FIX_10 | 11 | standard | no | — | [The day to the toggle's left](./FIX_10_day-left-of-toggle.md) | Completed | Day listed first in the header; stand-in keeps its controls and focus. 447 tests. 850px: toggle, Page, PDF edges equal in Journal and Day; 400px: not (the stand-in drops words in Day; FIX_11) |
-| 12 | FIX_11 | 12 | standard | no | — | [Spoken names and one toggle width](./FIX_11_spoken-names-and-width.md) | Pending | D26, D28; BotVolt's fields synced (`ariaLabel`, `possibleLabels`) |
+| 12 | FIX_11 | 12 | standard | no | — | [Spoken names and one toggle width](./FIX_11_spoken-names-and-width.md) | Completed | Spoken names and the toggle's `possibleLabels` in `headerSpecOf`; stand-in speaks `ariaLabel`, holds the widest word and keeps a per-width floor. 451 tests. 850 and 400px: toggle, Page, PDF edges equal in Journal and Day after the first switch to Day |
 
 **Status Values**: `Pending` | `In Progress` | `Completed` | `Blocked` | `Deferred`
 

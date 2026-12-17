@@ -788,7 +788,10 @@ app draws the controls in the pane's header, in its own control style, and fits 
 never wraps or grows). The list is set as the view mounts and again whenever the place changes (`createHeader`'s `show`)
 or a PDF starts or ends; never from `unmount` or after it. The list's order is not the toolbar's: the app's row ends at
 the right, so in Day the day is listed first, to the toggle's left, and the toggle, Page and PDF stay where they are
-between Journal and Day (D26; `controlsOf` keeps the toolbar's order). Its items, in the order listed:
+between Journal and Day (D26; `controlsOf` keeps the toolbar's order). The toggle also asks for the width of its widest
+word (`possibleLabels`: Journal and Day), so it keeps one width when its word changes (D26). The toggle, Page and PDF
+carry `ariaLabel`, the spoken name the toolbar gives them ("Day, switch to Journal", "Add a page", "Save as PDF…"), while
+their labels still show (D28). Its items, in the order listed:
 
 | Item | Kind | Is |
 |---|---|---|
@@ -814,7 +817,9 @@ picked goes there and closes it", "Page asks which day in its pop-up, closes it,
 "PDF’s choices fill its pop-up; a range asks its two days in that same pop-up, and saving closes it", "the Journal’s own
 options fill the app’s cog’s part for it: a choice shows at once and is kept; the pop-up stays", "once unmounted, the
 header is never set again and what it sends does nothing", and, with no header, "draws its own toolbar, as before: the
-toggle, Page and the cog". How the app draws and fits the list is the app's; the dev page has a stand-in header
+toggle, Page and the cog", "the toggle, Page and PDF are heard by what they do, as the Journal’s own toolbar names them,
+in Journal and in Day (D28)" and "the toggle asks for the width of its widest word, Journal and Day, in both views (D26)".
+How the app draws and fits the list is the app's; the dev page has a stand-in header
 (`dev/header.ts`), and nclite checks its own.
 
 **The writing bar is one row at every width** (`src/view/draw.ts`, GM 2026-11-09): B, I, Link, To-do (icons), Add title, No
@@ -1283,7 +1288,8 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   (`hidesMore`): the fake DOM lays nothing out.
 - The app's header on a screen: how nclite draws and fits the list, its pop-ups and its cog are nclite's, checked there
   when it vendors the Journal. FE_05 saw the list in the dev page's stand-in (`dev/header.ts`, which fits by the rule
-  § Panes states, with no More list) at 850 and 400px, light and dark: every control worked from the header, the row did
+  § Panes states, with no More list, and with BotVolt's floor: at one width a control never gets a roomier form than the
+  tightest it has had there) at 850 and 400px, light and dark: every control worked from the header, the row did
   not wrap, and the header (44px) and the toggle (30px) kept their heights between Journal and Day.
 - A press that closes a pop-up of the app's header also does what it does on the page (the Journal's own panels take
   that press whole: Asking for a day, above). Seen on the dev page's stand-in: in Day, on a day with no page, a press on the page with the day's panel
