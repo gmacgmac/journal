@@ -756,7 +756,8 @@ README; no dependencies, nothing imported from the Journal, its words all the Jo
 (up to today) and in Day's panel (above), dotting the days that have a page (read a month at a time through `GET days`), and a strip
 of days for a gap. One panel at a time, inside the view's root; it closes on a pick, Escape, a press outside (that press is not also a click on what lies under it), focus leaving
 it, the paper scrolling, or its own button pressed again. A panel opened from the app's header is instead put in the
-element the header hands over (a `Slot`, `fill`), which the app places and closes; a step in it (a day either side, a
+element the header hands over (a `Slot`, `fill`), which the app places and closes (a press outside it is the app's, and
+also reaches what lies under it: § Not covered); a step in it (a day either side, a
 range's second day) fills the same pop-up, and a pick closes it only when nothing took its place (below). The package's sheet is nested under `.journal` by the build
 (`bin/scope-css.ts`), and its `--dp-*` tokens are set from the Journal's. Proven by `tests/ui/date-pick.test.ts` and the
 mount tests "Add a page asks which day…" and "a gap of one day adds a page there at once; a longer gap offers its days,
@@ -1282,6 +1283,14 @@ compiles alone with the DOM types", "a host that gives the contract's PluginHost
   when it vendors the Journal. FE_05 saw the list in the dev page's stand-in (`dev/header.ts`, which fits by the rule
   § Panes states, with no More list) at 850 and 400px, light and dark: every control worked from the header, the row did
   not wrap, and the header (44px) and the toggle (30px) kept their heights between Journal and Day.
+- A press that closes a pop-up of the app's header also does what it does on the page (the Journal's own panels take
+  that press whole: Asking for a day, above). Seen on the dev page's stand-in: in Day, on a day with no page, a press on the page with the day's panel
+  open closed the panel and started that day's page. nclite's pop-up closes on the press and lets it go on (its
+  `onpointerdown`, nclite `app/src/lib/components/PluginPane/HeaderPopup.svelte`), so the same is expected there.
+  Nothing in the Journal or its tests holds it.
+- In the app's header the controls stand at the row's end, so the toggle moves when the day joins it: at 850px a second
+  press where the toggle stood in Journal lands on the day and opens its panel. Seen on the dev page's stand-in; nclite
+  puts a plugin's controls at the row's end too (nclite `docs/plugins.md` § Panes).
 - Where Delete's bin, at the field's bottom right, lies over the next block's first line (its 8px above the edge and its
   30px height reach 22px below it): measured by FIX_08 on the dev page, see its notes. No test holds it.
 - The id marker outside the Journal: it is an HTML comment, hidden wherever Markdown is rendered with its raw HTML, and

@@ -137,3 +137,58 @@ the rule (the first two, alphabetically, of `plugin.md`'s sections no row below 
 - Owed: nothing. Every false claim found was in `docs/specification/plugin.md` (`edit: free`) and is fixed above.
 - Surprises: FIX_07's own words in § The view were broader than what it measured ("covers nothing" against a bin it
   measured only beside times); the sampled § Resolve was short one refusal before this set began.
+
+## Run 3
+
+- Range: `9bf4328..2fe480a`, the commits since the last audited row (row 82, read at `9bf4328`): FIX_08 `22238ca`, FIX_09
+  `9351e46`, the contract sync `1d45f33` (`src/vendor/**`, not docs), FE_05 `2fe480a`; plan commits and the handover note
+  `7a67bfc` (`docs/handover/**`, history) change no tracked doc. The set's base is unchanged
+- Read at: 2fe480a (the code and tests); this run's doc fixes are in the work tree, uncommitted, 2026-12-17
+- Auditor: VERIFY_01, Run 3; did not write the code
+
+Found by hand (no doc check): `git diff 1725ed8 2fe480a` read for every changed name (`headerSpecOf`, `createHeader`,
+`Controls`, `other`, `pageAsk`, `Slot`, `At`, `isSlot`, `fill`, `iconPath`, `PathIcon`, `drawView`, `moveEditOf`,
+`placeBin`, `swallowClick`, `.block-bin`, `.journal-panel`, `.journal-inset`, `--journal-tool-h`, `--journal-tap`,
+`pointer: coarse`, `HEADER_OPTIONS_ID`, `addToChat`); every tracked doc searched for each, and for "header", "toolbar",
+"bin", "press outside", "popover"; every test title the changed doc lines quote looked for in `tests/` (all found). Sampled
+sections, by the rule (the first two, alphabetically, of `plugin.md`'s sections no row below lists): § References and
+§ Resolve.
+
+| # | Doc § Section | Cites | Verdict | Evidence | Notes |
+|---|---|---|---|---|---|
+| 83 | plugin.md § The copies of nclite's files (optional members) | `savePdf`, `header`; `mountJournal` (`src/view/journal.ts`) | still true | `pdfSaverOf(host)` and `host.header === undefined` are read in `mountJournal`, once; seen: the dev page's Header switch reloads, and each host gets its own controls | Changed by FE_05 |
+| 84 | plugin.md § The view, Day | `DayPicker.day` (`src/view/day-picker.ts`) | still true | seen from the stand-in header: Day before kept the panel open on 15 Dec, under the narrower day; a day picked by pointer and by keys went there and closed it | Changed by FE_05 |
+| 85 | plugin.md § The view, the Journal's own options | `createOptions` (`src/view/options.ts`) | still true | seen: the cog's Journal part held Font, Date and Days; Literata, Over the day and Compact each showed at once (`data-face`, `data-dates`, `data-days` on the root), the pop-up stayed; Esc closed it, focus on the cog | Changed by FE_05 |
+| 86 | plugin.md § The view, Asking for a day | `fill`, `Slot` (`src/view/day-picker.ts`); `swallowClick` (`src/ui/date-pick/popover.ts`) | fixed | seen: in the Journal's own toolbar a press on a blank Day page with the day panel open only closed it; from the stand-in header the same press closed it and started that day's page | Said the app "places and closes" a header panel, with "that press is not also a click" said of the Journal's own panels only, so a reader took it for both. Added "(a press outside it is the app's, and also reaches what lies under it: § Not covered)" |
+| 87 | plugin.md § The view, The toolbar | `controlsOf`, `createToolbar` (`src/view/toolbar.ts`); `--journal-tool-h`; three titles of `tests/view/toolbar.test.ts` | still true | measured, no header: row 49px, every control 32px in Journal and Day at 848 and 398px, light and dark, one row; at 398 Page, PDF and the cog 32 by 32 | Changed by FIX_08 (32px at every width) and FE_05 |
+| 88 | plugin.md § The view, The app's header (its table and twelve test titles) | `headerSpecOf`, `createHeader` (`src/view/header.ts`); `iconPath` (`src/view/icons.ts`); `HEADER_OPTIONS_ID` | still true | the code; each title is in `tests/view/header.test.ts`; seen on the stand-in: `view` filled with the view shown, `day` only in Day ("Today" on today), `page`, `pdf` disabled while saving and enabled after, the cog's part, Add to chat hidden; a range's two days asked in one pop-up | New with FE_05 |
+| 89 | plugin.md § The view, Delete's bin | `placeBin` (`src/view/bar.ts`); `.block-bin` (`src/view/css/bar.css`); `tests/view/steady.test.ts`, `tests/view/bin.test.ts`, `tests/view/mount.test.ts` "Delete’s bin is placed by the bottom edge of the block written in…" | still true | measured with the header on, 848px: opacity 0.8, its centre 1.5px inside the field's right edge, its top 8px above the field's bottom (45% past the edge); `@media (hover: none)` gives it 1 | Changed by FIX_08 and FIX_09 |
+| 90 | plugin.md § The view, the host table's `header` row | `createHeader`'s `dispose`; `unmount` | still true | `header?.dispose()` in `unmount`; "once unmounted, the header is never set again…" in `tests/view/header.test.ts` | New with FE_05 |
+| 91 | plugin.md § The view, `pageChip()` | `pageChip` (`src/view/journal.ts`) | still true | the stand-in hides its Add to chat on `addToChat: false`; an entry's and a day's marks each staged one chip (`entry`, `days`) from the page with the header on | Changed by FE_05 |
+| 92 | plugin.md § The look, the narrow layout (one size, an unseen touch area) | `@media (pointer: coarse)` (`src/view/css/bar.css`, `root.css`); `--journal-tap`; `tests/view/touch.test.ts` "Add an entry and the controls that load more are at least --journal-tap high" | still true | both rules in the sheets; the title is in its file; measured: toolbar controls 32px at 398px | Changed by FIX_08. A coarse pointer was not tried |
+| 93 | plugin.md § The look, the toolbar does not move as the days change | `.day-pick` | still true | measured 128.8px on "Today 17 Dec" at 848px, as run 2 measured other dates | Of the Journal's own toolbar. In the app's header the day is the app's control and its width follows its words (row 97) |
+| 94 | plugin.md § Words, `journal.view.*` | `words/words.json` | still true | `words/words.json` is unchanged in the range; the header's labels are the toolbar's words (`controlsOf`) | Changed by FE_05 (the header named) |
+| 95 | plugin.md § Not covered, the app's header on a screen | `dev/header.ts` | still true | re-measured on the stand-in: header 44px and controls 30px in Journal and Day at 848 and 398px, light and dark, one row, no overflow; every pop-up inside the pane at 398 | New with FE_05 |
+| 96 | plugin.md § Not covered, the bin over the next block's first line | (FIX_08's measures) | still true | 30 − 8 = 22px below the field's edge, as measured in row 89 | FIX_09 since placed the bin by the field (a heading's title or time, not the whole heading); the sentence names the field and stands |
+| 97 | plugin.md § Not covered, two new bullets | the stand-in (`dev/header.ts`); nclite `app/src/lib/components/PluginPane/HeaderPopup.svelte` (`onpointerdown`); nclite `docs/plugins.md` § Panes | fixed | seen (row 86); measured at 848px: the toggle at x 571–659 in Journal, 488–554 in Day, the day at 553–659; a second press where the toggle stood opened the day's panel | Added: a press that closes a header pop-up also acts on the page; the toggle moves from under the pointer when the day joins it. No test holds either |
+| 98 | plugin.md § Not covered, the bullet FIX_08 removed (the bin's place under 808px; the month line over the bin) | `.block-bin` | deleted | the bin now hangs from the field's bottom right at every width (row 89), so it is not at the field's top under the month line | Removed by FIX_08 itself; nothing else relied on it |
+| 99 | plugin.md § References (sampled) | `blockChip`, `entryChips`, `daysChip` (`src/view/chips.ts`); `readReveal` (`src/view/reveal.ts`) | still true | the four symbols; read in full | `pageChip()` still makes a `days` chip; a host with a header is asked not to offer it (row 91) |
+| 100 | plugin.md § Resolve (sampled) | `CHIP_DAYS` 14, `CHIP_TEXT_CHARS` 24000 (`src/format/chips.ts`); nine titles of `tests/resolve.test.ts` | still true | the values; each title is in its file; nothing under `src/engine/` or `src/format/` changed in the range | Read in full |
+| 101 | README.md, the dev line | `dev/server.ts`, `dev/host.ts`, `dev/header.ts`, `dev/index.html` | still true | `dev/index.html`: widths Wide, 850, 420, 400px and the Header switch; the Serif switch is gone | Changed by FE_05 |
+| 102 | src/ui/date-pick/README.md, `openPopover` | `swallowClick` (`src/ui/date-pick/popover.ts`); `tests/ui/date-pick.test.ts` | fixed | FIX_08 added `swallowClick` to the package; seen in row 86 | Said the popover "Closes on … a press outside" and nothing of that press's click, which the package now takes. Added "A press outside only closes it: the click that ends that press is not heard by what lies under it (`swallowClick`)". FIX_08's file list did not name this README |
+| 103 | plugin-patterns.md § The date picker, items 2 and 7 | `openPopover`, `panel`, `Slot` | fixed | as row 102; `Slot` (`src/view/day-picker.ts`) | Item 2 said the popover closes on "a press outside" with nothing of its click, called the Save as PDF panel "Print", and said nothing of the header's pop-up. Item 7 gains the closing press as a pitfall found, and that nclite's header pop-up does not take it yet |
+| 104 | skill/SKILL.md | (searched) | still true | no tool, word or manifest changed in the range | Nothing the bot sees changed |
+| 105 | AGENTS.md | (read) | still true | `dev/` "the dev page, run by hand outside nclite. Never shipped" holds with `dev/header.ts` | `protected`: read only |
+| 106 | (no doc) | `dev/header.ts`, `dev/host.ts`, `dev/dev.css`, `dev/index.html` | no doc needed | | The dev page: README.md names it (row 101), plugin.md § Not covered names the stand-in |
+| 107 | (no doc) | `src/view/move.ts` (`moveEditOf`) | no doc needed | | Names entries by the heading's key. plugin.md § The view's drag paragraph says "naming the entry and the entry it now goes in front of", still true; `tests/view/ids.test.ts` "a move sent as the page names it (moveEditOf) takes each entry’s id with it" is in its file |
+| 108 | (no doc) | `tests/view/build.test.ts` "names no fixed element id…" | no doc needed | | No doc quotes the old title |
+| 109 | (no doc) | `src/vendor/plugin-host/plugin-host.ts`, `SHA256.json` | no doc needed | | `not-docs`, changed by `npm run sync:nclite` only; row 83 holds the claim about it |
+
+### Run 3: unmapped docs, the map, owed
+
+- No doc was added but `docs/handover/journal-revendor-page-redesign.md` (`7a67bfc`), which is history by the map's rule. No
+  change to `AGENTS.md` § Docs.
+- Owed: nothing. Every false or short claim was in an `edit: free` doc and is fixed above.
+- Surprises: FIX_08 changed the date-pick package's behaviour and named neither its README nor `plugin-patterns.md`; the
+  handover note for nclite (`7a67bfc`) predates FE_05, so nclite still has no note naming the commit that moves the
+  controls into its header.

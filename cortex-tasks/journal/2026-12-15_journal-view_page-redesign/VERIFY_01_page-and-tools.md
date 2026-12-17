@@ -486,3 +486,174 @@ None for GM beyond what the notes above name (4, a press outside Day's panel, is
 
 Firefox and Safari; a real touch screen; nclite's pane; a real chat's reveal (the dev page's `journal.reveal` stood in);
 a drag by pointer, Save as PDF and the gap's strip in this run; nclite and bot colours in this run; the app's header (FE_05).
+
+### Run 3
+
+**Status**: Completed (FE_05, with FIX_08 and FIX_09 re-checked; the lines "in nclite itself" are owed to nclite's re-vendor)  
+**Completed**: 2026-12-17  
+**Judged**: `git diff 1725ed8 2fe480a` (FIX_08 `22238ca`, FIX_09 `9351e46`, the contract sync `1d45f33`, FE_05 `2fe480a`).
+
+Nothing in `src/`, `tests/`, `bin/`, `dev/` or `words/` was changed. Changed: this file, `doc-audit.md`, my row and notes in
+TASK-STATUS.md, and three tracked docs for audit fixes (`docs/specification/plugin.md`,
+`docs/specification/plugin-patterns.md`, `src/ui/date-pick/README.md`).
+
+**How it was looked at.** The app's browser pane (Chromium, a 1024px window), on my own dev server: the tree at `2fe480a`
+exported by `git archive` to `temp/v3-tree` (no git state changed), `node_modules` linked, its `dev/server.ts` port set to
+5194, over a copy of `dev/data/`; stopped by its process id. The user's server on 5193 was not touched. `dev/data/` was
+copied to `temp/v3-snapshot` first and diffed after: unchanged (the copy my server wrote to was unchanged too: every draft
+I opened was left empty). Both hosts were used through the dev page's Header switch: the app's header stood in for
+(`dev/header.ts`) and none. Widths by the dev page's own 850px and 400px switches (root 848 and 398px), light and dark,
+the Journal's own colours and the bot's violet. Evidence kept apart as before: **seen** (a screenshot I looked at, or a
+real press whose result I read from the page and the host log), **measured** (a script read it from the real page),
+**held by a test** (not seen). The clock passed midnight during the run, so "today" is 16 Dec in the first checks and
+17 Dec after.
+
+#### Step 1: D10 to D14, and FE_05's Validation lines
+
+| | Verdict | Where it is met, or how it falls short |
+|---|---|---|
+| D10 | Met | `headerSpecOf` gives `addToChat: false` (`src/view/header.ts`); the stand-in hid its Add to chat. Seen with the header on: an entry's mark staged one `entry` chip and a day's mark one `days` chip (host log). Not seen in nclite |
+| D11 | Met on the dev page | With `host.header`: no `.journal-tools` row (`drawView` given no toolbar, `src/view/draw.ts`); the list set at mount and on each change of place (host log `header.set`). Without it: the Journal's own toolbar. nclite's drawing of the list is owed to its re-vendor |
+| D12 | Met | One `view` button, `primary`, its word the view shown ("Journal" / "Day"); in Day the day joins it (group `view`) on its right and opens Day's panel: Day before, Today, Day after over the calendar. Seen by pointer and by keys. But see What falls short 2: the toggle moves when the day joins it |
+| D13 | Met on the dev page | Measured, stand-in header: 44px, every control 30px, one row, no overflow, in Journal and in Day, at 848 and 398px, light and dark. Own toolbar: row 49px, controls 32px, the same in both views at both widths and modes. Widths are not D13's; they are FE_05's open item 2 |
+| D14 | Met for what is the Journal's | The header's panels are filled inside `.journal.journal-panel` and wore the pane's `--host-*` colours (seen: the cog's part in the bot's violet, dark). The app's per-pane palette and mode are nclite's: owed |
+
+| FE_05 Validation line | Verdict | How I know |
+|---|---|---|
+| Gates clean | Met | Step 5 |
+| Toggle, day, Page, PDF and the options from the app's header at 850px and 400px; the row never wraps | Met on the dev page; nclite's half owed | Seen at 848px: the toggle both ways; the day panel (a step kept it open and moved it under the narrower day; a pick by pointer and by keys went there and closed it; Esc closed it, focus back on the day); Page (a pick by keys opened a new page on 13 Dec with focus in its title; Esc left nothing); PDF (This day said "Nothing to save" on a blank day; Days from… to… asked both days in one pop-up, labelled "Save from which day?" then "…to which day?"; Everything opened the save dialog with PDF disabled, enabled again after Close); the cog's Journal part (each choice shown at once, the pop-up kept). At 398px each of the four pop-ups measured inside the pane (7px from its right edge), none scrolling sideways. One row, no overflow, at both widths |
+| Journal to Day and back changes no height | Met | Measured above (D13), header and the Journal's own toolbar |
+| No header: the Journal's own toolbar as before | Met | Measured (D13); its cog, Page and Day's panel open in its own popover; the toggle stays at the row's start, so it stays under the pointer |
+| In nclite: palette and mode recolour the page | Owed to nclite's re-vendor | Not attempted (the planner's note) |
+
+#### Step 2: what FIX_06 to FIX_09 and run 2 settled, re-checked
+
+- **The bin** (FIX_09, D24, D25): measured with the header on, 848px, a paragraph written in: opacity 0.8, its centre
+  1.5px inside the field's right edge, its top 8px above the field's bottom; seen hanging below the ring at the bottom
+  right, the time above untouched. Held.
+- **Heights between Journal and Day** (FIX_07, FIX_08, D13, D23): measured in step 1, both hosts, both widths, both modes. Held.
+- **The closing press** (FIX_08, D22): **held in the Journal's own toolbar** (Day, a blank day, day panel open, a press
+  on the page: the panel closed and nothing else happened). **Not held from the app's header**: the same press with the
+  header's day panel open closed it and started that day's page (left by Esc, nothing written). What falls short 1.
+- **Untitled entries in a row** (FIX_08, D21): measured on every untitled timed entry (11), with the header on: each time's
+  centre stands 0.9px from the centre of its first line's first letter, 7 Nov's 22:00 (the second in a row) the same as
+  the rest. Held.
+- **Focus after Esc** (FIX_06): Esc on an empty page added from the header's Page put focus on that day's Start this
+  page. Held.
+
+#### Step 3: owed to nclite's re-vendor (not attempted here)
+
+The FE_05 lines "in nclite itself": the toggle, the day, Page, PDF and the options from nclite's header at 850px and
+400px with the row never wrapping; the header and toggle heights between Journal and Day; a palette and a mode chosen in
+nclite's cog recolouring the page. Also worth nclite's eye there, from what I saw on the stand-in: What falls short 1 and
+2 below, and where focus lands after a day is picked in a header pop-up (Caught beyond the brief).
+
+#### Step 4: the doc audit
+
+`doc-audit.md`, Run 3, rows 83 to 109, each with a verdict: 4 fixed, 16 still true, 1 deleted, 4 changed files that need
+no doc (plus the two sampled sections, § References and § Resolve, both still true). Fixed: `plugin.md` § The view's
+Asking for a day (a press outside a header pop-up is the app's and reaches the page) and two § Not covered bullets (that
+press; the toggle moving from under the pointer); `src/ui/date-pick/README.md` and `plugin-patterns.md` § The date picker,
+which FIX_08 made short (the package now takes the closing press's click; neither file was in FIX_08's list). Nothing owed.
+
+#### Step 5: the gates (wide tier; each under `perl -e 'alarm N; exec @ARGV'`)
+
+```
+npm test                      (before the doc fixes, and again after: the same)
+ℹ tests 444
+ℹ suites 81
+ℹ pass 444
+ℹ fail 0
+
+npm run check
+> tsc --noEmit
+exit 0
+
+npm run build:plugin -- --out temp/v3-build
+plugin folder: temp/v3-build
+```
+The build went to a scratch folder: byte for byte what is in `dist/plugin/journal` (`diff -r` clean).
+
+#### What falls short, and what a person keeping a journal would notice
+
+1. **A press that closes a header pop-up also acts on the page** (D22 not met from the app's header). Seen: Day, today
+   with no page, the header's day panel open, a press on the page to dismiss it: the panel closed and a new page draft
+   opened with focus in its title. The same press in the Journal's own toolbar only closes. The Journal's own popover
+   swallows that click (`swallowClick`, `src/ui/date-pick/popover.ts`); a header pop-up is the host's, and nclite's
+   closes on `pointerdown` and lets the press go on (`onpointerdown`, nclite
+   `app/src/lib/components/PluginPane/HeaderPopup.svelte`; its header comment says it "closes it where the press went"), so
+   the same is expected in nclite [INFERENCE: read from nclite's source, not seen there]. In Journal view the same press on
+   an entry would open it for writing. Request 1 and Open item 3.
+2. **The toggle moves from under the pointer when the day joins it.** nclite puts a plugin's controls at the row's end
+   (nclite `docs/plugins.md` § Panes: "All of a plugin's controls sit at the row's end"), and the stand-in does the same,
+   so when the day appears the toggle is pushed left. Measured at 848px: the toggle spans x 571–659 in Journal, x 488–554
+   in Day, where the day spans 553–659. Seen: press the toggle in Journal, then press the same spot again, and the day's
+   calendar opens instead of going back to Journal. In the Journal's own toolbar the toggle starts the row and stays put
+   (run 2 saw the same). This is FE_05's open item 2 seen from the hand, and it is the larger half of it (below).
+3. **At 400px Page and PDF change form between the views** in the app's header: words in Journal, icons alone in Day (the
+   day takes their room; the fitting drops words "the last first"). The Journal's own toolbar shows icons alone in both.
+   Nothing shifts in height; a person sees the right end of the row change each time they switch. Follows from the
+   fitting rule, which is nclite's; noted, nothing asked.
+
+**FE_05's two open items, as a person keeping a journal would feel them:**
+- **(1) One name for eyes and ears.** For sighted use the header reads well: "Journal" or "Day", filled, with the swap
+  arrows, says where you are and that it switches. For a screen reader it is wrong-footing: in Day it is heard "Day,
+  button", and pressing it goes to Journal. A filled `primary` look carries "this is on" only to the eye. Page and PDF
+  heard "Page" and "PDF" are fine in context. My view: worth fixing, not blocking; the fix is nclite's (an optional spoken
+  name on `HeaderItemBase`), as FE_05 proposed. Until then, nothing the Journal can do inside the contract without
+  changing the visible word, which D12 fixed.
+- **(2) The toggle's width follows its word.** On its own a 22px change is small, and Page, PDF and the cog do not move
+  (they are at the row's end). But the controls stand right-aligned, so the change lands on the toggle itself: it jumps
+  from under the pointer (2 above). The toggle is the control a person presses most and presses twice to look and come
+  back; landing in a calendar instead is the kind of thing a person notices on the first day. My view: worth fixing
+  before nclite ships the header. Open item 2 has the options.
+
+#### Requests (files this task may not change)
+
+1. `src/view/header.ts` (`createHeader`), or nclite's header pop-up: a press that closes a header pop-up must do nothing
+   else (D22). In the Journal: on a `close`, swallow the click that ends the same press inside the view's root, gone with
+   the next press, as `swallowClick` does; in nclite: its pop-up takes the closing press for every plugin. Non-blocking;
+   which side is Open item 3.
+2. `dev/header.ts` (the stand-in, dev only): a list set again draws each control anew, so focus given back to the day
+   control after a pick (by keys or pointer) is lost to the page body a moment later (traced: focus went to the day
+   control, then out with no target as the list was set). nclite keys a group's block by its members' ids
+   (§ Panes), so it may keep the element [INFERENCE]. Keep the control when its id is unchanged. Non-blocking.
+
+#### Open items (new)
+
+1. FE_05's open item 1 (one name for eyes and ears): for GM and nclite. Options: (a) nclite adds an optional spoken name
+   to `HeaderItemBase` and the Journal sends "Journal, switch to Day" (`journal.view.views.switch`); (b) leave it. My view
+   above: (a), not blocking.
+2. FE_05's open item 2 (the toggle's width), with what falls short 2: for GM. Options: (a) leave it; (b) nclite keeps a
+   group's first member where it stood when the group gains or loses a member (a fitting rule for every plugin); (c) the
+   contract lets an item ask for the width of its widest label (for example an optional list of the labels it may take),
+   so the toggle is one width in both views; (d) the Journal puts the day before the toggle in Day, against D12 as built
+   (D12: "day on the left with a drop down on the right for which day", read as the Day toggle first, then the day's
+   drop-down), so only with GM's yes. My view: (c), before nclite ships the header; (d) only if GM prefers it.
+3. Who takes the closing press of a header pop-up (Request 1): the Journal for itself, or nclite for every plugin. My
+   view: nclite, since every plugin's page lies under its pop-ups; the Journal's own fix is the fallback.
+
+#### Caught beyond the brief
+
+- **nclite has no note naming the commit to vendor.** The handover note in this repo (`7a67bfc`,
+  `docs/handover/journal-revendor-page-redesign.md`) predates FE_05, and nclite's agent asked for "the Journal commit id
+  once FE_05 is done". FE_05 is `2fe480a`; this run's doc fixes will be the next commit. For the orchestrator to pass on.
+- Two quick presses on the header's toggle (about 100ms apart) land in Day, not back in Journal: the second press is
+  read against the place before the first has been shown. Harmless, arguably kind; noted.
+- After a day is picked in the header's day panel, focus ends on the page body on the stand-in (Request 2). Esc gives it
+  back to the day control as it should.
+- Save as PDF's range asks "from" and "to" in the same calendar with nothing on screen saying which (the words are its
+  `aria-label` only). The same in the Journal's own toolbar, older than this set; small.
+- `temp/` is not in `.gitignore`; my scratch folders there are removed at the end of this run.
+
+#### Deviations from plan
+
+- None in what was verified. My server ran from a `git archive` export with its port changed to 5194 (the dev server's
+  port is fixed in `dev/server.ts`), as run 2 did for its base tree. The build gate wrote to a scratch folder and was
+  compared with `dist/`.
+
+#### Not seen
+
+nclite's own header, pop-ups and cog (owed above); Firefox and Safari; a real touch screen or a coarse pointer; a screen
+reader (spoken names read from `aria-label`); the stand-in's narrowest forms (330px, 270px: FE_05 saw them); the bot's
+other colours; Save as PDF's own pages.

@@ -75,16 +75,20 @@ host can provide it once. It is not code to copy. Paths are in this repo; `docs/
 
 1. **The need.** A button asks "which day?" and shows its answer in a small panel, then gets out of the way.
 2. **What we built.** In the same package: `openPopover` (placed under its anchor, or over it when there is more room,
-   held inside a boundary; closes on Escape, a press outside, focus leaving, or its scroller scrolling; focus returns to
-   the anchor; `aria-expanded`, `aria-controls`; placed through the CSSOM so a strict CSP allows it) and `createDayStrip`
-   (a short run of days as buttons). The Journal's Print panel reuses the same popover (`panel`, `src/view/day-picker.ts`).
+   held inside a boundary; closes on Escape, a press outside (which does nothing else: its click is not heard under it),
+   focus leaving, or its scroller scrolling; focus returns to the anchor; `aria-expanded`, `aria-controls`; placed
+   through the CSSOM so a strict CSP allows it) and `createDayStrip` (a short run of days as buttons). The Journal's Save
+   as PDF panel reuses the same popover (`panel`, `src/view/day-picker.ts`). Where the app's header holds the controls,
+   these panels fill the header's own pop-up instead (`Slot`, `src/view/day-picker.ts`).
 3. **What the host should provide.** A popover primitive, `host.ui.popover({ anchor, content, label, align }) → { close }`,
    so every plugin's menus and pickers place, close and return focus the same way.
 4. **How a plugin uses it.** It supplies the content and the label; a second press on its own button closes it.
 5. **Fallback.** No host popover: the package's own.
 6. **Versioning.** As the calendar: optional options, a handle that only gains methods.
 7. **Pitfalls found.** A panel opening past the pane's right edge: align it `end` and hold it inside the boundary. A panel
-   left open while its anchor scrolled away: close on the scroller's scroll.
+   left open while its anchor scrolled away: close on the scroller's scroll. A press outside that closed the panel and
+   also pressed what lay under it (on a day with no page, it started that day's page): the closing press's click is
+   swallowed (`swallowClick`, `src/ui/date-pick/popover.ts`). nclite's header pop-up does not do this yet (`plugin.md` § Not covered).
 8. **Open questions.** One popover for all plugins, or the native `popover` attribute once the shell supports it?
 
 ## Fonts
