@@ -103,6 +103,19 @@ GM's rulings, 2026-12-14 and 2026-12-15, quoted.
   then it goes full... on touch devices, it would just show anyway." Then: "Maybe just 20% transparent is correct."
   Built at opacity 0.8 (the planner first read "40% transparent" as 0.35 opacity; that was wrong).
 
+**After the third verification (2026-12-17)** GM approved all three, from the mock-up "Journal header: toggle placement"
+(claude.ai artifact `5a1572af-893f-48ff-9086-3684e722b70d`): "Go with all three header changes."
+- D26. In BotVolt's header the day goes to the toggle's left (`[Wed 16 Dec ▾] [⇆ Day] [+] [PDF]`), so it grows leftward
+  and the toggle, Page and PDF never move between Journal and Day. BotVolt puts a plugin's controls at the row's end
+  (GM, 2026-12-16), so D12's "day on the left" order, made for a row that starts at the left, is mirrored there. The
+  Journal's own toolbar starts at the left and keeps D12's order. The toggle keeps the width of its widest word, once
+  BotVolt's contract lets a control ask for it.
+- D27. A press that closes a header pop-up does nothing else (D22, from BotVolt's header): BotVolt's pop-up takes it,
+  for every plugin. The Journal adds no guard of its own.
+- D28. A header control's spoken name says what it does ("Day. Switch to Journal"), once BotVolt's contract offers
+  one; what shows does not change.
+- The app is BotVolt now; its folder and the Journal's scripts still say nclite.
+
 **Planner's proposals, not ruled.** Follow them unless there is a reason not to; a change that alters what a person or
 a bot sees goes to GM first.
 - P1. The id is a hidden comment at the end of the heading line (`## 09:30 · Title <!-- id -->`): every Markdown
