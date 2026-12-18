@@ -226,6 +226,9 @@
 		position: static; display: block; height: auto; container-type: normal;
 		font: 14px/1.3 var(--dp-font); color: var(--dp-ink);
 	}
+	/* The app's settings pop-up is as wide as its own part above the Journal's: the options take its whole width, not the
+	   width that suits the Journal's own small pop-up (GM, 2026-12-18). */
+	&.journal-panel .options-menu { width: auto; }
 	.journal-inset button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--dp-radius); cursor: pointer; }
 	.journal-inset button:hover:not(:disabled, [aria-disabled='true']) { background: var(--dp-hover); }
 	.journal-inset :focus-visible { outline: 2px solid var(--dp-ring); outline-offset: 1px; }
