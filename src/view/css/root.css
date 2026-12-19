@@ -228,8 +228,51 @@
 	}
 	/* The app's settings pop-up is as wide as its own part above the Journal's: the options take its whole width, not the
 	   width that suits the Journal's own small pop-up (GM, 2026-12-18). */
-	&.journal-panel .options-menu { width: auto; }
+	&.journal-panel .options-menu { width: auto; padding-inline: 0; }
 	.journal-inset button { font: inherit; color: inherit; background: none; border: 0; border-radius: var(--dp-radius); cursor: pointer; }
 	.journal-inset button:hover:not(:disabled, [aria-disabled='true']) { background: var(--dp-hover); }
 	.journal-inset :focus-visible { outline: 2px solid var(--dp-ring); outline-offset: 1px; }
+	/* Match the host's mode row through the plugin colour roles. The standalone cog keeps the smaller popover. */
+	&.journal-panel .options-choices {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 4px;
+		padding: 4px;
+		border: 0;
+		border-radius: 11px;
+		background: var(--dp-hover);
+	}
+	&.journal-panel .options-choices button {
+		min-height: 36px;
+		padding: 4px 6px;
+		border-radius: 7px;
+		line-height: 1.25;
+		text-align: center;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	&.journal-panel .options-choices button[aria-checked='false']:hover {
+		color: var(--dp-ink);
+		background: var(--dp-surface);
+	}
+	&.journal-panel .options-choices button[aria-checked='true'] { font-weight: 600; }
+	&.journal-panel .options-choices button:focus-visible {
+		position: relative;
+		z-index: 1;
+		outline-offset: 2px;
+	}
+	@media (pointer: coarse) {
+		&.journal-panel .options-choices button { min-height: var(--journal-tap); }
+	}
+	/* Older WebKit cannot resolve the colour roles when their values contain light-dark(). */
+	@supports not (color: light-dark(white, black)) {
+		&.journal-panel .options-menu {
+			--dp-hover: ButtonFace;
+			--dp-surface: Canvas;
+			--dp-ink: CanvasText;
+			--dp-muted: CanvasText;
+			--dp-fill: Highlight;
+			--dp-on-fill: HighlightText;
+			--dp-ring: Highlight;
+		}
+	}
 }

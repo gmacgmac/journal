@@ -16,13 +16,21 @@ const wide = CSS.replace(narrow, '');
 const MARGIN = '@container journal (min-width: 560px)';
 const margin = inside(CSS, CSS.indexOf(MARGIN));
 const TAP = 'var(--journal-tap)';
+const hostedCoarseHeights = [...wide.matchAll(/@media \(pointer: coarse\)/g)]
+	.flatMap((rule) => valuesOf(inside(wide, rule.index), '&.journal-panel .options-choices button', 'min-height'));
 
 describe('the page’s layout, wide and narrow (a stylesheet check, read from the source: no browser lays it out here)', () => {
 	it('Add an entry and the controls that load more are at least --journal-tap high; the two bars keep their own size (steady.test.ts)', () => {
 		assert.ok(CSS.indexOf(NARROW) >= 0, 'the narrow layout is a container query');
 		assert.match(CSS, /--journal-tap:\s*44px;/);
 		for (const selector of ['.add-entry', '.gap-add', '.feed-more']) assert.ok(valuesOf(narrow, selector, 'min-height').includes(TAP), `${selector} min-height`);
-		assert.equal(/min-(height|width):\s*var\(--journal-tap\)/.test(wide), false, 'the desktop layout does not move');
+		const wideTouchSizes = [...wide.matchAll(/min-(height|width):\s*var\(--journal-tap\)/g)];
+		assert.equal(wideTouchSizes.length, hostedCoarseHeights.filter((height) => height === TAP).length,
+			'only the hosted options on a coarse pointer get a touch minimum outside the narrow layout');
+	});
+
+	it('hosted option buttons are at least --journal-tap high for a coarse pointer', () => {
+		assert.deepEqual(hostedCoarseHeights, [TAP]);
 	});
 
 	it('Add an entry starts its words where an entry’s writing starts: at the left edge, and past the date’s margin where there is one', () => {

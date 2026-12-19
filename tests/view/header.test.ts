@@ -197,6 +197,14 @@ describe('the Journal in a host with a header: PDF, the options, and after unmou
 		const pop = m.app.open(HEADER_OPTIONS_ID);
 		const names = [...pop.root.querySelectorAll('.journal-panel .options-menu .options-section')].map((n) => n.textContent);
 		assert.deepEqual(names, [say('journal.view.options.font'), say('journal.view.options.date'), say('journal.view.options.days')]);
+		const selectedFace = q(pop.root, '[data-value="figtree"]');
+		assert.equal(document.activeElement, selectedFace);
+		assert.ok(fire(selectedFace, 'keydown', { key: 'ArrowLeft' }).defaultPrevented);
+		const lastFace = q(pop.root, '[data-value="app"]');
+		assert.equal(document.activeElement, lastFace);
+		assert.equal(lastFace.getAttribute('aria-checked'), 'true');
+		assert.equal(lastFace.tabIndex, 0);
+		assert.equal(selectedFace.tabIndex, -1);
 		for (const value of ['literata', 'over', 'compact']) fire(q(pop.root, `[data-value="${value}"]`), 'click');
 		await settle();
 		assert.deepEqual([m.root.getAttribute('data-face'), m.root.getAttribute('data-dates'), m.root.getAttribute('data-days')], ['literata', 'over', 'compact']);
