@@ -1,7 +1,7 @@
 ---
 name: journal
 label: Keeps your journal
-description: The person's journal, one page a day of entries, each with a time, a title or both, in .journal/ in your workspace. Read this before you read or change it, and whenever the person asks you to log, note, tick off, change or look back at something in their journal - it says which Journal tool to use, the page's rules, and what to do when a change is refused.
+description: The person's journal: their days, to-dos, errands and notes, one page a day of entries, each with a time, a title or both, in .journal/ in your workspace. Read this before you read or change it, and whenever the person asks you to log or note something, to add, tick off or remove a to-do or an errand ("I bought the milk, tick it off"), or what they did or wrote on a day, even when they don't say "journal". It says which Journal tool to use, the page's rules, and what to do when a change is refused.
 ---
 
 # Journal
